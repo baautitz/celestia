@@ -85,8 +85,8 @@ export function EstudoProdutoWindow({ produto, lojas }: { produto: ProdutoDoEstu
   const [estudo, setEstudo] = useState<Estudo | null>(null);
   const [estoques, setEstoques] = useState<Map<number, number> | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
-  // Sem nada marcado, vale tudo; marcando Lojas ou distribuidoras, o estudo passa a mostrar só o recorte.
-  const [lojasSel, setLojasSel] = useState<ReadonlySet<number>>(new Set());
+  // Por padrão todas as Lojas e distribuidoras começam marcadas; desmarcar filtra os gráficos e indicadores.
+  const [lojasSel, setLojasSel] = useState<ReadonlySet<number>>(() => new Set(lojas.map((l) => l.codigo)));
   const [distsSel, setDistsSel] = useState<ReadonlySet<number>>(new Set());
   const nomeLoja = (codigo: number) => lojas.find((l) => l.codigo === codigo)?.nome ?? `Loja ${codigo}`;
   const alternar = (atual: ReadonlySet<number>, codigo: number): Set<number> => {
@@ -101,7 +101,11 @@ export function EstudoProdutoWindow({ produto, lojas }: { produto: ProdutoDoEstu
     setEstoques(null);
     setFalha(null);
     apiFetch<Estudo>(`${API}/pedidos/lancamento/estudo?produtoId=${encodeURIComponent(produtoId)}`)
-      .then((r) => atual && setEstudo(r))
+      .then((r) => {
+        if (!atual) return;
+        setEstudo(r);
+        setDistsSel(new Set((r.compras ?? []).map((c) => c.codigoFornecedor)));
+      })
       .catch((err: unknown) => atual && setFalha(err instanceof Error ? err.message : "Erro ao carregar o estudo."));
     // Busca o estoque atual de todas as Lojas no ERP, independente do filtro de Lojas ativo no Lançamento.
     apiFetch<{ codigoLoja: number; estoque: number }[]>(`${API}/pedidos/lancamento/estoques?produtoId=${encodeURIComponent(produtoId)}`)
@@ -116,8 +120,8 @@ export function EstudoProdutoWindow({ produto, lojas }: { produto: ProdutoDoEstu
   const recentes = useMemo(() => new Set(meses.slice(-3)), [meses]);
   const vendas = estudo?.vendas ?? null;
   const compras = estudo?.compras ?? null;
-  const naLoja = useCallback((codigo: number) => lojasSel.size === 0 || lojasSel.has(codigo), [lojasSel]);
-  const naDist = useCallback((codigo: number) => distsSel.size === 0 || distsSel.has(codigo), [distsSel]);
+  const naLoja = useCallback((codigo: number) => lojasSel.has(codigo), [lojasSel]);
+  const naDist = useCallback((codigo: number) => distsSel.has(codigo), [distsSel]);
 
   // A Loja escolhida filtra as vendas e as compras; a distribuidora escolhida filtra as compras.
   const vendasSel = useMemo(() => (vendas ?? []).filter((v) => naLoja(v.codigoLoja)), [vendas, naLoja]);
@@ -146,7 +150,17 @@ export function EstudoProdutoWindow({ produto, lojas }: { produto: ProdutoDoEstu
     () =>
       meses.map((mes) => ({
         mes: mesCurto(mes),
-        ...Object.fromEntries(topo.flatMap((d, i) => { const m = d.meses.get(mes); return m && m.quantidade > 0 ? [[serieDe(i), Number((m.valor / m.quantidade).toFixed(2))]] : []; })),
+        ...Object.fromEntries(
+          topo.flatMap((d, i) => {
+            const m = d.meses.get(mes);
+            return m && m.quantidade > 0
+              ? [
+                  [serieDe(i), Number((m.valor / m.quantidade).toFixed(2))],
+                  [`${serieDe(i)}_qtd`, m.quantidade],
+                ]
+              : [];
+          }),
+        ),
       })),
     [meses, topo],
   );
@@ -163,7 +177,14 @@ export function EstudoProdutoWindow({ produto, lojas }: { produto: ProdutoDoEstu
     });
   }, [lojas, produto, estoques, vendas, recentes, comprasDaDist]);
   const colunasLoja: DataTableColumn<LinhaLoja>[] = [
-    { key: "marca", label: "", width: 40, centered: true, render: (l) => <Checkbox aria-label={`Selecionar ${nomeLoja(l.codigoLoja)}`} checked={lojasSel.has(l.codigoLoja)} onCheckedChange={() => setLojasSel(alternar(lojasSel, l.codigoLoja))} /> },
+    {
+      key: "marca",
+      label: "",
+      width: 40,
+      centered: true,
+      renderHeader: () => <MarcarTodos rotulo="Selecionar todas as Lojas" marcados={lojasSel.size} total={lojas.length} onChange={(todos) => setLojasSel(new Set(todos ? lojas.map((l) => l.codigo) : []))} />,
+      render: (l) => <Checkbox aria-label={`Selecionar ${nomeLoja(l.codigoLoja)}`} checked={lojasSel.has(l.codigoLoja)} onCheckedChange={() => setLojasSel(alternar(lojasSel, l.codigoLoja))} />,
+    },
     { key: "loja", label: "Loja", value: (l) => nomeLoja(l.codigoLoja) },
     { key: "estoque", label: "Estoque", format: "decimal", value: (l) => l.estoque },
     { key: "media", label: "Venda média/mês", tooltip: "Média dos últimos 24 meses.", format: "decimal", value: (l) => l.media },
@@ -174,8 +195,23 @@ export function EstudoProdutoWindow({ produto, lojas }: { produto: ProdutoDoEstu
     { key: "aChegar", label: "A chegar", format: "decimal", value: (l) => l.aChegar },
     { key: "cobertura", label: "Cobertura (dias)", tooltip: "Estoque dividido pela venda diária dos últimos 3 meses.", format: "decimal", value: (l) => (l.cobertura === null ? null : Math.round(l.cobertura)) },
   ];
+  const distsMarcadas = linhasDist.filter((d) => distsSel.has(d.codigo)).length;
   const colunasDist: DataTableColumn<LinhaDistribuidora>[] = [
-    { key: "marca", label: "", width: 40, centered: true, render: (l) => <Checkbox aria-label={`Selecionar ${l.nome}`} checked={distsSel.has(l.codigo)} onCheckedChange={() => setDistsSel(alternar(distsSel, l.codigo))} /> },
+    {
+      key: "marca",
+      label: "",
+      width: 40,
+      centered: true,
+      renderHeader: () => (
+        <MarcarTodos
+          rotulo="Selecionar todas as distribuidoras"
+          marcados={distsMarcadas}
+          total={linhasDist.length}
+          onChange={(todos) => setDistsSel(new Set(todos ? linhasDist.map((d) => d.codigo) : []))}
+        />
+      ),
+      render: (l) => <Checkbox aria-label={`Selecionar ${l.nome}`} checked={distsSel.has(l.codigo)} onCheckedChange={() => setDistsSel(alternar(distsSel, l.codigo))} />,
+    },
     { key: "nome", label: "Distribuidora", value: (l) => l.nome },
     { key: "quantidade", label: "Qtde comprada", format: "decimal", value: (l) => l.quantidade },
     { key: "valor", label: "Valor", format: "currency", value: (l) => l.valor },
@@ -196,8 +232,10 @@ export function EstudoProdutoWindow({ produto, lojas }: { produto: ProdutoDoEstu
   const ultimoCusto = ultima ? (() => { const m = ultima.d.meses.get(ultima.mes); return m?.quantidade ? m.valor / m.quantidade : 0; })() : null;
   const maisBarata = distribuidorasSel.length > 1 ? distribuidorasSel.reduce((m, d) => (custoDe(d) < custoDe(m) ? d : m)) : undefined;
   const traco = "—";
-  const nLojas = lojasSel.size || lojas.length;
-  const recorte = [lojasSel.size ? plural(lojasSel.size, "Loja", "Lojas") : null, distsSel.size ? plural(distsSel.size, "distribuidora", "distribuidoras") : null].filter(Boolean).join(" · ");
+  const nLojas = lojasSel.size;
+  const todasLojas = lojas.length > 0 && lojasSel.size === lojas.length;
+  const todasDists = linhasDist.length > 0 && distsMarcadas === linhasDist.length;
+  const recorte = [!todasLojas ? plural(lojasSel.size, "Loja", "Lojas") : null, !todasDists && linhasDist.length > 0 ? plural(distsMarcadas, "distribuidora", "distribuidoras") : null].filter(Boolean).join(" · ");
   const semBloco = (titulo: string) => <Text tone="muted">{`Não foi possível carregar ${titulo} do ERP.`}</Text>;
   const carregando = !estudo && !falha;
 
@@ -214,28 +252,20 @@ export function EstudoProdutoWindow({ produto, lojas }: { produto: ProdutoDoEstu
           <>
             <Grid columns="split" gap="section">
               <Stack gap="field">
-                <Text weight="semibold">{`Venda mensal${lojasSel.size ? `: ${plural(lojasSel.size, "Loja", "Lojas")}` : " da rede"}`}</Text>
-                {vendas ? <SeriesChart data={vendasPorMes} xKey="mes" series={[{ key: "venda", label: lojasSel.size ? "Venda das Lojas" : "Venda da rede" }]} formatValue={decimal} /> : semBloco("as vendas")}
+                <Text weight="semibold">{`Venda mensal${todasLojas ? " da rede" : `: ${plural(lojasSel.size, "Loja", "Lojas")}`}`}</Text>
+                {vendas ? <SeriesChart data={vendasPorMes} xKey="mes" series={[{ key: "venda", label: todasLojas ? "Venda da rede" : "Venda das Lojas" }]} formatValue={decimal} /> : semBloco("as vendas")}
               </Stack>
               <Stack gap="field">
                 <Text weight="semibold">{`Custo unitário${recorte ? `: ${recorte}` : " por distribuidora"}`}</Text>
-                {compras ? (topo.length ? <SeriesChart kind="line" data={precoPorMes} xKey="mes" series={seriesDist} formatValue={dinheiro} /> : <Text tone="muted">Sem entradas de NF neste recorte nos últimos 24 meses.</Text>) : semBloco("as compras")}
+                {compras ? (topo.length ? <SeriesChart kind="line" data={precoPorMes} xKey="mes" series={seriesDist} formatValue={dinheiro} formatTooltip={(valor, key, linha) => `${dinheiro(valor)} (${formatNumber(Number(linha[`${key}_qtd`] ?? 0))} un.)`} /> : <Text tone="muted">Sem entradas de NF neste recorte nos últimos 24 meses.</Text>) : semBloco("as compras")}
               </Stack>
             </Grid>
             <Stack gap="field">
-              <Stack direction="row" align="center" justify="between" gap="group">
-                <Stack direction="row" gap="field" align="center">
-                  <MarcarTodos rotulo="Selecionar todas as Lojas" marcados={lojasSel.size} total={lojas.length} onChange={(todos) => setLojasSel(new Set(todos ? lojas.map((l) => l.codigo) : []))} />
-                  <Text weight="semibold">Lojas</Text>
-                </Stack>
-              </Stack>
+              <Text weight="semibold">Lojas</Text>
               <DataTable embedded compact rowCursor={false} columns={colunasLoja} rows={linhasLoja} getRowId={idLoja} emptyMessage="Nenhuma Loja." />
             </Stack>
             <Stack gap="field">
-              <Stack direction="row" gap="field" align="center">
-                <MarcarTodos rotulo="Selecionar todas as distribuidoras" marcados={distsSel.size} total={linhasDist.length} onChange={(todos) => setDistsSel(new Set(todos ? linhasDist.map((d) => d.codigo) : []))} />
-                <Text weight="semibold">{lojasSel.size ? `Distribuidoras: ${plural(lojasSel.size, "Loja", "Lojas")}` : "Distribuidoras"}</Text>
-              </Stack>
+              <Text weight="semibold">{!todasLojas ? `Distribuidoras: ${plural(lojasSel.size, "Loja", "Lojas")}` : "Distribuidoras"}</Text>
               {compras ? <DataTable embedded compact rowCursor={false} columns={colunasDist} rows={linhasDist} getRowId={idDistribuidora} emptyMessage="Sem entradas de NF neste recorte nos últimos 24 meses." /> : semBloco("as compras")}
             </Stack>
           </>
