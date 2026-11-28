@@ -977,8 +977,8 @@ function TabelaMontarMetas({
       title="Metas do Período"
       description={
         anterior?.periodo
-          ? `Meta anterior e Atingido: ${anterior.periodo.name}. Use as setas para navegar e digite a Nova meta; digitar já liga o Participa.`
-          : "Use as setas para navegar e digite a Nova meta; digitar já liga o Participa."
+          ? `Referência do período anterior: ${anterior.periodo.name}. Preencha as metas dos participantes ou arraste os cabeçalhos para reordenar as colunas.`
+          : "Preencha as metas dos participantes ou arraste os cabeçalhos para reordenar as colunas."
       }
       emptyMessage={metas.length === 0 ? "Nenhuma Meta. Use Adicionar Meta para escolher os Tipos de Meta deste Período." : "Nenhum Colaborador nesta Loja."}
       search={{ placeholder: "Buscar Colaborador" }}
