@@ -83,6 +83,7 @@ function Indicador({ rotulo, valor, detalhe }: { rotulo: string; valor: string; 
 export function EstudoProdutoWindow({ produto, lojas }: { produto: ProdutoDoEstudo; lojas: LojaOpcao[] }) {
   const { produtoId } = produto;
   const [estudo, setEstudo] = useState<Estudo | null>(null);
+  const [estoques, setEstoques] = useState<Map<number, number> | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
   // Sem nada marcado, vale tudo; marcando Lojas ou distribuidoras, o estudo passa a mostrar só o recorte.
   const [lojasSel, setLojasSel] = useState<ReadonlySet<number>>(new Set());
@@ -97,10 +98,15 @@ export function EstudoProdutoWindow({ produto, lojas }: { produto: ProdutoDoEstu
   useEffect(() => {
     let atual = true;
     setEstudo(null);
+    setEstoques(null);
     setFalha(null);
     apiFetch<Estudo>(`${API}/pedidos/lancamento/estudo?produtoId=${encodeURIComponent(produtoId)}`)
       .then((r) => atual && setEstudo(r))
       .catch((err: unknown) => atual && setFalha(err instanceof Error ? err.message : "Erro ao carregar o estudo."));
+    // Busca o estoque atual de todas as Lojas no ERP, independente do filtro de Lojas ativo no Lançamento.
+    apiFetch<{ codigoLoja: number; estoque: number }[]>(`${API}/pedidos/lancamento/estoques?produtoId=${encodeURIComponent(produtoId)}`)
+      .then((r) => atual && setEstoques(new Map(r.map((e) => [e.codigoLoja, e.estoque]))))
+      .catch(() => atual && setEstoques(null));
     return () => {
       atual = false;
     };
@@ -149,12 +155,13 @@ export function EstudoProdutoWindow({ produto, lojas }: { produto: ProdutoDoEstu
     const vendasDe = (codigoLoja: number) => (vendas ?? []).filter((v) => v.codigoLoja === codigoLoja);
     return lojas.map(({ codigo: codigoLoja }) => {
       const l = produto.lojas.find((x) => x.codigoLoja === codigoLoja) ?? { codigoLoja, vendida: 0, estoque: 0, minimo: null, sugestao: 0, aChegar: 0 };
+      const estoque = estoques?.get(codigoLoja) ?? l.estoque;
       const dela = vendasDe(codigoLoja);
       const diaria = vendas ? dela.filter((v) => recentes.has(v.mes)).reduce((t, v) => t + v.vendida, 0) / DIAS_DA_COBERTURA : null;
       const total = dela.reduce((t, v) => t + v.vendida, 0);
-      return { ...l, media: total / MESES, cobertura: diaria && diaria > 0 ? l.estoque / diaria : null, comprada: comprasDaDist.filter((c) => c.codigoLoja === codigoLoja).reduce((t, c) => t + c.quantidade, 0) };
+      return { ...l, estoque, media: total / MESES, cobertura: diaria && diaria > 0 ? estoque / diaria : null, comprada: comprasDaDist.filter((c) => c.codigoLoja === codigoLoja).reduce((t, c) => t + c.quantidade, 0) };
     });
-  }, [lojas, produto, vendas, recentes, comprasDaDist]);
+  }, [lojas, produto, estoques, vendas, recentes, comprasDaDist]);
   const colunasLoja: DataTableColumn<LinhaLoja>[] = [
     { key: "marca", label: "", width: 40, centered: true, render: (l) => <Checkbox aria-label={`Selecionar ${nomeLoja(l.codigoLoja)}`} checked={lojasSel.has(l.codigoLoja)} onCheckedChange={() => setLojasSel(alternar(lojasSel, l.codigoLoja))} /> },
     { key: "loja", label: "Loja", value: (l) => nomeLoja(l.codigoLoja) },
