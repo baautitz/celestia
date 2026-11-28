@@ -1,0 +1,1 @@
+ALTER TABLE "inovafarma"."metas" ADD COLUMN "ordem" integer DEFAULT 0 NOT NULL;

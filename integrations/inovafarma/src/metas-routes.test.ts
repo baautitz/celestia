@@ -296,4 +296,35 @@ describe("Montar Metas", () => {
       periodos: [{ id: "maio" }, { id: "abril" }, { id: "marco" }],
     });
   });
+
+  it("reordena as Metas do Período aberto, registra no Audit Log e leva a ordem na cópia automática", async () => {
+    const { req, json, tipos, log } = await boot();
+    const tipoA = await tipos.criar({ ...cmv, nome: "A - CMV" });
+    const tipoB = await tipos.criar({ ...ticket, nome: "B - Ticket" });
+    const tipoC = await tipos.criar({ ...cmv, nome: "C - Margem" });
+
+    const metaA = await json<Meta>("gil", "POST", "/metas", { periodoId: "abril", tipoId: tipoA.id });
+    const metaB = await json<Meta>("gil", "POST", "/metas", { periodoId: "abril", tipoId: tipoB.id });
+    const metaC = await json<Meta>("gil", "POST", "/metas", { periodoId: "abril", tipoId: tipoC.id });
+
+    // Ordem inicial: ordem de criação (A, B, C).
+    const inicial = await json<Montagem>("gil", "GET", "/metas?periodoId=abril");
+    expect(inicial.metas.map((m) => m.tipo.nome)).toEqual(["A - CMV", "B - Ticket", "C - Margem"]);
+
+    // Reordena para C, A, B.
+    const reordenada = await req("gil", "PUT", "/metas/ordem", { periodoId: "abril", ids: [metaC.id, metaA.id, metaB.id] });
+    expect(reordenada.status).toBe(200);
+    const abril = await json<Montagem>("gil", "GET", "/metas?periodoId=abril");
+    expect(abril.metas.map((m) => m.tipo.nome)).toEqual(["C - Margem", "A - CMV", "B - Ticket"]);
+    expect(log.at(-1)).toBe('Reordenou as Metas do período "Abril": C - Margem, A - CMV, B - Ticket.');
+
+    // Cópia automática para Maio mantém a ordem escolhida.
+    const maio = await json<Montagem>("gil", "GET", "/metas?periodoId=maio");
+    expect(maio.metas.map((m) => m.tipo.nome)).toEqual(["C - Margem", "A - CMV", "B - Ticket"]);
+
+    // Lista incompleta ou de outro Período é recusada (400).
+    expect((await req("gil", "PUT", "/metas/ordem", { periodoId: "abril", ids: [metaC.id, metaA.id] })).status).toBe(400);
+    // Período fechado é recusado (409).
+    expect((await req("gil", "PUT", "/metas/ordem", { periodoId: "marco", ids: [] })).status).toBe(409);
+  });
 });

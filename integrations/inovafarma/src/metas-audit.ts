@@ -12,6 +12,7 @@ export const METAS_ACTIONS = {
   lista: "meta_lista_update",
   excluir: "meta_delete",
   premio: "meta_premio_update",
+  reordenar: "meta_ordem_update",
 } as const;
 
 /** Tudo em texto (Tipo, Período, Alvos): a entrada continua legível se o Tipo de Meta ou o Colaborador mudar. */
@@ -30,7 +31,9 @@ const AtributosDefinicao = Base.extend({ rotulo: z.string(), alvo: z.string(), p
 const AtributosLista = Base.extend({ produtos: z.array(z.string()), minimo: z.string(), ajustes: z.number().int() });
 
 const AtributosPremio = Base.extend({ colaborador: z.string(), premio: z.string(), anterior: z.string() });
+const AtributosOrdem = z.object({ periodo: z.string(), ordem: z.array(z.string()) });
 export type AtributosPremio = z.infer<typeof AtributosPremio>;
+export type AtributosOrdem = z.infer<typeof AtributosOrdem>;
 export type AtributosCriacao = z.infer<typeof AtributosCriacao>;
 export type AtributosCopia = z.infer<typeof AtributosCopia>;
 export type AtributosParticipante = z.infer<typeof AtributosParticipante>;
@@ -93,5 +96,11 @@ export function declareMetasAudit(audit: AuditService): void {
     action: METAS_ACTIONS.lista,
     summary: (a) =>
       `Alterou a Lista de Produtos ${daMeta(a)}: ${a.produtos.length ? a.produtos.join(", ") : "nenhum produto"}; mínimo: ${a.minimo}${a.ajustes ? `; ${plural(a.ajustes, "ajuste")} por Colaborador` : ""}.`,
+  });
+  audit.declareAction({
+    ...base,
+    schema: AtributosOrdem,
+    action: METAS_ACTIONS.reordenar,
+    summary: (a) => `Reordenou as Metas do período "${a.periodo}": ${a.ordem.join(", ")}.`,
   });
 }

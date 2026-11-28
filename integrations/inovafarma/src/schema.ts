@@ -162,6 +162,8 @@ export const metas = inovafarmaSchema.table(
       .references(() => tiposMeta.id),
     /** Colaboradores desmarcados da Meta, para a cópia automática não os incluir de novo. */
     excluidos: jsonb("excluidos").$type<number[]>().notNull().default([]),
+    /** Ordem de exibição da Meta no Período (1, 2, ...); 0 = legado, desempata pelo nome do Tipo de Meta. */
+    ordem: integer("ordem").notNull().default(0),
     version: integer("version").notNull().default(1),
     criadoEm: timestamp("criado_em").notNull().defaultNow(),
     atualizadoEm: timestamp("atualizado_em").notNull().defaultNow(),

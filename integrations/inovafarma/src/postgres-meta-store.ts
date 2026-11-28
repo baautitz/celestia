@@ -1,4 +1,4 @@
-import { TransactionRollbackError, and, eq, inArray } from "drizzle-orm";
+import { TransactionRollbackError, and, eq, inArray, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { metas, metasParticipantes } from "./schema.js";
 import { novoIdMeta, ordenarParticipantes, type AplicacaoAlvo, type DadosMeta, type Meta, type MetaStore, type NovaMeta } from "./metas-store.js";
@@ -34,10 +34,31 @@ export class PostgresMetaStore implements MetaStore {
 
   async criar(nova: NovaMeta): Promise<Meta | null> {
     return this.db.transaction(async (tx) => {
-      const [row] = await tx.insert(metas).values({ id: novoIdMeta(), periodoId: nova.periodoId, tipoId: nova.tipoId, excluidos: nova.excluidos }).onConflictDoNothing().returning();
+      const ordem =
+        nova.ordem !== undefined
+          ? nova.ordem
+          : sql<number>`(SELECT COALESCE(MAX(${metas.ordem}), 0) + 1 FROM ${metas} WHERE ${metas.periodoId} = ${nova.periodoId})`;
+      const [row] = await tx
+        .insert(metas)
+        .values({ id: novoIdMeta(), periodoId: nova.periodoId, tipoId: nova.tipoId, excluidos: nova.excluidos, ordem })
+        .onConflictDoNothing()
+        .returning();
       if (!row) return null;
       if (nova.participantes.length) await tx.insert(metasParticipantes).values(nova.participantes.map((p) => ({ ...p, premio: p.premio ?? null, metaId: row.id })));
       return meta(row, nova.participantes.map((p) => ({ ...p, premio: p.premio ?? null, metaId: row.id })));
+    });
+  }
+
+  async reordenar(periodoId: string, ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    await this.db.transaction(async (tx) => {
+      const agora = new Date();
+      for (const [index, id] of ids.entries()) {
+        await tx
+          .update(metas)
+          .set({ ordem: index + 1, atualizadoEm: agora })
+          .where(and(eq(metas.id, id), eq(metas.periodoId, periodoId)));
+      }
     });
   }
 

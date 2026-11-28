@@ -39,7 +39,7 @@ export function copiarMeta(origem: Meta, periodoId: string, tipo: TipoMeta, ativ
   const excluidos = origem.excluidos.filter((c) => ativo.has(c));
   const conhecidos = new Set([...ficam.map((p) => p.codigoColaborador), ...excluidos]);
   const novos = ativos.filter((c) => !conhecidos.has(c.codigoColaborador)).map((c) => ({ ...c, alvo: alvoInicial(tipo) }));
-  const nova: NovaMeta = { periodoId, tipoId: tipo.id, participantes: [...ficam, ...novos], excluidos };
+  const nova: NovaMeta = { periodoId, tipoId: tipo.id, participantes: [...ficam, ...novos], excluidos, ordem: origem.ordem };
   return { nova, novos, sairam };
 }
 

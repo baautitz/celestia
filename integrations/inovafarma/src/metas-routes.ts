@@ -3,9 +3,9 @@ import { z } from "zod";
 import type { ModuleContext } from "@platform/core/module";
 import { colaboradorDasMinhasMetas, visualizacoesDasMetas } from "./acompanhamento-routes.js";
 import { formatarValor } from "./indicadores.js";
-import { METAS_ACTIONS } from "./metas-audit.js";
+import { METAS_ACTIONS, METAS_PLUGIN, META_TARGET } from "./metas-audit.js";
 import { ator, CodigoEmTexto, ERP_INDISPONIVEL, META_DESATUALIZADA, PERIODO_NAO_ENCONTRADO, periodoAindaAberto, recusaDeValidacao, Version, versaoDaQuery, type AuthContext, type ErpQuery } from "./metas-comum.js";
-import type { DadosMeta, Meta, MetaStore } from "./metas-store.js";
+import { ordenarMetas, type DadosMeta, type Meta, type MetaStore } from "./metas-store.js";
 import { alvoInicial, novaMeta, pendentes, usaAlvo, type ColaboradorAtivo } from "./montar-metas.js";
 import { metasDoPeriodo, metasVisiveis } from "./metas-do-periodo.js";
 import { INOVAFARMA_PERMISSIONS } from "./permissions.js";
@@ -41,6 +41,7 @@ const SEM_ALVO = "Esta Meta não tem Alvo por Participante.";
 const PremioParticipante = z.object({ version: Version, premio: RegraPremio.nullable() });
 const Alvo = z.number({ error: "Informe o Alvo." }).positive("O Alvo deve ser maior que zero.").max(1e12);
 const Nova = z.object({ periodoId: z.string().min(1), tipoId: z.string().min(1) });
+const Ordem = z.object({ periodoId: z.string().min(1), ids: z.array(z.string().min(1)) });
 const Participacao = z.object({ version: Version, participa: z.boolean(), alvo: Alvo.nullable().optional() });
 const Definicao = z.object({ version: Version, codigos: z.array(z.number().int()).min(1, "Escolha ao menos um Participante."), alvo: Alvo });
 const rotuloAlvo = (tipo: TipoMeta) => (tipo.indicador === "avaliacoes" ? "o valor inicial" : "o Alvo");
@@ -107,7 +108,7 @@ export function registerMetasRoutes({ routes, permissions, auth, erpClient, tipo
       somenteLeitura: periodo.status !== "open",
       copiadoDe,
       colaboradores: [...pessoas.values()].sort((a, b) => a.nome.localeCompare(b.nome)).map((p) => ({ ...p, lojas: lojas.get(p.codigoColaborador) ?? [] })),
-      metas: doPeriodo.map(({ meta, tipo }) => comTipo(meta, tipo)).sort((a, b) => a.tipo.nome.localeCompare(b.tipo.nome)),
+      metas: ordenarMetas(doPeriodo.map(({ meta, tipo }) => comTipo(meta, tipo))),
       tiposDisponiveis: todosTipos.filter((t) => t.ativo && !doPeriodo.some(({ meta }) => meta.tipoId === t.id)).map((t) => ({ id: t.id, nome: t.nome, indicador: t.indicador })),
     });
   });
@@ -127,6 +128,32 @@ export function registerMetasRoutes({ routes, permissions, auth, erpClient, tipo
     if (!criada) return c.json({ error: META_REPETIDA }, 409);
     await registrar(c, METAS_ACTIONS.criar, criada, { tipo: tipo.nome, periodo: periodo.name, participantes: criada.participantes.length });
     return c.json(comTipo(criada, tipo), 201);
+  });
+
+  routes.put("/metas/ordem", auth, async (c: AuthContext) => {
+    if (!pode(c)) return c.json({ error: manage.deniedMessage }, 403);
+    const parsed = Ordem.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return recusaDeValidacao(c, parsed.error);
+    const { periodoId, ids } = parsed.data;
+    const periodo = (await periods.list()).find((p) => p.id === periodoId);
+    if (!periodo) return c.json({ error: PERIODO_NAO_ENCONTRADO }, 404);
+    if (periodo.status !== "open") return c.json({ error: PERIODO_FECHADO }, 409);
+
+    const doPeriodo = metasVisiveis(await metas.listar([periodo.id]), await tipos.listar(), periodo);
+    const porId = new Map(doPeriodo.map((d) => [d.meta.id, d]));
+    if (new Set(ids).size !== ids.length || ids.length !== porId.size || ids.some((id) => !porId.has(id))) {
+      return c.json({ error: "A lista de Metas não corresponde às Metas do Período." }, 400);
+    }
+    if (!(await periodoAindaAberto(periods, periodo.id))) return c.json({ error: PERIODO_FECHADO }, 409);
+    await metas.reordenar(periodo.id, ids);
+    await audit.record({
+      plugin: METAS_PLUGIN,
+      action: METAS_ACTIONS.reordenar,
+      actor: ator(c),
+      target: { type: META_TARGET, id: periodo.id },
+      attributes: { periodo: periodo.name, ordem: ids.map((id) => porId.get(id)?.tipo.nome ?? id) },
+    });
+    return c.json({ ok: true });
   });
 
   /** Meta de Período aberto, com o Tipo; senão devolve a resposta de recusa. */

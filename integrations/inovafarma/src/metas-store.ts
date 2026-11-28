@@ -20,12 +20,14 @@ export interface Meta {
   participantes: ParticipanteMeta[];
   /** Colaboradores ativos que o gestor desmarcou: não entram de novo na cópia automática. */
   excluidos: number[];
+  /** Ordem de exibição da Meta no Período; 0 = legado, desempata pelo nome do Tipo de Meta. */
+  ordem: number;
   version: number;
   criadoEm: string;
   atualizadoEm: string;
 }
 
-export type NovaMeta = Pick<Meta, "periodoId" | "tipoId" | "participantes" | "excluidos">;
+export type NovaMeta = Pick<Meta, "periodoId" | "tipoId" | "participantes" | "excluidos"> & { ordem?: number };
 export type DadosMeta = Pick<Meta, "participantes" | "excluidos">;
 
 export interface AplicacaoAlvo {
@@ -48,10 +50,14 @@ export interface MetaStore {
   atualizar(id: string, dados: DadosMeta, expectedVersion: number): Promise<Meta | null>;
   /** Remove a Meta com os Participantes. Compare-and-set pela `version`; false se a Meta mudou ou sumiu. */
   excluir(id: string, expectedVersion: number): Promise<boolean>;
+  /** Atualiza a `ordem` (1..N) das Metas do Período. */
+  reordenar(periodoId: string, ids: string[]): Promise<void>;
 }
 
 export const novoIdMeta = (): string => `met_${randomUUID()}`;
 export const ordenarParticipantes = (ps: ParticipanteMeta[]) => [...ps].sort((a, b) => a.nome.localeCompare(b.nome) || a.codigoColaborador - b.codigoColaborador);
+export const ordenarMetas = <M extends { ordem: number; tipo: { nome: string } }>(lista: M[]) =>
+  [...lista].sort((a, b) => a.ordem - b.ordem || a.tipo.nome.localeCompare(b.tipo.nome));
 
 export class MemoryMetaStore implements MetaStore {
   private readonly metas = new Map<string, Meta>();
@@ -72,9 +78,25 @@ export class MemoryMetaStore implements MetaStore {
   async criar(nova: NovaMeta): Promise<Meta | null> {
     if ([...this.metas.values()].some((m) => m.periodoId === nova.periodoId && m.tipoId === nova.tipoId)) return null;
     const agora = new Date().toISOString();
-    const meta = { ...nova, participantes: ordenarParticipantes(nova.participantes), id: novoIdMeta(), version: 1, criadoEm: agora, atualizadoEm: agora };
+    const ordem =
+      nova.ordem ??
+      Math.max(
+        0,
+        ...[...this.metas.values()].filter((m) => m.periodoId === nova.periodoId).map((m) => m.ordem),
+      ) + 1;
+    const meta = { ...nova, ordem, participantes: ordenarParticipantes(nova.participantes), id: novoIdMeta(), version: 1, criadoEm: agora, atualizadoEm: agora };
     this.metas.set(meta.id, meta);
     return meta;
+  }
+
+  async reordenar(periodoId: string, ids: string[]): Promise<void> {
+    const agora = new Date().toISOString();
+    ids.forEach((id, index) => {
+      const atual = this.metas.get(id);
+      if (atual && atual.periodoId === periodoId) {
+        this.metas.set(id, { ...atual, ordem: index + 1, atualizadoEm: agora });
+      }
+    });
   }
 
   async definirAlvo(id: string, codigos: number[], alvo: number | null, expectedVersion: number): Promise<Meta | null> {
