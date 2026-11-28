@@ -18,21 +18,37 @@ export interface SeriesChartProps {
   stacked?: boolean
   /** Formata os valores do eixo Y. */
   formatValue?: (valor: number) => string
+  /** Formata o valor na dica ao passar o mouse (recebe o valor, a chave da série e a linha completa). */
+  formatTooltip?: (valor: number, key: string, linha: Record<string, string | number>) => string
 }
 
 const PALETA = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"]
 const corDa = (i: number) => PALETA[i % PALETA.length] ?? "var(--chart-1)"
 
 /** Gráfico de barras ou linhas, com as séries nas cores do tema, legenda e dica ao passar o mouse. */
-export function SeriesChart({ data, xKey, series, kind = "bar", stacked = false, formatValue }: SeriesChartProps) {
+export function SeriesChart({ data, xKey, series, kind = "bar", stacked = false, formatValue, formatTooltip }: SeriesChartProps) {
   const config: ChartConfig = Object.fromEntries(series.map((s, i) => [s.key, { label: s.label, color: corDa(i) }]))
   const eixos = (
     <>
       <CartesianGrid vertical={false} />
       <XAxis dataKey={xKey} tickLine={false} axisLine={false} tickMargin={8} />
       <YAxis tickLine={false} axisLine={false} width="auto" tickFormatter={formatValue} />
-      <ChartTooltip content={<ChartTooltipContent />} />
-      {series.length > 1 && <ChartLegend content={<ChartLegendContent />} />}
+      <ChartTooltip
+        content={
+          <ChartTooltipContent
+            valueFormatter={
+              formatTooltip || formatValue
+                ? (value, _name, payload, dataKey) => {
+                    const n = Number(value)
+                    if (formatTooltip && payload) return formatTooltip(n, String(dataKey ?? ""), payload as Record<string, string | number>)
+                    return formatValue ? formatValue(n) : String(value)
+                  }
+                : undefined
+            }
+          />
+        }
+      />
+      {series.length > 1 && <ChartLegend content={<ChartLegendContent className="flex-wrap justify-center gap-x-4 gap-y-1.5" />} />}
     </>
   )
   return (

@@ -138,6 +138,7 @@ function ChartTooltipContent({
   labelFormatter,
   labelClassName,
   formatter,
+  valueFormatter,
   color,
   nameKey,
   labelKey,
@@ -148,6 +149,12 @@ function ChartTooltipContent({
     indicator?: "line" | "dot" | "dashed"
     nameKey?: string
     labelKey?: string
+    valueFormatter?: (
+      value: TooltipValueType,
+      name: TooltipNameType | undefined,
+      payload: Record<string, unknown> | undefined,
+      dataKey: string | number | undefined,
+    ) => React.ReactNode
   } & Omit<
     RechartsPrimitive.DefaultTooltipContentProps<
       TooltipValueType,
@@ -265,9 +272,16 @@ function ChartTooltipContent({
                       </div>
                       {item.value != null && (
                         <span className="font-mono font-medium text-foreground tabular-nums">
-                          {typeof item.value === "number"
-                            ? item.value.toLocaleString()
-                            : String(item.value)}
+                          {valueFormatter
+                            ? valueFormatter(
+                                item.value,
+                                item.name,
+                                item.payload as Record<string, unknown> | undefined,
+                                typeof item.dataKey === "string" || typeof item.dataKey === "number" ? item.dataKey : undefined,
+                              )
+                            : typeof item.value === "number"
+                              ? item.value.toLocaleString()
+                              : String(item.value)}
                         </span>
                       )}
                     </div>
