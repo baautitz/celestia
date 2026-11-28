@@ -144,6 +144,7 @@ interface ProdutoLancamento {
   formula: string;
   grupo: string;
   secao: string;
+  ultimoDistribuidor: string;
   vendida: number;
   estoque: number;
   minimo: number;
@@ -290,6 +291,24 @@ const estoquesDosProdutosSql = (n: number, filtroLojasEstoque: string) => {
   FROM Produto_Estoque pe
   JOIN Produto p ON p.CodigoProduto = pe.CodigoProduto
   WHERE CONVERT(varchar(36), p.rowguid) IN (${ids}) ${filtroLojasEstoque}`;
+};
+
+/** A distribuidora da entrada de NF mais recente de cada produto. */
+const ultimosDistribuidoresSql = (n: number) => {
+  const ids = Array.from({ length: n }, (_, i) => `@dist${i}`).join(", ");
+  return `
+  SELECT produtoId, ultimoDistribuidor
+  FROM (
+    SELECT CONVERT(varchar(36), p.rowguid) AS produtoId, LTRIM(RTRIM(cad.Nome)) AS ultimoDistribuidor,
+           ROW_NUMBER() OVER (PARTITION BY p.CodigoProduto ORDER BY c.DataNota DESC, c.CodigoCompra DESC) AS n
+    FROM Compra c
+    JOIN Compra_Produto cp ON cp.CodigoCompra = c.CodigoCompra
+    JOIN Produto p ON p.CodigoProduto = cp.CodigoProduto
+    JOIN Fornecedor f ON f.CodigoCadastro = c.CodigoCadastro
+    JOIN Cadastro cad ON cad.CodigoCadastro = f.CodigoCadastro
+    WHERE c.Eliminado = 0 AND CONVERT(varchar(36), p.rowguid) IN (${ids})
+  ) x
+  WHERE x.n = 1`;
 };
 
 /** Nome para o Audit Log; se o ERP falhar, o que se tem (o código), sem barrar a gravação. */
@@ -462,7 +481,7 @@ export function registerPedidosLancamentoRoutes({ routes, permissions, auth, erp
         const estoque = Number(l.estoque) || 0;
         const codigoLoja = Number(l.codigoLoja);
         const faltasDoProduto = faltasPorProduto.get(l.produtoId);
-        const produto = porProduto.get(l.produtoId) ?? { produtoId: l.produtoId, codigoProduto: l.codigoProduto == null ? null : Number(l.codigoProduto), nome: (l.nome ?? "").trim(), codigoBarra: l.codigoBarra, fabricante: l.fabricante ?? "", formula: l.formula ?? "", grupo: l.grupo ?? "", secao: l.secao ?? "", vendida: 0, estoque: 0, minimo: 0, sugestao: 0, aChegar: 0, lojas: [], ...(faltasDoProduto?.length ? { faltas: faltasDoProduto } : {}) };
+        const produto = porProduto.get(l.produtoId) ?? { produtoId: l.produtoId, codigoProduto: l.codigoProduto == null ? null : Number(l.codigoProduto), nome: (l.nome ?? "").trim(), codigoBarra: l.codigoBarra, fabricante: l.fabricante ?? "", formula: l.formula ?? "", grupo: l.grupo ?? "", secao: l.secao ?? "", ultimoDistribuidor: "", vendida: 0, estoque: 0, minimo: 0, sugestao: 0, aChegar: 0, lojas: [], ...(faltasDoProduto?.length ? { faltas: faltasDoProduto } : {}) };
         if (codigoLoja > 0) {
           const definido = definidos.get(`${l.produtoId}|${codigoLoja}`);
           // Sugestão: só apoio ao comprador, nunca negativa.
@@ -497,22 +516,34 @@ export function registerPedidosLancamentoRoutes({ routes, permissions, auth, erp
         produto.aChegar += aChegar;
       };
 
-      // Preenche o estoque atual das Lojas que não tiveram venda do produto no período.
+      // Preenche o estoque atual das Lojas que não tiveram venda no período e o último distribuidor de cada produto.
       const idsProdutos = [...porProduto.keys()];
       for (let i = 0; i < idsProdutos.length; i += MAX_PRODUTOS_ESTOQUE) {
         const lote = idsProdutos.slice(i, i + MAX_PRODUTOS_ESTOQUE);
         const paramsEst: Record<string, unknown> = {};
+        const paramsDist: Record<string, unknown> = {};
         lote.forEach((id, idx) => {
           paramsEst[`est${idx}`] = id;
+          paramsDist[`dist${idx}`] = id;
         });
         const filtroLojasEstoque = filtroDeLojas("pe.CodigoEmpresa", lojas, paramsEst);
-        const linhasEst = await client.query<{ produtoId: string; codigoLoja: number; estoque: number | null }>(
-          estoquesDosProdutosSql(lote.length, filtroLojasEstoque),
-          paramsEst,
-        );
+        const [linhasEst, linhasDist] = await Promise.all([
+          client.query<{ produtoId: string; codigoLoja: number; estoque: number | null }>(
+            estoquesDosProdutosSql(lote.length, filtroLojasEstoque),
+            paramsEst,
+          ),
+          client.query<{ produtoId: string; ultimoDistribuidor: string | null }>(
+            ultimosDistribuidoresSql(lote.length),
+            paramsDist,
+          ),
+        ]);
         for (const e of linhasEst) {
           const produto = porProduto.get(e.produtoId);
           if (produto) adicionarLojaSemVenda(produto, Number(e.codigoLoja), Number(e.estoque) || 0);
+        }
+        for (const d of linhasDist) {
+          const produto = porProduto.get(d.produtoId);
+          if (produto) produto.ultimoDistribuidor = d.ultimoDistribuidor?.trim() || "";
         }
       }
 

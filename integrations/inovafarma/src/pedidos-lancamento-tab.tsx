@@ -70,6 +70,7 @@ export interface ProdutoLancamento {
   formula?: string;
   grupo?: string;
   secao?: string;
+  ultimoDistribuidor?: string;
   vendida: number;
   estoque: number;
   minimo: number;
@@ -1001,6 +1002,7 @@ function Lancamento({ contexto, notificar, abas, edicao, correcao }: { contexto:
       { key: "formula", label: "Fórmula", value: (p) => p.formula ?? "", sortable: true, truncateAt: 16 },
       { key: "grupo", label: "Grupo", value: (p) => p.grupo ?? "", sortable: true, truncateAt: 14 },
       { key: "secao", label: "Seção", value: (p) => p.secao ?? "", sortable: true, truncateAt: 14 },
+      { key: "ultimoDistribuidor", label: "Últ. distribuidor", tooltip: "Distribuidora da última entrada de NF", value: (p) => p.ultimoDistribuidor ?? "", sortable: true, searchable: true, truncateAt: 20 },
       { key: "codigoBarra", label: "Cód. barras", tooltip: "Código de barras", value: (p) => p.codigoBarra ?? "", searchable: true },
   ], [selecionados, ordemSelecao, alternar, contexto.podeGerirFalteiro, contexto.lojasFalteiro, atalhoFalteiro]);
 
