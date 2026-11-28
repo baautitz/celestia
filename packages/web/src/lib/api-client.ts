@@ -73,13 +73,13 @@ export class ApiClient {
     this.enterLock(true);
   }
 
-  private enterLock(broadcast: boolean) {
+  private enterLock(broadcast: boolean, notifyServer = broadcast) {
     if (this.locked) return;
     this.locked = true;
     this.accessToken = null;
     this.lockHandler?.(true);
-    if (!broadcast) return;
-    this.channel?.postMessage("lock");
+    if (broadcast) this.channel?.postMessage("lock");
+    if (!notifyServer) return;
     // O servidor passa a ser a autoridade: sem o aviso, recarregar a página renovaria o token e destravaria a tela.
     // Sem rede o bloqueio local segue de pé, e o servidor ainda o impõe pelo tempo parado.
     void fetch("/api/auth/lock", { method: "POST", credentials: "include" }).catch(() => undefined);
@@ -206,16 +206,16 @@ export class ApiClient {
         });
 
         if (!res.ok) {
+          // Uma renovação recusada que chega depois de um login (ex.: a restauração da sessão ao abrir a página, sem
+          // cookie ou com cookie antigo) não pode apagar ou bloquear a sessão nova nem avisar que ela acabou.
+          if (this.accessToken !== tokenAtStart) return this.accessToken;
           // Sessão ociosa: pede a senha em vez de encerrar, e a requisição espera o desbloqueio.
           const refused = res.status === 401 ? ((await res.clone().json().catch(() => null)) as { code?: string; user?: { fullname: string; username: string } } | null) : null;
           if (refused?.code === "session_locked") {
             if (refused.user) this.knownUser = refused.user;
-            this.enterLock(true);
+            this.enterLock(true, false);
             return this.waitForUnlock();
           }
-          // Uma renovação recusada que chega depois de um login (ex.: a restauração da sessão ao abrir a página, sem
-          // cookie) não pode apagar a sessão nova nem avisar que ela acabou.
-          if (this.accessToken !== tokenAtStart) return this.accessToken;
           this.expireSession();
           return null;
         }

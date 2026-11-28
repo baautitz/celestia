@@ -7,7 +7,7 @@ const tokens = (accessToken: string) => ({ accessToken, expiresIn: 300, idleSeco
 
 describe("bloqueio da sessão no cliente", () => {
   let calls: { path: string; auth: string | null }[];
-  let refreshAnswer: () => Response;
+  let refreshAnswer: () => Response | Promise<Response>;
 
   beforeEach(() => {
     calls = [];
@@ -126,6 +126,27 @@ describe("bloqueio da sessão no cliente", () => {
     api.lock();
     await Promise.resolve();
     expect(api.isLocked()).toBe(true);
+  });
+
+  it("refresh antigo que volta session_locked depois de um novo login não bloqueia a sessão nova", async () => {
+    const api = new ApiClient();
+    let resolveRefresh!: (r: Response) => void;
+    refreshAnswer = () => new Promise<Response>((r) => { resolveRefresh = r; });
+
+    // 1. Restauração de sessão ao abrir a página dispara /api/auth/me -> /api/auth/refresh.
+    const restore = api.auth.me().catch(() => null);
+    await vi.waitFor(() => expect(calls.some((c) => c.path === "/api/auth/refresh")).toBe(true));
+
+    // 2. Usuário faz login antes do refresh antigo voltar.
+    api.setAccessToken("novo-login");
+
+    // 3. Refresh antigo volta com session_locked: não deve bloquear nem chamar /api/auth/lock.
+    resolveRefresh(json(401, { error: "Sessão bloqueada por inatividade.", code: "session_locked" }));
+    await restore;
+
+    expect(api.isLocked()).toBe(false);
+    expect(api.getAccessToken()).toBe("novo-login");
+    expect(calls.filter((c) => c.path === "/api/auth/lock")).toHaveLength(0);
   });
 });
 
