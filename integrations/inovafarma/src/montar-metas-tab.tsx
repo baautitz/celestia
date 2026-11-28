@@ -789,12 +789,14 @@ function TabelaMontarMetas({
   atualizar,
   premio,
   editarPremio,
+  reordenar,
   impressao,
 }: VisaoProps & {
   anterior: Anterior | null;
   atualizar: (meta: MetaVista) => void;
   premio: (meta: MetaVista, codigo: number) => number | undefined;
   editarPremio: (meta: MetaVista, codigo: number, valor: number | null) => void;
+  reordenar?: (fromId: string, toId: string) => void;
   /** Subtítulo e nome do arquivo da impressão (Período, Loja e se há alterações não salvas). */
   impressao: { description: string; fileName: string };
 }) {
@@ -870,6 +872,7 @@ function TabelaMontarMetas({
         label: meta.tipo.nome,
         centered: true,
         divider: true,
+        reorderable: !somenteLeitura,
         value: (l) => textoParticipacao(meta, estadoDaMeta(l, meta.id)),
         render: (l) => {
           const a = antes(l);
@@ -981,6 +984,7 @@ function TabelaMontarMetas({
       search={{ placeholder: "Buscar Colaborador" }}
       frozenUntil="nome"
       striped
+      onColumnReorder={reordenar}
       print={{
         orientation: "landscape",
         description: impressao.description,
@@ -1253,6 +1257,25 @@ export function MontarMetas({
     fileName: `Metas - ${periodo?.name ?? ""} - ${lojaNome}`,
   };
 
+  const reordenarMetas = async (fromId: string, toId: string) => {
+    if (!montagem || montagem.somenteLeitura) return;
+    const ids = montagem.metas.map((m) => m.id);
+    const from = ids.indexOf(fromId);
+    const to = ids.indexOf(toId);
+    if (from < 0 || to < 0 || from === to) return;
+    ids.splice(from, 1);
+    ids.splice(to, 0, fromId);
+    const porId = new Map(montagem.metas.map((m) => [m.id, m]));
+    setMontagem((atual) => (atual ? { ...atual, metas: ids.flatMap((id) => porId.get(id) ?? []) } : atual));
+    try {
+      await apiFetch(`${BASE}/ordem`, json("PUT", { periodoId, ids }));
+      feedback.notify({ type: "success", title: "Ordem das Metas atualizada." });
+    } catch (err: unknown) {
+      feedback.notifyError(err instanceof Error ? err : new Error("Erro ao reordenar as Metas."));
+    }
+    void carregar(true);
+  };
+
   const salvarAlteracoes = async () => {
     const r = await windows.open<true>({
       surface: "dialog",
@@ -1396,7 +1419,7 @@ export function MontarMetas({
           </AlertDescription>
         </Alert>
       )}
-      {visao === "table" && <TabelaMontarMetas {...visaoProps} anterior={anterior} atualizar={atualizar} premio={premioDe} editarPremio={editarPremio} impressao={impressao} />}
+      {visao === "table" && <TabelaMontarMetas {...visaoProps} anterior={anterior} atualizar={atualizar} premio={premioDe} editarPremio={editarPremio} reordenar={(from, to) => void reordenarMetas(from, to)} impressao={impressao} />}
       {visao === "by-colaborador" && <PorColaboradorMontarMetas {...visaoProps} atualizar={atualizar} premio={premioDe} editarPremio={editarPremio} />}
       {visao === "by-meta" && <DataTable
         scroll="page"

@@ -340,6 +340,39 @@ describe("Metas: Montar Metas na Tabela", () => {
     const [, init] = defined(apiFetch.mock.calls.find(([url]) => String(url).endsWith("/participantes/1/premio")), "the call to /participantes/1/premio");
     expect(JSON.parse(String(init.body))).toEqual({ version: 1, premio: { tipo: "fixo", valorCentavos: 15000 } });
   });
+
+  it("reordena as colunas das Metas ao arrastar o nome de uma coluna sobre outra e grava no servidor", async () => {
+    preferencias["inovafarma:montar-metas:view"] = null;
+    const padrao = defined(apiFetch.getMockImplementation(), "the default apiFetch implementation");
+    const metaTicket = { ...metaCmv, id: "met_2", tipoId: "tip_2", tipo: { ...cmv, id: "tip_2", nome: "Ticket" } };
+    let metasAtuais = [metaCmv, metaTicket];
+    apiFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes("/metas?periodoId=")) return { ...montagem, metas: metasAtuais };
+      if (url.endsWith("/metas/ordem") && init?.method === "PUT") {
+        const { ids } = JSON.parse(String(init.body)) as { ids: string[] };
+        metasAtuais = ids.map((id) => defined(metasAtuais.find((m) => m.id === id), id));
+        return { ok: true };
+      }
+      return padrao(url, init);
+    });
+    renderizar();
+    fireEvent.click(await screen.findByRole("tab", { name: "Montar Metas" }));
+
+    const headTicket = await screen.findByRole("columnheader", { name: "Ticket" });
+    const handleTicket = defined(headTicket.querySelector<HTMLElement>("[draggable=true]"), "Ticket reorder handle");
+    const headCmv = screen.getByRole("columnheader", { name: "CMV" });
+    fireEvent.dragStart(handleTicket);
+    fireEvent.dragOver(headCmv);
+    fireEvent.drop(headCmv);
+
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledWith("/api/m/inovafarma/metas/ordem", expect.objectContaining({ method: "PUT" })));
+    const [, init] = defined(apiFetch.mock.calls.find(([url]) => String(url).endsWith("/metas/ordem")), "the call to /metas/ordem");
+    expect(JSON.parse(String(init.body))).toEqual({ periodoId: "abril", ids: ["met_2", "met_1"] });
+    await waitFor(() => {
+      const headers = screen.getAllByRole("columnheader").map((el) => el.textContent?.trim());
+      expect(headers).toEqual(["Colaborador", "Ticket", "CMV"]);
+    });
+  });
 });
 
 describe("Metas: Definir Alvo fora do Por Meta", () => {
