@@ -281,6 +281,17 @@ const ESTOQUES_SQL = `
   JOIN Produto p ON p.CodigoProduto = pe.CodigoProduto
   WHERE CONVERT(varchar(36), p.rowguid) = @produtoId`;
 
+const MAX_PRODUTOS_ESTOQUE = 500;
+/** Estoque atual por Loja de um lote de produtos, para preencher Lojas sem venda no período. */
+const estoquesDosProdutosSql = (n: number, filtroLojasEstoque: string) => {
+  const ids = Array.from({ length: n }, (_, i) => `@est${i}`).join(", ");
+  return `
+  SELECT CONVERT(varchar(36), p.rowguid) AS produtoId, pe.CodigoEmpresa AS codigoLoja, CAST(pe.Estoque AS float) AS estoque
+  FROM Produto_Estoque pe
+  JOIN Produto p ON p.CodigoProduto = pe.CodigoProduto
+  WHERE CONVERT(varchar(36), p.rowguid) IN (${ids}) ${filtroLojasEstoque}`;
+};
+
 /** Nome para o Audit Log; se o ERP falhar, o que se tem (o código), sem barrar a gravação. */
 async function nomeDoProduto(client: ErpQuery | undefined, produtoId: string): Promise<string> {
   try {
@@ -465,17 +476,55 @@ export function registerPedidosLancamentoRoutes({ routes, permissions, auth, erp
         }
         porProduto.set(l.produtoId, produto);
       }
-      // A Loja com mínimo gravado mas sem venda no período não vem do ERP: entra com o que está gravado (e a version dele),
+      const adicionarLojaSemVenda = (produto: ProdutoLancamento, codigoLoja: number, estoque: number) => {
+        if (!(codigoLoja > 0) || produto.lojas.some((l) => l.codigoLoja === codigoLoja)) return;
+        const definido = definidos.get(`${produto.produtoId}|${codigoLoja}`);
+        const sugestao = Math.max(0, (definido?.minimo ?? 0) - estoque);
+        const aChegar = chegando.get(chaveDaLinha(produto.produtoId, codigoLoja)) ?? 0;
+        produto.lojas.push({
+          codigoLoja,
+          vendida: 0,
+          estoque,
+          minimo: definido?.minimo ?? null,
+          maximo: definido?.maximo ?? null,
+          sugestao,
+          aChegar,
+          version: definido?.version ?? 0,
+        });
+        produto.estoque += estoque;
+        produto.minimo += definido?.minimo ?? 0;
+        produto.sugestao += sugestao;
+        produto.aChegar += aChegar;
+      };
+
+      // Preenche o estoque atual das Lojas que não tiveram venda do produto no período.
+      const idsProdutos = [...porProduto.keys()];
+      for (let i = 0; i < idsProdutos.length; i += MAX_PRODUTOS_ESTOQUE) {
+        const lote = idsProdutos.slice(i, i + MAX_PRODUTOS_ESTOQUE);
+        const paramsEst: Record<string, unknown> = {};
+        lote.forEach((id, idx) => {
+          paramsEst[`est${idx}`] = id;
+        });
+        const filtroLojasEstoque = filtroDeLojas("pe.CodigoEmpresa", lojas, paramsEst);
+        const linhasEst = await client.query<{ produtoId: string; codigoLoja: number; estoque: number | null }>(
+          estoquesDosProdutosSql(lote.length, filtroLojasEstoque),
+          paramsEst,
+        );
+        for (const e of linhasEst) {
+          const produto = porProduto.get(e.produtoId);
+          if (produto) adicionarLojaSemVenda(produto, Number(e.codigoLoja), Number(e.estoque) || 0);
+        }
+      }
+
+      // A Loja com mínimo gravado mas sem venda nem linha em Produto_Estoque entra com o que está gravado (e a version dele),
       // senão a grade a mostraria vazia e a próxima edição seria recusada como conflito.
       for (const produto of porProduto.values()) {
         for (const d of definidos.values()) {
-          if (d.produtoId !== produto.produtoId || produto.lojas.some((l) => l.codigoLoja === d.codigoLoja)) continue;
+          if (d.produtoId !== produto.produtoId) continue;
           if (lojas && lojas.length > 0 && !lojas.includes(d.codigoLoja)) continue;
-          produto.lojas.push({ codigoLoja: d.codigoLoja, vendida: 0, estoque: 0, minimo: d.minimo, maximo: d.maximo, sugestao: Math.max(0, d.minimo), aChegar: chegando.get(chaveDaLinha(d.produtoId, d.codigoLoja)) ?? 0, version: d.version });
-          produto.minimo += d.minimo;
-          produto.sugestao += Math.max(0, d.minimo);
-          produto.aChegar += chegando.get(chaveDaLinha(d.produtoId, d.codigoLoja)) ?? 0;
+          adicionarLojaSemVenda(produto, d.codigoLoja, 0);
         }
+        produto.lojas.sort((a, b) => a.codigoLoja - b.codigoLoja);
       }
       const todos = [...porProduto.values()];
       return c.json(apenasMinimo ? todos.filter((p) => p.lojas.some((l) => (l.minimo ?? 0) > 0)) : todos);

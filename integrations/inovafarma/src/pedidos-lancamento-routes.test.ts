@@ -11,7 +11,15 @@ const PERMISSAO = "inovafarma:pedidos-lancamento:ver";
 const EDITAR = "inovafarma:pedidos-minimos:editar";
 const FALTEIRO = "inovafarma:pedidos-falteiro:gerir";
 
-function boot({ permissions = [PERMISSAO, EDITAR], falha = false }: { permissions?: string[]; falha?: boolean } = {}) {
+function boot({
+  permissions = [PERMISSAO, EDITAR],
+  falha = false,
+  estoquesExtras = [],
+}: {
+  permissions?: string[];
+  falha?: boolean;
+  estoquesExtras?: { produtoId: string; codigoLoja: number; estoque: number | null }[];
+} = {}) {
   const app = new Hono();
   const auth: MiddlewareHandler = async (c, next) => {
     c.set("user" as never, { sub: "ana", fullname: "Ana", permissions } as never);
@@ -56,6 +64,25 @@ function boot({ permissions = [PERMISSAO, EDITAR], falha = false }: { permission
           return [
             { produtoId: "p-4", nome: "IBUPROFENO", codigoBarra: "7894", codigoLoja: 1, vendida: 0, estoque: 15 },
           ] as T[];
+        if (sql.includes("@est0")) {
+          const ids = Object.entries(params ?? {})
+            .filter(([k]) => k.startsWith("est"))
+            .map(([, v]) => String(v));
+          const lojasFiltro = Object.entries(params ?? {})
+            .filter(([k]) => k.startsWith("loja"))
+            .map(([, v]) => Number(v));
+          const base = [
+            { produtoId: "p-1", codigoLoja: 1, estoque: 10 },
+            { produtoId: "p-1", codigoLoja: 2, estoque: null },
+            { produtoId: "p-2", codigoLoja: 1, estoque: 4 },
+            ...estoquesExtras,
+          ];
+          return base.filter(
+            (e) =>
+              (ids.length === 0 || ids.includes(e.produtoId)) &&
+              (lojasFiltro.length === 0 || lojasFiltro.includes(e.codigoLoja)),
+          ) as T[];
+        }
         if (sql.includes("estoque"))
           return [
             { produtoId: "p-1", nome: "DIPIRONA", codigoBarra: "789", codigoLoja: 1, vendida: 5, estoque: 10 },
@@ -161,6 +188,40 @@ describe("Lançamento de Pedidos: produtos", () => {
   it("responde 503 quando o ERP falha", async () => {
     const res = await boot({ falha: true }).get("/pedidos/lancamento/produtos?modo=apartir&de=2027-04-01");
     expect(res.status).toBe(503);
+  });
+
+  it("inclui estoque de Lojas sem venda no período e respeita o filtro de lojas", async () => {
+    const { get, put } = boot({
+      estoquesExtras: [
+        { produtoId: "p-2", codigoLoja: 2, estoque: 7 },
+        { produtoId: "p-2", codigoLoja: 3, estoque: 12 },
+      ],
+    });
+    await put({ produtoId: "p-2", codigoLoja: 2, minimo: 10, maximo: null, version: 0 });
+
+    const semFiltro = (await (await get("/pedidos/lancamento/produtos?modo=periodo&de=2027-04-01&ate=2027-04-02")).json()) as {
+      produtoId: string;
+      estoque: number;
+      minimo: number;
+      sugestao: number;
+      lojas: { codigoLoja: number; vendida: number; estoque: number; minimo: number | null; sugestao: number }[];
+    }[];
+    const aas = semFiltro.find((p) => p.produtoId === "p-2");
+    expect(aas).toMatchObject({ estoque: 23, minimo: 10, sugestao: 3 });
+    expect(aas?.lojas).toEqual([
+      expect.objectContaining({ codigoLoja: 1, vendida: 1, estoque: 4, minimo: null, sugestao: 0 }),
+      expect.objectContaining({ codigoLoja: 2, vendida: 0, estoque: 7, minimo: 10, sugestao: 3 }),
+      expect.objectContaining({ codigoLoja: 3, vendida: 0, estoque: 12, minimo: null, sugestao: 0 }),
+    ]);
+
+    const comFiltroLojas = (await (await get("/pedidos/lancamento/produtos?modo=periodo&de=2027-04-01&ate=2027-04-02&lojas=1,2")).json()) as {
+      produtoId: string;
+      estoque: number;
+      lojas: { codigoLoja: number }[];
+    }[];
+    const aasFiltrado = comFiltroLojas.find((p) => p.produtoId === "p-2");
+    expect(aasFiltrado?.estoque).toBe(11);
+    expect(aasFiltrado?.lojas.map((l) => l.codigoLoja)).toEqual([1, 2]);
   });
 });
 
