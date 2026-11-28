@@ -732,6 +732,36 @@ export function DataTable<TRow>({
   const lastFrozenKey = frozenKeys[frozenKeys.length - 1];
   const frozenSignature = frozenKeys.join("|");
   const frozenCells = frozenCount > 0 ? frozenCount + (renderExpanded ? 1 : 0) : 0;
+  const frozenWidth = wide ? wide.columnWidths.slice(0, frozenCells).reduce((a, w) => a + w, 0) : 0;
+  // Rola horizontalmente quando o usuário arrasta uma coluna perto das bordas esquerda (após as fixas) ou direita.
+  useEffect(() => {
+    if (!draggedColKey) return;
+    let pointerX: number | null = null;
+    const onDragOver = (e: DragEvent) => {
+      if (e.clientX > 0 || e.clientY > 0) pointerX = e.clientX;
+    };
+    window.addEventListener("dragover", onDragOver);
+    const timer = setInterval(() => {
+      const el = containerRef.current;
+      if (!el || pointerX === null) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const zone = 56;
+      const maxStep = 16;
+      const leftEdge = rect.left + frozenWidth;
+      if (pointerX < leftEdge + zone && el.scrollLeft > 0) {
+        const ratio = Math.min(1, (leftEdge + zone - pointerX) / zone);
+        el.scrollLeft = Math.max(0, el.scrollLeft - Math.ceil(maxStep * ratio));
+      } else if (pointerX > rect.right - zone) {
+        const ratio = Math.min(1, (pointerX - (rect.right - zone)) / zone);
+        el.scrollLeft += Math.ceil(maxStep * ratio);
+      }
+    }, 16);
+    return () => {
+      window.removeEventListener("dragover", onDragOver);
+      clearInterval(timer);
+    };
+  }, [draggedColKey, frozenWidth]);
 
   // Cada coluna fixa fica à esquerda da soma das larguras das fixas anteriores (e do botão de expandir).
   // biome-ignore lint/correctness/useExhaustiveDependencies: `rows` não é lido no efeito, mas linhas novas podem mudar as larguras das colunas fixas.

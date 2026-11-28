@@ -1266,4 +1266,42 @@ describe("DataTable colunas redimensionáveis", () => {
     fireEvent.drop(estoqueHead);
     expect(onColumnReorder).toHaveBeenCalledWith("preco", "estoque");
   });
+
+  it("rola horizontalmente a tabela ao arrastar uma coluna perto das bordas esquerda e direita", () => {
+    vi.useFakeTimers();
+    try {
+      type Item = { id: string; nome: string; preco: number; estoque: number };
+      const cols: DataTableColumn<Item>[] = [
+        { key: "nome", label: "Produto", value: (i) => i.nome },
+        { key: "preco", label: "Preço", value: (i) => i.preco, reorderable: true },
+        { key: "estoque", label: "Estoque", value: (i) => i.estoque, reorderable: true },
+      ];
+      const { container } = render(
+        <DataTable columns={cols} rows={[{ id: "1", nome: "A", preco: 10, estoque: 5 }]} getRowId={(i) => i.id} onColumnReorder={vi.fn()} />,
+      );
+      const scrollEl = defined(container.querySelector<HTMLElement>("[data-slot=table-container]"), "table-container");
+      vi.spyOn(scrollEl, "getBoundingClientRect").mockReturnValue({
+        left: 0, right: 300, width: 300, top: 0, bottom: 200, height: 200, x: 0, y: 0, toJSON: () => ({}),
+      });
+      scrollEl.scrollLeft = 50;
+
+      const precoHandle = defined(screen.getByRole("columnheader", { name: "Preço" }).querySelector<HTMLElement>("[draggable=true]"), "preco handle");
+      fireEvent.dragStart(precoHandle);
+
+      // Perto da borda direita (clientX = 290) -> rola para a direita.
+      window.dispatchEvent(new MouseEvent("dragover", { clientX: 290 }));
+      vi.advanceTimersByTime(100);
+      expect(scrollEl.scrollLeft).toBeGreaterThan(50);
+
+      // Perto da borda esquerda (clientX = 10) -> rola para a esquerda.
+      const antes = scrollEl.scrollLeft;
+      window.dispatchEvent(new MouseEvent("dragover", { clientX: 10 }));
+      vi.advanceTimersByTime(100);
+      expect(scrollEl.scrollLeft).toBeLessThan(antes);
+
+      fireEvent.dragEnd(precoHandle);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
