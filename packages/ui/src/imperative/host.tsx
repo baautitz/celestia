@@ -39,6 +39,7 @@ function restaurarFoco(anterior: FocoAnterior | null) {
   if (!anterior) return
   let tentativas = 0
   const tentar = () => {
+    if (typeof document === "undefined") return // o ambiente de testes já foi desmontado
     const atual = document.activeElement
     if (atual && atual !== document.body && !atual.closest("[role='dialog'], [role='alertdialog']") ) return
     const alvo = anterior.el.isConnected
