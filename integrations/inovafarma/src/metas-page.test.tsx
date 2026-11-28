@@ -221,7 +221,7 @@ describe("Metas: construtor de Tipo de Meta", () => {
     await within(construtor).findByText("1 não encontrado no ERP");
     const lista = await montarLista(construtor);
     within(lista).getByRole("heading", { name: "Lista de Produtos" });
-    expect(document.activeElement).toBe(within(lista).getByPlaceholderText("Buscar Produto no ERP"));
+    await waitFor(() => expect(document.activeElement).toBe(within(lista).getByPlaceholderText("Buscar Produto no ERP")));
     const linhas = () => within(lista).getAllByRole("row").slice(1).map((r) => r.textContent);
     expect(linhas()).toEqual([expect.stringContaining("ProdutoDipirona 1g"), expect.stringContaining("GrupoVitaminas"), expect.stringContaining("LaboratórioEMS")]);
     expect(defined(within(lista).getAllByRole("row")[2], "the third row").textContent).toContain("não encontrado no ERP");
