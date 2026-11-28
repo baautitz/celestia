@@ -102,6 +102,8 @@ function HeaderLabel({ col }: { col: { label: string; tooltip?: string } }) {
 export interface DataTableColumn<TRow> {
   key: string;
   label: string;
+  /** Conteúdo customizado para o cabeçalho da coluna (ex.: checkbox de marcar todos). */
+  renderHeader?: () => React.ReactNode;
   /** O que sai na impressão no lugar do `render` (ex.: o valor de um campo editável, em texto). */
   printValue?: (row: TRow) => React.ReactNode;
   /** Linha vertical antes da coluna, como entre grupos (ex.: separar uma Meta da outra). */
@@ -865,11 +867,11 @@ export function DataTable<TRow>({
     observer.observe(box);
     return () => observer.disconnect();
   }, [virtualOn]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: só ao mudar a busca ou a ordenação.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: só ao mudar a busca.
   useEffect(() => {
     if (containerRef.current) containerRef.current.scrollTop = 0;
     setStartIdx(0);
-  }, [query, sortKey, order]);
+  }, [query]);
   const totalsValues =
     typeof totals === "function" ? totals(printRows) : totals;
 
@@ -1481,6 +1483,7 @@ export function DataTable<TRow>({
                           frozenClass(col.key, true),
                           headerEdgeClass(col.key),
                         )}
+                        onMouseDown={(e) => col.sortable && e.preventDefault()}
                         onClick={() => col.sortable && handleSort(col.key)}
                         aria-sort={
                           col.sortable && sortKey === col.key
@@ -1498,7 +1501,7 @@ export function DataTable<TRow>({
                               isCenteredColumn(col) && "justify-center",
                             )}
                           >
-                            <HeaderLabel col={col} />
+                            {col.renderHeader ? col.renderHeader() : <HeaderLabel col={col} />}
                             {sortKey === col.key ? (
                               order === "asc" ? (
                                 <ArrowUp className="size-3 shrink-0" />
@@ -1509,6 +1512,8 @@ export function DataTable<TRow>({
                               <ArrowUpDown className="size-3 shrink-0 text-muted-foreground" />
                             )}
                           </div>
+                        ) : col.renderHeader ? (
+                          col.renderHeader()
                         ) : (
                           <HeaderLabel col={col} />
                         )}

@@ -237,6 +237,24 @@ describe("ordenação do cabeçalho", () => {
     expect(cod.getAttribute("aria-sort")).toBe("ascending");
   });
 
+  it("não reseta o scrollTop nem foca o contêiner ao ordenar pela coluna", async () => {
+    setViewport(1280);
+    const { container } = render(
+      <DataTable
+        rowCursor
+        columns={[{ ...defined(columns[0], "the first column"), sortable: true }]}
+        rows={rows}
+        getRowId={(r) => r.id}
+      />,
+    );
+    const box = defined(container.querySelector("[data-slot='table-container']") as HTMLElement | null, "table container");
+    box.scrollTop = 120;
+    const nome = screen.getByRole("columnheader", { name: "Nome" });
+    await userEvent.click(nome);
+    expect(nome.getAttribute("aria-sort")).toBe("ascending");
+    expect(box.scrollTop).toBe(120);
+  });
+
   it("começa pela direção definida em firstSort", async () => {
     const { nome } = renderSortable("desc");
     await userEvent.click(nome);
