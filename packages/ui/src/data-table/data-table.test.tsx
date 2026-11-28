@@ -1237,4 +1237,33 @@ describe("DataTable colunas redimensionáveis", () => {
     expect(defined(container.querySelector<HTMLElement>("[data-slot=card]"), "the card").style.getPropertyValue("--cw-nome")).toBe("222px");
     localStorage.clear();
   });
+
+  it("reordena colunas reorderable ao arrastar o nome de uma coluna sobre outra e ignora colunas fixas", () => {
+    const onColumnReorder = vi.fn();
+    type Item = { id: string; nome: string; preco: number; estoque: number };
+    const cols: DataTableColumn<Item>[] = [
+      { key: "nome", label: "Produto", value: (i) => i.nome },
+      { key: "preco", label: "Preço", value: (i) => i.preco, reorderable: true },
+      { key: "estoque", label: "Estoque", value: (i) => i.estoque, reorderable: true },
+    ];
+    render(<DataTable columns={cols} rows={[{ id: "1", nome: "A", preco: 10, estoque: 5 }]} getRowId={(i) => i.id} onColumnReorder={onColumnReorder} />);
+
+    const precoHead = screen.getByRole("columnheader", { name: "Preço" });
+    const estoqueHead = screen.getByRole("columnheader", { name: "Estoque" });
+    const nomeHead = screen.getByRole("columnheader", { name: "Produto" });
+    const precoHandle = defined(precoHead.querySelector<HTMLElement>("[draggable=true]"), "preco handle");
+    expect(nomeHead.querySelector("[draggable=true]")).toBeNull();
+
+    // Arrastar Preço sobre Nome (não reorderable) não dispara onColumnReorder.
+    fireEvent.dragStart(precoHandle);
+    fireEvent.dragOver(nomeHead);
+    fireEvent.drop(nomeHead);
+    expect(onColumnReorder).not.toHaveBeenCalled();
+
+    // Arrastar Preço sobre Estoque (reorderable) dispara onColumnReorder("preco", "estoque").
+    fireEvent.dragStart(precoHandle);
+    fireEvent.dragOver(estoqueHead);
+    fireEvent.drop(estoqueHead);
+    expect(onColumnReorder).toHaveBeenCalledWith("preco", "estoque");
+  });
 });

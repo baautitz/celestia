@@ -118,6 +118,8 @@ export interface DataTableColumn<TRow> {
   nowrap?: boolean;
   /** `false` tira a alça de redimensionar desta coluna (a tabela redimensiona por padrão, ver `resizableColumns`). */
   resizable?: boolean;
+  /** Permite arrastar esta coluna pelo nome no cabeçalho para reordenar; requer `onColumnReorder` na tabela. */
+  reorderable?: boolean;
   /** Largura máxima da célula no desktop, em caracteres (`ch`): o texto maior é cortado com reticências e o valor completo aparece em `title`. */
   truncateAt?: number;
   /** Largura fixa em px (ex.: coluna só de checkbox, quadrada e centralizada). Não redimensiona. */
@@ -275,6 +277,8 @@ export interface DataTableProps<TRow> {
     string,
     Pick<Trend, "previous" | "label" | "favorable">
   >;
+  /** Chamado quando o usuário solta uma coluna `reorderable` sobre outra coluna `reorderable`. */
+  onColumnReorder?: (fromKey: string, toKey: string) => void;
 }
 /** Chave da coluna do botão de expandir na medição das colunas fixas. */
 /** Folga (px) que a rolagem pelo teclado deixa entre a célula ativa e a borda visível. */
@@ -588,6 +592,7 @@ export function DataTable<TRow>({
   autoFocusRows,
   totals,
   totalsCompare,
+  onColumnReorder,
 }: DataTableProps<TRow>) {
   const columns = useMemo(
     () => (visibleColumns ? allColumns.filter((c) => visibleColumns.includes(c.key)) : allColumns),
@@ -616,6 +621,17 @@ export function DataTable<TRow>({
     onActiveRowChange?.(id);
   };
   const [activeCol, setActiveCol] = useState<string | null>(null);
+  const [draggedColKey, setDraggedColKey] = useState<string | null>(null);
+  const [dragOverColKey, setDragOverColKey] = useState<string | null>(null);
+  const clearDrag = () => {
+    setDraggedColKey(null);
+    setDragOverColKey(null);
+  };
+  const canReorder = (col: DataTableColumn<TRow>) => Boolean(onColumnReorder && col.reorderable && !printing);
+  const canReorderKey = (key: string) => {
+    const col = columns.find((c) => c.key === key);
+    return col ? canReorder(col) : false;
+  };
   const nested = useContext(NestedTableContext) || embedded;
   // Clicar fora da tabela tira o destaque da linha.
   // biome-ignore lint/correctness/useExhaustiveDependencies: setSelectedId só repassa ao pai.
@@ -1467,7 +1483,30 @@ export function DataTable<TRow>({
                         {!printing && toggleAllButton(false)}
                       </TableHead>
                     )}
-                    {partColumns(part).map((col) => (
+                    {partColumns(part).map((col) => {
+                      const reorderable = canReorder(col);
+                      const isDragOver = reorderable && dragOverColKey === col.key && draggedColKey !== col.key;
+                      const isDragging = draggedColKey === col.key;
+                      const headerContent = col.renderHeader ? col.renderHeader() : <HeaderLabel col={col} />;
+                      const labelNode = reorderable ? (
+                        /* biome-ignore lint/a11y/noStaticElementInteractions: draggable column header label for HTML5 column reordering. */
+                        <span
+                          data-reorder-handle={col.key}
+                          draggable
+                          className="cursor-grab active:cursor-grabbing inline-flex items-center"
+                          onDragStart={(e) => {
+                            setDraggedColKey(col.key);
+                            e.dataTransfer?.setData("text/plain", col.key);
+                            if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+                          }}
+                          onDragEnd={clearDrag}
+                        >
+                          {headerContent}
+                        </span>
+                      ) : (
+                        headerContent
+                      );
+                      return (
                       <TableHead
                         key={col.key}
                         data-col={col.key}
@@ -1482,9 +1521,29 @@ export function DataTable<TRow>({
                           boundaryClass(col.key),
                           frozenClass(col.key, true),
                           headerEdgeClass(col.key),
+                          isDragging && "opacity-50",
+                          isDragOver && "bg-primary/10 ring-2 ring-inset ring-primary/50",
                         )}
-                        onMouseDown={(e) => col.sortable && e.preventDefault()}
+                        onMouseDown={(e) => col.sortable && !reorderable && e.preventDefault()}
                         onClick={() => col.sortable && handleSort(col.key)}
+                        onDragOver={(e) => {
+                          if (!reorderable || !draggedColKey || draggedColKey === col.key) return;
+                          e.preventDefault();
+                          if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+                          if (dragOverColKey !== col.key) setDragOverColKey(col.key);
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverColKey === col.key) setDragOverColKey(null);
+                        }}
+                        onDrop={(e) => {
+                          if (!reorderable) return;
+                          e.preventDefault();
+                          const from = draggedColKey || e.dataTransfer?.getData("text/plain");
+                          if (from && from !== col.key && canReorderKey(from)) {
+                            onColumnReorder?.(from, col.key);
+                          }
+                          clearDrag();
+                        }}
                         aria-sort={
                           col.sortable && sortKey === col.key
                             ? order === "asc"
@@ -1501,7 +1560,7 @@ export function DataTable<TRow>({
                               isCenteredColumn(col) && "justify-center",
                             )}
                           >
-                            {col.renderHeader ? col.renderHeader() : <HeaderLabel col={col} />}
+                            {labelNode}
                             {sortKey === col.key ? (
                               order === "asc" ? (
                                 <ArrowUp className="size-3 shrink-0" />
@@ -1512,14 +1571,13 @@ export function DataTable<TRow>({
                               <ArrowUpDown className="size-3 shrink-0 text-muted-foreground" />
                             )}
                           </div>
-                        ) : col.renderHeader ? (
-                          col.renderHeader()
                         ) : (
-                          <HeaderLabel col={col} />
+                          labelNode
                         )}
                         {resizeHandle(col)}
                       </TableHead>
-                    ))}
+                      );
+                    })}
                     {hasActions && part !== "frozen" && (
                       <TableHead
                         data-col={ACTIONS_KEY}
