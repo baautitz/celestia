@@ -479,4 +479,16 @@ describe("Minhas Metas", () => {
     expect((await minhas("ana", "junho")).status).toBe(404);
     expect((await minhasDe(await minhas("ana"))).map((m) => m.nome)).toEqual(["CMV"]);
   });
+
+  it("reflete a ordem das Metas do Período no Acompanhamento e em Minhas Metas", async () => {
+    const { ver, minhas, tipos, metas } = await boot();
+    const [cmvMeta] = await metas.listar(["maio"]);
+    const ticketTipo = await tipos.criar({ ...cmv, nome: "Ticket" });
+    const ticketMeta = await metas.criar({ periodoId: "maio", tipoId: ticketTipo.id, participantes: [{ codigoColaborador: 1, nome: "ANA", alvo: 10000 }], excluidos: [] });
+    await metas.reordenar("maio", [defined(ticketMeta, "ticketMeta").id, defined(cmvMeta, "cmvMeta").id]);
+
+    const ac = await ver("gil");
+    expect(ac.linhas.map((l) => l.tipo.nome)).toEqual(["Ticket", "CMV", "CMV"]);
+    expect((await minhasDe(await minhas("ana"))).map((m) => m.nome)).toEqual(["Ticket", "CMV"]);
+  });
 });

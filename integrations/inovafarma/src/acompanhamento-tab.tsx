@@ -216,7 +216,7 @@ const porMeta = (dados: Acompanhamento | null): LinhaMeta[] => {
     m.premioCentavos += l.premioCentavos;
     metas.set(l.metaId, m);
   }
-  return [...metas.values()].sort((a, b) => a.tipo.nome.localeCompare(b.tipo.nome));
+  return [...metas.values()];
 };
 
 const colunasMeta: DataTableColumn<LinhaMeta>[] = [

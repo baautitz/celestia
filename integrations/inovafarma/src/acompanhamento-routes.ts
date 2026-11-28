@@ -10,6 +10,7 @@ import type { IndicadorId } from "./indicadores.js";
 import { listaSql, type LinhaLista } from "./lista-produtos.js";
 import { ator, CodigoEmTexto, ERP_INDISPONIVEL, erroDoErp, PERIODO_NAO_ENCONTRADO, recusaDeValidacao, SEM_CONEXAO, vinculoDoUsuario, type AuthContext, type ErpQuery } from "./metas-comum.js";
 import type { MetaStore } from "./metas-store.js";
+import { ordenarMetas } from "./metas-store.js";
 import { metasDoPeriodo, metasVisiveis } from "./metas-do-periodo.js";
 import type { UsersService } from "./colaboradores-routes.js";
 import { minhaMeta, type MinhaBaixa } from "./minhas-metas.js";
@@ -184,22 +185,22 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
       const d = dados.get(codigo) ?? vazio;
       return temLista(tipo.indicador) ? { ...d, indicadores: { ...d.indicadores, "lista-produtos": listas.get(tipo.id)?.get(codigo) ?? 0 } } : d;
     };
-    const apuradas: MetaApurada[] = doPeriodo
-      .map(({ meta, tipo }) => ({
-        metaId: meta.id,
-        tipo: {
-          id: tipo.id,
-          nome: tipo.nome,
-          indicador: tipo.indicador,
-          exibicao: tipo.exibicao,
-          mostrarPremio: tipo.mostrarPremio,
-          semAlvo: tipo.semAlvo,
-          lista: tipo.lista,
-          premio: descreverPremio(tipo),
-        },
-        participantes: meta.participantes.filter((p) => !ativo || ativo.has(p.codigoColaborador)).map((p) => apurarParticipante(tipo, p, dadosDe(tipo, p.codigoColaborador))),
-      }))
-      .sort((a, b) => a.tipo.nome.localeCompare(b.tipo.nome));
+    const apuradas: MetaApurada[] = ordenarMetas(
+      doPeriodo.map(({ meta, tipo }) => ({ ...meta, tipo })),
+    ).map((m) => ({
+      metaId: m.id,
+      tipo: {
+        id: m.tipo.id,
+        nome: m.tipo.nome,
+        indicador: m.tipo.indicador,
+        exibicao: m.tipo.exibicao,
+        mostrarPremio: m.tipo.mostrarPremio,
+        semAlvo: m.tipo.semAlvo,
+        lista: m.tipo.lista,
+        premio: descreverPremio(m.tipo),
+      },
+      participantes: m.participantes.filter((p) => !ativo || ativo.has(p.codigoColaborador)).map((p) => apurarParticipante(m.tipo, p, dadosDe(m.tipo, p.codigoColaborador))),
+    }));
     return { periodoId: periodo.id, metas: apuradas, apuradoEm: new Date().toISOString() };
   }
 
