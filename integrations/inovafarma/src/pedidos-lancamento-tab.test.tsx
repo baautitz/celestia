@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { HeaderActionsProvider, useHeaderActions } from "@platform/ui/context/header-actions";
 import { UiProvider } from "@platform/ui/imperative/provider";
 import { PedidosPage } from "./pedidos-page";
+import { sugestaoDaLoja } from "./pedidos-lancamento-tab";
 
 const apiFetch = vi.hoisted(() => vi.fn());
 vi.mock("@platform/ui/lib/api", async (original) => ({ ...(await original<typeof import("@platform/ui/lib/api")>()), apiFetch }));
@@ -160,8 +161,9 @@ describe("Pedidos: Lançamento", () => {
   it("edita o mínimo da Loja na célula e grava com a version", async () => {
     renderizar();
     fireEvent.click(await screen.findByText("AAS", { selector: "td, td span" }));
-    const campo = await screen.findByLabelText("Estoque mínimo da Loja Centro");
-    await waitFor(() => expect((campo as HTMLInputElement).value).toBe("8"));
+    await screen.findByText("Movimentação mensal: AAS");
+    const campo = screen.getByLabelText("Estoque mínimo da Loja Centro") as HTMLInputElement;
+    await waitFor(() => expect(campo.value).toBe("8"));
     fireEvent.change(campo, { target: { value: "12" } });
     fireEvent.blur(campo);
     await waitFor(() => {
@@ -173,15 +175,16 @@ describe("Pedidos: Lançamento", () => {
   it("gravar o mínimo atualiza só a linha, a partir da resposta do PUT, sem recarregar a grade", async () => {
     renderizar();
     fireEvent.click(await screen.findByText("AAS", { selector: "td, td span" }));
-    const campo = await screen.findByLabelText("Estoque mínimo da Loja Centro");
-    await waitFor(() => expect((campo as HTMLInputElement).value).toBe("8"));
+    await screen.findByText("Movimentação mensal: AAS");
+    const campo = screen.getByLabelText("Estoque mínimo da Loja Centro") as HTMLInputElement;
+    await waitFor(() => expect(campo.value).toBe("8"));
     const consultas = () => apiFetch.mock.calls.filter(([u]) => String(u).includes("/pedidos/lancamento/produtos")).length;
     const antes = consultas();
     fireEvent.change(campo, { target: { value: "12" } });
     fireEvent.blur(campo);
-    // Sugestão = vendida (1) + mínimo (12) - estoque (4) = 9, na linha da Loja.
+    // Sugestão = mínimo (12) - estoque (4) = 8, na linha da Loja.
     const linhaLoja = screen.getByLabelText("Estoque mínimo da Loja Centro").closest("tr") as HTMLElement;
-    await waitFor(() => expect(linhaLoja.querySelector('td[data-col="sugestao"]')?.textContent).toBe("9,00"));
+    await waitFor(() => expect(linhaLoja.querySelector('td[data-col="sugestao"]')?.textContent).toBe("8,00"));
     expect((screen.getByLabelText("Estoque mínimo da Loja Centro") as HTMLInputElement).value).toBe("12");
     expect(consultas()).toBe(antes);
     // A version devolvida vale para a próxima edição.
@@ -408,5 +411,46 @@ describe("Pedidos: Falteiro no Lançamento", () => {
       ).toBe(true),
     );
     expect(await screen.findByText(/Incluindo sem venda/)).toBeDefined();
+  });
+
+  it("sugere pela cobertura de estoque apenas quando não há mínimo e usa a diferença do mínimo quando há", async () => {
+    expect(sugestaoDaLoja({ minimo: 8, estoque: 4, vendida: 100 }, 2, 10)).toBe(4);
+    expect(sugestaoDaLoja({ minimo: null, estoque: 10, vendida: 5 }, 2, null)).toBe(0);
+    expect(sugestaoDaLoja({ minimo: 0, estoque: 10, vendida: 5 }, 2, 10)).toBe(15);
+
+    renderizar();
+    await screen.findByLabelText("Selecionar DIPIRONA");
+
+    // Sem cobertura preenchida e sem mínimo, Pedir da DIPIRONA começa em 0 e Média/dia mostra 2,50 (5 / 2 dias).
+    await screen.findByLabelText("Quantidade a pedir da Loja Centro");
+    const linhaDipirona = screen.getByText("DIPIRONA", { selector: "td, td span" }).closest("tr") as HTMLElement;
+    expect(linhaDipirona.querySelector('td[data-col="mediaDia"]')?.textContent).toBe("2,50");
+    expect(linhaDipirona.querySelector('td[data-col="sugestao"]')?.textContent).toBe("0,00");
+    const linhaCentro = screen.getByLabelText("Estoque mínimo da Loja Centro").closest("tr") as HTMLElement;
+    expect(linhaCentro.querySelector('td[data-col="mediaDia"]')?.textContent).toBe("2,50");
+    const pedirDipirona = () => screen.getByLabelText("Quantidade a pedir da Loja Centro") as HTMLInputElement;
+    expect(pedirDipirona().value).toBe("0");
+
+    // Período padrão é ontem..hoje (2 dias: 2027-04-09..2027-04-10); DIPIRONA vendeu 5 e tem estoque 10.
+    // Com 10 dias de cobertura aplicados pelo botão: ceil((5 / 2) * 10 - 10) = 15.
+    fireEvent.change(screen.getByLabelText("Cobertura de estoque (dias)"), { target: { value: "10" } });
+    expect(pedirDipirona().value).toBe("0");
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+    await waitFor(() => expect(pedirDipirona().value).toBe("15"));
+    expect(linhaDipirona.querySelector('td[data-col="sugestao"]')?.textContent).toBe("15,00");
+
+    // AAS tem mínimo 8 e estoque 4: continua sugerindo 4, ignorando a cobertura.
+    fireEvent.click(screen.getByText("AAS", { selector: "td, td span" }));
+    await waitFor(() => expect(pedirDipirona().value).toBe("4"));
+
+    // Ao gerar pedido para DIPIRONA, envia a quantidade sugerida pela cobertura (15).
+    fireEvent.click(screen.getByLabelText("Selecionar DIPIRONA"));
+    fireEvent.click(screen.getByRole("button", { name: "Gerar pedido" }));
+    await waitFor(() => {
+      const post = apiFetch.mock.calls.find(([u, init]) => String(u).endsWith("/pedidos/pedidos") && init?.method === "POST");
+      expect(post).toBeDefined();
+      const body = JSON.parse(String(post?.[1]?.body ?? "{}"));
+      expect(body.itens[0].quantidades[0].quantidade).toBe(15);
+    });
   });
 });
