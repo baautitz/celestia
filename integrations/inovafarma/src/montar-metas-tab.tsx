@@ -302,6 +302,34 @@ function SalvarAlteracoesWindow({ alteracoes }: { alteracoes: Alteracao[] }) {
 }
 
 /** Uma Meta do Período: os Colaboradores com o checkbox de Participante e o Alvo de cada um. */
+/** Confirmação e exclusão de uma Meta do Período, compartilhada entre as visões Por Meta e Tabela. */
+function useRemoverMeta(periodoNome: string, recarregar: () => void) {
+  const { feedback, windows } = useUi();
+  return useCallback(
+    async (meta: MetaVista) => {
+      const ok = await windows.confirm({
+        title: "Remover Meta",
+        description: `Remover a Meta "${meta.tipo.nome}" de ${periodoNome}, com os ${meta.participantes.length} Participantes e os Alvos deles?`,
+        confirmLabel: "Remover",
+        destructive: true,
+      });
+      if (!ok) return;
+      try {
+        await apiFetch(`${BASE}/${meta.id}?version=${meta.version}`, {
+          method: "DELETE",
+        });
+        feedback.notify({ type: "success", title: "Meta removida." });
+      } catch (err: unknown) {
+        feedback.notifyError(
+          err instanceof Error ? err : new Error("Erro ao remover a Meta."),
+        );
+      }
+      recarregar();
+    },
+    [feedback, periodoNome, recarregar, windows],
+  );
+}
+
 /** Ações de uma Meta na coluna Ações: Definir Alvo (ou valor inicial) e remover. */
 function AcoesDaMeta({
   meta,
@@ -314,7 +342,8 @@ function AcoesDaMeta({
   periodoNome: string;
   recarregar: () => void;
 }) {
-  const { feedback, windows } = useUi();
+  const { windows } = useUi();
+  const remover = useRemoverMeta(periodoNome, recarregar);
   const avaliacoes = meta.tipo.indicador === "avaliacoes";
   const definirAlvo = async () => {
     const r = await windows.open<true>({
@@ -337,27 +366,6 @@ function AcoesDaMeta({
     if (r.status === "confirmed") recarregar();
   };
 
-  const remover = async () => {
-    const ok = await windows.confirm({
-      title: "Remover Meta",
-      description: `Remover a Meta "${meta.tipo.nome}" de ${periodoNome}, com os ${meta.participantes.length} Participantes e os Alvos deles?`,
-      confirmLabel: "Remover",
-      destructive: true,
-    });
-    if (!ok) return;
-    try {
-      await apiFetch(`${BASE}/${meta.id}?version=${meta.version}`, {
-        method: "DELETE",
-      });
-      feedback.notify({ type: "success", title: "Meta removida." });
-    } catch (err: unknown) {
-      feedback.notifyError(
-        err instanceof Error ? err : new Error("Erro ao remover a Meta."),
-      );
-    }
-    recarregar();
-  };
-
   return (
     <Stack direction="row" gap="tight" justify="end">
       {!somenteLeitura && usaAlvo(meta.tipo) && (
@@ -372,7 +380,7 @@ function AcoesDaMeta({
           variant="outline"
           tone="destructive"
           aria-label={`Remover a Meta ${meta.tipo.nome}`}
-          onClick={() => void remover()}
+          onClick={() => void remover(meta)}
         >
           <Trash2 />
         </Button>
@@ -790,6 +798,7 @@ function TabelaMontarMetas({
   premio,
   editarPremio,
   reordenar,
+  removerMeta,
   impressao,
 }: VisaoProps & {
   anterior: Anterior | null;
@@ -797,6 +806,7 @@ function TabelaMontarMetas({
   premio: (meta: MetaVista, codigo: number) => number | undefined;
   editarPremio: (meta: MetaVista, codigo: number, valor: number | null) => void;
   reordenar?: (fromId: string, toId: string) => void;
+  removerMeta: (meta: MetaVista) => void;
   /** Subtítulo e nome do arquivo da impressão (Período, Loja e se há alterações não salvas). */
   impressao: { description: string; fileName: string };
 }) {
@@ -873,6 +883,25 @@ function TabelaMontarMetas({
         centered: true,
         divider: true,
         reorderable: !somenteLeitura,
+        renderHeader: !somenteLeitura
+          ? () => (
+              <Stack direction="row" gap="tight" align="center" justify="center">
+                <Text>{meta.tipo.nome}</Text>
+                <Button
+                  size="icon"
+                  variant="outline"
+                  tone="destructive"
+                  aria-label={`Remover a Meta ${meta.tipo.nome}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    removerMeta(meta);
+                  }}
+                >
+                  <Trash2 />
+                </Button>
+              </Stack>
+            )
+          : undefined,
         value: (l) => textoParticipacao(meta, estadoDaMeta(l, meta.id)),
         render: (l) => {
           const a = antes(l);
@@ -965,7 +994,7 @@ function TabelaMontarMetas({
       });
     }
     return cols;
-  }, [metas, anterior, somenteLeitura, editar, alterarPremio, editarPremio, soPremioVisivel]);
+  }, [metas, anterior, somenteLeitura, editar, alterarPremio, editarPremio, removerMeta, soPremioVisivel]);
 
   return (
     <DataTable
@@ -1286,6 +1315,7 @@ export function MontarMetas({
     });
     if (r.status === "confirmed") void carregar();
   };
+  const removerMeta = useRemoverMeta(periodo?.name ?? "", () => void carregar());
 
   if (periodos.length === 0)
     return (
@@ -1419,7 +1449,18 @@ export function MontarMetas({
           </AlertDescription>
         </Alert>
       )}
-      {visao === "table" && <TabelaMontarMetas {...visaoProps} anterior={anterior} atualizar={atualizar} premio={premioDe} editarPremio={editarPremio} reordenar={(from, to) => void reordenarMetas(from, to)} impressao={impressao} />}
+      {visao === "table" && (
+        <TabelaMontarMetas
+          {...visaoProps}
+          anterior={anterior}
+          atualizar={atualizar}
+          premio={premioDe}
+          editarPremio={editarPremio}
+          reordenar={(from, to) => void reordenarMetas(from, to)}
+          removerMeta={(m) => void removerMeta(m)}
+          impressao={impressao}
+        />
+      )}
       {visao === "by-colaborador" && <PorColaboradorMontarMetas {...visaoProps} atualizar={atualizar} premio={premioDe} editarPremio={editarPremio} />}
       {visao === "by-meta" && <DataTable
         scroll="page"

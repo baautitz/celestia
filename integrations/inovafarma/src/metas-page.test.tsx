@@ -321,6 +321,10 @@ describe("Metas: Montar Metas na Tabela", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     // Faixas em R$ têm vários valores: o Prêmio fica com o lápis.
     screen.getByRole("button", { name: "Alterar o Prêmio de ANA na Meta CMV" });
+    // Na visão Tabela, o cabeçalho da coluna da Meta também permite removê-la.
+    fireEvent.click(defined(screen.getAllByRole("button", { name: "Remover a Meta CMV" })[0], "the remove Meta button"));
+    fireEvent.click(await screen.findByRole("button", { name: "Remover" }));
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledWith("/api/m/inovafarma/metas/met_1?version=1", expect.objectContaining({ method: "DELETE" })));
   });
 
   it("edita o Prêmio Fixo na própria célula e grava no Salvar alterações", async () => {
