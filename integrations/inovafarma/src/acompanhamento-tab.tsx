@@ -59,7 +59,8 @@ interface Acompanhamento {
   totais: { codigoColaborador: number; nome: string; premioCentavos: number; premiosDescritivos?: string[] }[];
 }
 
-const premioTexto = (p: { premioCentavos: number; premioDescricao?: string }) => p.premioDescricao ?? reais(p.premioCentavos);
+const premioTexto = (p: { premioCentavos: number; premioDescricao?: string }, descritivo?: boolean) =>
+  p.premioDescricao ?? (descritivo ? "–" : reais(p.premioCentavos));
 
 function resumirDescritivos(descritivos: string[]): string {
   const contagem = new Map<string, number>();
@@ -170,8 +171,8 @@ const colunasDe = (olho: Olho | null, primeira: "meta" | "colaborador" = "meta",
     value: (l) => l.premioCentavos / 100,
     format: "currency",
     sortable: true,
-    render: (l) => premioTexto(l),
-    printValue: (l) => premioTexto(l),
+    render: (l) => premioTexto(l, l.tipo.descritivo),
+    printValue: (l) => premioTexto(l, l.tipo.descritivo),
   },
 ];
 const colunas = colunasDe(null);
@@ -326,7 +327,7 @@ function colunasTabela(metas: LinhaMeta[], olho: Olho | null, periodo: PeriodoDa
                   ),
                 },
                 vazio,
-                { label: "Prêmio anterior", value: a ? premioTexto(a) : "–" },
+                { label: "Prêmio anterior", value: a ? premioTexto(a, l.tipo.descritivo) : "–" },
               ],
               [
                 { label: avaliacoes ? "Valor inicial" : "Meta", value: meta.tipo.semAlvo ? "Sem Alvo" : v(l.alvo) },
@@ -341,7 +342,7 @@ function colunasTabela(metas: LinhaMeta[], olho: Olho | null, periodo: PeriodoDa
                   ),
                 },
                 avaliacoes ? vazio : { label: "Projeção", value: <CelulaProjecao linha={l} periodo={periodo} /> },
-                { label: "Prêmio", value: <Text variant="small" weight="medium">{premioTexto(l)}</Text> },
+                { label: "Prêmio", value: <Text variant="small" weight="medium">{premioTexto(l, l.tipo.descritivo)}</Text> },
               ],
             ]}
           />

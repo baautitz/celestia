@@ -455,7 +455,7 @@ describe("Metas: Acompanhamento", () => {
       ...originalLinhas,
       {
         metaId: "met_2",
-        tipo: { id: "tip_2", nome: "Folga", indicador: "ticket-medio", exibicao: "atingida", mostrarPremio: true, semAlvo: false, premio: "Folga no sábado" },
+        tipo: { id: "tip_2", nome: "Folga", indicador: "ticket-medio", exibicao: "atingida", mostrarPremio: true, semAlvo: false, premio: "Folga no sábado", descritivo: true },
         codigoColaborador: 1,
         nome: "ANA",
         alvo: 10000,
@@ -466,13 +466,29 @@ describe("Metas: Acompanhamento", () => {
         premioDescricao: "Folga no sábado",
         resultado: "Ticket Médio R$ 120,00 de R$ 100,00 · ✓ R$ 20,00 acima",
       },
+      {
+        metaId: "met_2",
+        tipo: { id: "tip_2", nome: "Folga", indicador: "ticket-medio", exibicao: "atingida", mostrarPremio: true, semAlvo: false, premio: "Folga no sábado", descritivo: true },
+        codigoColaborador: 2,
+        nome: "BIA",
+        alvo: 10000,
+        realizado: 8000,
+        atingimento: 80,
+        atingida: false,
+        premioCentavos: 0,
+        resultado: "Ticket Médio R$ 80,00 de R$ 100,00 · faltam R$ 20,00",
+      },
     ];
-    acompanhamento.totais = [{ codigoColaborador: 1, nome: "ANA", premioCentavos: 10000, premiosDescritivos: ["Folga no sábado"] }];
+    acompanhamento.totais = [
+      { codigoColaborador: 1, nome: "ANA", premioCentavos: 10000, premiosDescritivos: ["Folga no sábado"] },
+      { codigoColaborador: 2, nome: "BIA", premioCentavos: 0 },
+    ];
     try {
       renderizar();
       fireEvent.click(await screen.findByRole("tab", { name: "Acompanhamento" }));
       expect((await screen.findAllByText("R$ 100,00 + Folga no sábado")).length).toBeGreaterThan(0);
       expect(screen.getAllByText("Folga no sábado").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("–").length).toBeGreaterThan(0);
     } finally {
       acompanhamento.linhas = originalLinhas;
       acompanhamento.totais = originalTotais;

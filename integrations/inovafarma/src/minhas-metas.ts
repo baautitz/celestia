@@ -51,7 +51,7 @@ export function minhaMeta(metaId: string, tipo: TipoApuracao, r: ResultadoPartic
   if (tipo.lista) meta.lista = ordenarEntradas(tipo.lista.entradas).map(descreverEntrada);
   if (tipo.mostrarPremio && (tipo.exibicao !== "atingida" || r.atingida === true)) {
     if (r.premioDescricao) meta.premioDescricao = r.premioDescricao;
-    else meta.premioCentavos = r.premioCentavos;
+    else if (!tipo.descritivo) meta.premioCentavos = r.premioCentavos;
   }
   return meta;
 }

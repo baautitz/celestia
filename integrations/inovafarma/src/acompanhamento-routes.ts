@@ -198,6 +198,7 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
         semAlvo: m.tipo.semAlvo,
         lista: m.tipo.lista,
         premio: descreverPremio(m.tipo),
+        ...(m.tipo.regra.tipo === "descritivo" ? { descritivo: true } : {}),
       },
       participantes: m.participantes.filter((p) => !ativo || ativo.has(p.codigoColaborador)).map((p) => apurarParticipante(m.tipo, p, dadosDe(m.tipo, p.codigoColaborador))),
     }));
