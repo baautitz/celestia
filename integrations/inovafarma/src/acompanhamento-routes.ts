@@ -358,7 +358,16 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
     const antes = new Map(anterior.metas.map((m) => [m.tipo.id, new Map(m.participantes.map((p) => [p.codigoColaborador, p]))]));
     const resumoAnterior = (tipoId: string, codigo: number) => {
       const p = antes.get(tipoId)?.get(codigo);
-      return p ? { alvo: p.alvo, realizado: p.realizado, atingimento: p.atingimento !== null && Number.isFinite(p.atingimento) ? p.atingimento : null, atingida: p.atingida, premioCentavos: p.premioCentavos } : undefined;
+      return p
+        ? {
+            alvo: p.alvo,
+            realizado: p.realizado,
+            atingimento: p.atingimento !== null && Number.isFinite(p.atingimento) ? p.atingimento : null,
+            atingida: p.atingida,
+            premioCentavos: p.premioCentavos,
+            ...(p.premioDescricao ? { premioDescricao: p.premioDescricao } : {}),
+          }
+        : undefined;
     };
     const linhas = resultado.apuracao.metas
       .flatMap(({ metaId, tipo, participantes }) =>

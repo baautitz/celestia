@@ -22,6 +22,8 @@ export interface ResultadoParticipante {
   /** null no Tipo sem Alvo, que nunca é Atingida nem Não atingida. */
   atingida: boolean | null;
   premioCentavos: number;
+  /** Descrição do Prêmio não monetário quando ganho (regra descritivo e Meta atingida). */
+  premioDescricao?: string;
   /** Resultado na unidade do Indicador e em palavras, como o gestor vê. */
   resultado: string;
 }
@@ -50,6 +52,8 @@ function premio(regra: RegraPremio, atingimento: number | null, atingida: boolea
     case "percentual":
       if (regra.soSeAtingir && !atingida) return 0;
       return Math.round(((dados.indicadores[regra.indicadorBase] ?? 0) * regra.percentual) / 100);
+    case "descritivo":
+      return 0;
     case "saldo":
       return Math.round(realizado);
   }
@@ -94,6 +98,8 @@ export function apurarParticipante(tipo: TipoApurado, participante: Participante
   }
 
   const atingida = tipo.semAlvo ? null : tipo.indicador === "avaliacoes" ? realizado > 0 : atingimento !== null && atingimento >= 100;
+  const regraEfetiva = regraDoParticipante(tipo.regra, participante);
+  const premioDescricao = regraEfetiva.tipo === "descritivo" && atingida === true ? regraEfetiva.descricao : undefined;
   return {
     codigoColaborador,
     nome,
@@ -101,17 +107,30 @@ export function apurarParticipante(tipo: TipoApurado, participante: Participante
     realizado,
     atingimento,
     atingida,
-    premioCentavos: premio(regraDoParticipante(tipo.regra, participante), atingimento, atingida, realizado, dados),
+    premioCentavos: premio(regraEfetiva, atingimento, atingida, realizado, dados),
+    ...(premioDescricao ? { premioDescricao } : {}),
     resultado,
   };
 }
 
+export interface TotalPorColaborador {
+  codigoColaborador: number;
+  nome: string;
+  premioCentavos: number;
+  /** Prêmios descritivos ganhos pelo Colaborador no Período (omitido se não houver). */
+  premiosDescritivos?: string[];
+}
+
 /** Total de Prêmios de cada Colaborador no Período, na ordem em que aparece pela primeira vez. */
-export function totaisPorColaborador(linhas: Pick<ResultadoParticipante, "codigoColaborador" | "nome" | "premioCentavos">[]) {
-  const totais = new Map<number, { codigoColaborador: number; nome: string; premioCentavos: number }>();
+export function totaisPorColaborador(linhas: Pick<ResultadoParticipante, "codigoColaborador" | "nome" | "premioCentavos" | "premioDescricao">[]): TotalPorColaborador[] {
+  const totais = new Map<number, TotalPorColaborador>();
   for (const l of linhas) {
     const t = totais.get(l.codigoColaborador) ?? { codigoColaborador: l.codigoColaborador, nome: l.nome, premioCentavos: 0 };
     t.premioCentavos += l.premioCentavos;
+    if (l.premioDescricao) {
+      t.premiosDescritivos ??= [];
+      t.premiosDescritivos.push(l.premioDescricao);
+    }
     totais.set(l.codigoColaborador, t);
   }
   return [...totais.values()];
