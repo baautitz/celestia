@@ -26,6 +26,8 @@ export function resumoPremio(regra: RegraPremio): string {
       return `${regra.faixas.map((f) => porcentagem(f.percentual)).join(" / ")} de ${reais(regra.valorCentavos)}`;
     case "percentual":
       return porcentagem(regra.percentual);
+    case "descritivo":
+      return regra.descricao;
     case "saldo":
       return "Saldo";
   }
@@ -44,6 +46,8 @@ export function maximoPremio(regra: RegraPremio): string {
       return reais(Math.round((regra.valorCentavos * Math.max(...regra.faixas.map((f) => f.percentual))) / 100));
     case "percentual":
       return porcentagem(regra.percentual);
+    case "descritivo":
+      return regra.descricao;
     case "saldo":
       return "Saldo";
   }
@@ -138,6 +142,19 @@ export function PremioParticipanteWindow<M extends MetaDoPremio>({ meta, partici
             />
           </Stack>
         )}
+        {regra.tipo === "descritivo" && (
+          <Stack gap="field">
+            <Label>Descrição do Prêmio</Label>
+            <Input
+              autoFocus
+              maxLength={120}
+              value={regra.descricao}
+              placeholder="Ex.: Folga no sábado"
+              aria-label="Descrição do Prêmio"
+              onChange={(e) => setRegra({ ...regra, descricao: e.target.value })}
+            />
+          </Stack>
+        )}
         <Text variant="small" tone="muted">
           {descreverPremio({ ...meta.tipo, regra })}
         </Text>
@@ -149,7 +166,7 @@ export function PremioParticipanteWindow<M extends MetaDoPremio>({ meta, partici
           </Button>
         )}
         <WindowCancelButton />
-        <Button type="button" disabled={enviando} onClick={() => void gravar(regra)}>
+        <Button type="button" disabled={enviando || (regra.tipo === "descritivo" && regra.descricao.trim().length === 0)} onClick={() => void gravar(regra.tipo === "descritivo" ? { ...regra, descricao: regra.descricao.trim() } : regra)}>
           Salvar
         </Button>
       </WindowActions>

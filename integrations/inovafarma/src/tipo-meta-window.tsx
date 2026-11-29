@@ -76,6 +76,8 @@ const schema = z.object({
   /** Vazio enquanto o gestor não escolhe a base do Percentual. */
   indicadorBase: z.string() as z.ZodType<IndicadorId | "", IndicadorId | "">,
   soSeAtingir: z.boolean(),
+  /** Descrição do Prêmio quando `regraTipo === "descritivo"`. */
+  descricao: z.string(),
   /** R$ em reais quando o Indicador é em R$; senão, o número digitado. */
   alvoPadrao: z.union([z.number(), z.string()]),
   /** Entradas da Lista de Produtos (só no Indicador Lista de Produtos). */
@@ -92,7 +94,7 @@ const numeroOuNull = (v: string) => (v.trim() === "" ? null : Number(v.replace("
 export function regrasPermitidas(indicador: IndicadorId, semAlvo: boolean): TipoRegra[] {
   if (indicador === "avaliacoes") return ["saldo"];
   if (semAlvo) return ["percentual"];
-  const regras: TipoRegra[] = ["fixo", "proporcional", "faixas", "faixasPercentuais", "percentual"];
+  const regras: TipoRegra[] = ["fixo", "proporcional", "faixas", "faixasPercentuais", "percentual", "descritivo"];
   return indicadorPorId(indicador).direcao === "menor" ? regras.filter((r) => r !== "proporcional") : regras;
 }
 
@@ -119,6 +121,8 @@ function regraDe(v: Valores): RegraPremio {
       };
     case "percentual":
       return { tipo: "percentual", percentual: numeroOuNull(v.percentual) ?? 0, indicadorBase: (v.semAlvo ? v.indicador : v.indicadorBase) as IndicadorId, soSeAtingir: !v.semAlvo && v.soSeAtingir };
+    case "descritivo":
+      return { tipo: "descritivo", descricao: v.descricao.trim() };
     case "saldo":
       return { tipo: "saldo" };
   }
@@ -145,6 +149,8 @@ export function dadosDe(v: Valores): DadosTipoMeta {
 function problemaDoFormulario(v: Valores, dados: DadosTipoMeta): ProblemaDoTipo | null {
   if (v.regraTipo === "percentual" && !v.semAlvo && !v.indicadorBase)
     return { campo: "indicadorBase", mensagem: "Escolha em “Calcular sobre” o Indicador em R$ que é a base do Percentual." };
+  if (v.regraTipo === "descritivo" && v.descricao.trim().length === 0)
+    return { campo: "regra", mensagem: "Informe a descrição do Prêmio." };
   return problemaNoCampo(dados);
 }
 
@@ -172,6 +178,7 @@ function iniciais(tipo?: TipoMeta): Valores {
     percentual: r?.tipo === "percentual" ? String(r.percentual) : "",
     indicadorBase: r?.tipo === "percentual" ? r.indicadorBase : baseInicial(indicador, unidadeLista),
     soSeAtingir: r?.tipo === "percentual" ? r.soSeAtingir : true,
+    descricao: r?.tipo === "descritivo" ? r.descricao : "",
     alvoPadrao: tipo?.alvoPadrao == null ? "" : emReais ? tipo.alvoPadrao / 100 : String(tipo.alvoPadrao),
     entradas: tipo?.lista?.entradas ?? [],
     unidadeLista,
@@ -734,6 +741,22 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
                     </>
                   )}
                   {v.regraTipo === "percentual" && percentualCampos}
+                  {v.regraTipo === "descritivo" && (
+                    <FormField
+                      control={form.control}
+                      name="descricao"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Descrição do Prêmio</FormLabel>
+                          <FormControl>
+                            <Input maxLength={120} placeholder="Ex.: Folga no sábado" aria-label="Descrição do Prêmio" {...field} />
+                          </FormControl>
+                          <FormDescription>O que o Colaborador ganha ao atingir a Meta.</FormDescription>
+                          {erroEm("regra")}
+                        </FormItem>
+                      )}
+                    />
+                  )}
                 </FieldGroup>
               </Stack>
             </Grid>
