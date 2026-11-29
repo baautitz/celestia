@@ -107,18 +107,34 @@ describe("Apuração de um Participante", () => {
     expect(apurarParticipante(av, ana(20000), dados({ descontosCentavos: 5000 }))).toMatchObject({ realizado: 15000, atingida: true, premioCentavos: 15000 });
     expect(apurarParticipante(av, ana(20000), dados({ descontosCentavos: 25000 }))).toMatchObject({ realizado: 0, atingida: false, premioCentavos: 0 });
   });
+
+  it("aplica a regra descritiva quando atinge e permite descrição própria por Participante", () => {
+    const descritivo: Tipo = { indicador: "vendas-cadastro-qtd", semAlvo: false, regra: { tipo: "descritivo", descricao: "Folga no sábado" } };
+    expect(apurarParticipante(descritivo, ana(100), dados({ indicadores: { "vendas-cadastro-qtd": 100 } }))).toMatchObject({
+      atingida: true,
+      premioCentavos: 0,
+      premioDescricao: "Folga no sábado",
+    });
+    const naoAtingiu = apurarParticipante(descritivo, ana(100), dados({ indicadores: { "vendas-cadastro-qtd": 80 } }));
+    expect(naoAtingiu.atingida).toBe(false);
+    expect(naoAtingiu.premioCentavos).toBe(0);
+    expect(naoAtingiu.premioDescricao).toBeUndefined();
+
+    const comProprio: ParticipanteMeta = { ...ana(100), premio: { tipo: "descritivo", descricao: "Vale-presente" } };
+    expect(apurarParticipante(descritivo, comProprio, dados({ indicadores: { "vendas-cadastro-qtd": 100 } })).premioDescricao).toBe("Vale-presente");
+  });
 });
 
 describe("total de Prêmios por Colaborador", () => {
-  it("soma os Prêmios de todas as Metas", () => {
+  it("soma os Prêmios de todas as Metas e lista os descritivos ganhos", () => {
     const linhas = [
       { codigoColaborador: 1, nome: "ANA", premioCentavos: 100 },
-      { codigoColaborador: 2, nome: "BIA", premioCentavos: 50 },
+      { codigoColaborador: 2, nome: "BIA", premioCentavos: 50, premioDescricao: "Folga no sábado" },
       { codigoColaborador: 1, nome: "ANA", premioCentavos: 30 },
     ];
     expect(totaisPorColaborador(linhas)).toEqual([
       { codigoColaborador: 1, nome: "ANA", premioCentavos: 130 },
-      { codigoColaborador: 2, nome: "BIA", premioCentavos: 50 },
+      { codigoColaborador: 2, nome: "BIA", premioCentavos: 50, premiosDescritivos: ["Folga no sábado"] },
     ]);
   });
 });

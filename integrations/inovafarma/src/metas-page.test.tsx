@@ -443,6 +443,37 @@ describe("Metas: Acompanhamento", () => {
     expect(apiFetch).toHaveBeenCalledWith("/api/m/inovafarma/metas/acompanhamento?periodoId=abril&visualizacao=geral");
     expect(screen.getAllByRole("button", { name: /Imprimir/ }).length).toBeGreaterThan(0);
   });
+
+  it("exibe prêmio descritivo no Acompanhamento e no Total de Prêmios", async () => {
+    const originalLinhas = acompanhamento.linhas;
+    const originalTotais = acompanhamento.totais;
+    acompanhamento.linhas = [
+      ...originalLinhas,
+      {
+        metaId: "met_2",
+        tipo: { id: "tip_2", nome: "Folga", indicador: "ticket-medio", exibicao: "atingida", mostrarPremio: true, semAlvo: false, premio: "Folga no sábado" },
+        codigoColaborador: 1,
+        nome: "ANA",
+        alvo: 10000,
+        realizado: 12000,
+        atingimento: 120,
+        atingida: true,
+        premioCentavos: 0,
+        premioDescricao: "Folga no sábado",
+        resultado: "Ticket Médio R$ 120,00 de R$ 100,00 · ✓ R$ 20,00 acima",
+      },
+    ];
+    acompanhamento.totais = [{ codigoColaborador: 1, nome: "ANA", premioCentavos: 10000, premiosDescritivos: ["Folga no sábado"] }];
+    try {
+      renderizar();
+      fireEvent.click(await screen.findByRole("tab", { name: "Acompanhamento" }));
+      expect((await screen.findAllByText("R$ 100,00 + Folga no sábado")).length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Folga no sábado").length).toBeGreaterThan(0);
+    } finally {
+      acompanhamento.linhas = originalLinhas;
+      acompanhamento.totais = originalTotais;
+    }
+  });
 });
 
 describe("Metas: Minhas Metas", () => {
