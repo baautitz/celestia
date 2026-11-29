@@ -49,15 +49,35 @@ interface LinhaAcompanhamento extends ResultadoParticipante {
   metaId: string;
   tipo: TipoApuracao;
   /** O mesmo Participante na mesma Meta do Período anterior. */
-  anterior?: { alvo: number | null; realizado: number; atingimento: number | null; atingida: boolean | null; premioCentavos: number };
+  anterior?: { alvo: number | null; realizado: number; atingimento: number | null; atingida: boolean | null; premioCentavos: number; premioDescricao?: string };
 }
 
 interface Acompanhamento {
   congelada: boolean;
   apuradoEm: string;
   linhas: LinhaAcompanhamento[];
-  totais: { codigoColaborador: number; nome: string; premioCentavos: number }[];
+  totais: { codigoColaborador: number; nome: string; premioCentavos: number; premiosDescritivos?: string[] }[];
 }
+
+const premioTexto = (p: { premioCentavos: number; premioDescricao?: string }) => p.premioDescricao ?? reais(p.premioCentavos);
+
+function resumirDescritivos(descritivos: string[]): string {
+  const contagem = new Map<string, number>();
+  for (const d of descritivos) contagem.set(d, (contagem.get(d) ?? 0) + 1);
+  return [...contagem.entries()].map(([d, n]) => (n > 1 ? `${n}× ${d}` : d)).join(", ");
+}
+
+function formatarTotalPremios(centavos: number, descritivos?: string[]): string {
+  if (!descritivos?.length) return reais(centavos);
+  const texto = resumirDescritivos(descritivos);
+  return centavos > 0 ? `${reais(centavos)} + ${texto}` : texto;
+}
+
+const totalPremios = <T extends { premioCentavos: number; premiosDescritivos?: string[] }>(rows: T[]) => {
+  const centavos = rows.reduce((acc, r) => acc + r.premioCentavos, 0);
+  const descritivos = rows.flatMap((r) => r.premiosDescritivos ?? []);
+  return descritivos.length > 0 ? formatarTotalPremios(centavos, descritivos) : centavos / 100;
+};
 
 const VISUALIZACAO_LABEL = { geral: "Geral", loja: "Loja" } as const;
 /** Olho das Avaliações na Meta de Avaliações; null quando o Usuário não pode lê-las. */
@@ -150,6 +170,8 @@ const colunasDe = (olho: Olho | null, primeira: "meta" | "colaborador" = "meta",
     value: (l) => l.premioCentavos / 100,
     format: "currency",
     sortable: true,
+    render: (l) => premioTexto(l),
+    printValue: (l) => premioTexto(l),
   },
 ];
 const colunas = colunasDe(null);
@@ -159,6 +181,7 @@ interface LinhaColaborador {
   codigoColaborador: number;
   nome: string;
   premioCentavos: number;
+  premiosDescritivos?: string[];
   metas: LinhaAcompanhamento[];
 }
 
@@ -185,6 +208,8 @@ const colunasColaborador: DataTableColumn<LinhaColaborador>[] = [
     value: (c) => c.premioCentavos / 100,
     format: "currency",
     sortable: true,
+    render: (c) => formatarTotalPremios(c.premioCentavos, c.premiosDescritivos),
+    printValue: (c) => formatarTotalPremios(c.premioCentavos, c.premiosDescritivos),
   },
 ];
 
@@ -206,6 +231,7 @@ interface LinhaMeta {
   tipo: TipoApuracao;
   participantes: LinhaAcompanhamento[];
   premioCentavos: number;
+  premiosDescritivos?: string[];
 }
 
 const porMeta = (dados: Acompanhamento | null): LinhaMeta[] => {
@@ -214,6 +240,10 @@ const porMeta = (dados: Acompanhamento | null): LinhaMeta[] => {
     const m = metas.get(l.metaId) ?? { metaId: l.metaId, tipo: l.tipo, participantes: [], premioCentavos: 0 };
     m.participantes.push(l);
     m.premioCentavos += l.premioCentavos;
+    if (l.premioDescricao) {
+      m.premiosDescritivos ??= [];
+      m.premiosDescritivos.push(l.premioDescricao);
+    }
     metas.set(l.metaId, m);
   }
   return [...metas.values()];
@@ -223,7 +253,15 @@ const colunasMeta: DataTableColumn<LinhaMeta>[] = [
   { key: "meta", label: "Meta", value: (m) => m.tipo.nome, searchable: true, sortable: true, mobileRole: "primary" },
   { key: "participantes", label: "Participantes", value: (m) => m.participantes.length, format: "number", sortable: true },
   { key: "atingidas", label: "Atingidas", value: (m) => m.participantes.filter((p) => p.atingida === true).length, format: "number", sortable: true },
-  { key: "premio", label: "Total de Prêmios", value: (m) => m.premioCentavos / 100, format: "currency", sortable: true },
+  {
+    key: "premio",
+    label: "Total de Prêmios",
+    value: (m) => m.premioCentavos / 100,
+    format: "currency",
+    sortable: true,
+    render: (m) => formatarTotalPremios(m.premioCentavos, m.premiosDescritivos),
+    printValue: (m) => formatarTotalPremios(m.premioCentavos, m.premiosDescritivos),
+  },
 ];
 
 /** Valor com o tooltip de comparação do Desempenho de Vendas (em %, ou p.p. nos Indicadores em %). */
@@ -288,7 +326,7 @@ function colunasTabela(metas: LinhaMeta[], olho: Olho | null, periodo: PeriodoDa
                   ),
                 },
                 vazio,
-                { label: "Prêmio anterior", value: a ? reais(a.premioCentavos) : "–" },
+                { label: "Prêmio anterior", value: a ? premioTexto(a) : "–" },
               ],
               [
                 { label: avaliacoes ? "Valor inicial" : "Meta", value: meta.tipo.semAlvo ? "Sem Alvo" : v(l.alvo) },
@@ -303,7 +341,7 @@ function colunasTabela(metas: LinhaMeta[], olho: Olho | null, periodo: PeriodoDa
                   ),
                 },
                 avaliacoes ? vazio : { label: "Projeção", value: <CelulaProjecao linha={l} periodo={periodo} /> },
-                { label: "Prêmio", value: <Text variant="small" weight="medium">{reais(l.premioCentavos)}</Text> },
+                { label: "Prêmio", value: <Text variant="small" weight="medium">{premioTexto(l)}</Text> },
               ],
             ]}
           />
@@ -312,7 +350,16 @@ function colunasTabela(metas: LinhaMeta[], olho: Olho | null, periodo: PeriodoDa
       cellClassName: "min-w-xl",
     });
   }
-  colunas.push({ key: "premio", label: "Total de Prêmios", value: (c) => c.premioCentavos / 100, format: "currency", sortable: true, divider: true });
+  colunas.push({
+    key: "premio",
+    label: "Total de Prêmios",
+    value: (c) => c.premioCentavos / 100,
+    format: "currency",
+    sortable: true,
+    divider: true,
+    render: (c) => formatarTotalPremios(c.premioCentavos, c.premiosDescritivos),
+    printValue: (c) => formatarTotalPremios(c.premioCentavos, c.premiosDescritivos),
+  });
   return colunas;
 }
 
@@ -471,7 +518,7 @@ export function AcompanhamentoMetas({
           striped
           totals={(rows) => ({
             colaborador: "Total",
-            premio: rows.reduce((acc, c) => acc + c.premioCentavos / 100, 0),
+            premio: totalPremios(rows),
           })}
           print={{
             orientation: "landscape",
@@ -493,7 +540,7 @@ export function AcompanhamentoMetas({
           striped
           totals={(rows) => ({
             meta: "Total",
-            premio: rows.reduce((acc, m) => acc + m.premioCentavos / 100, 0),
+            premio: totalPremios(rows),
           })}
           print={{
             orientation: "landscape",
@@ -530,7 +577,7 @@ export function AcompanhamentoMetas({
         striped
         totals={(rows) => ({
           colaborador: "Total",
-          premio: rows.reduce((acc, c) => acc + c.premioCentavos / 100, 0),
+          premio: totalPremios(rows),
         })}
         print={{
           orientation: "landscape",

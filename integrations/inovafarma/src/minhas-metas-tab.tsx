@@ -59,7 +59,7 @@ const colunas: DataTableColumn<MinhaMeta>[] = [
     value: (m) => (m.atingida === null ? "" : m.atingida ? "Atingida" : "Não atingida"),
     render: (m) => (m.atingida === null ? null : <Badge variant={m.atingida ? "default" : "outline"}>{m.atingida ? "Atingida" : "Não atingida"}</Badge>),
   },
-  { key: "premio", label: "Prêmio", value: (m) => (m.premioCentavos === undefined ? null : m.premioCentavos / 100), format: "currency" },
+  { key: "premio", label: "Prêmio", value: (m) => m.premioDescricao ?? (m.premioCentavos === undefined ? null : reais(m.premioCentavos)) },
 ];
 
 const coluna = (indice: number): DataTableColumn<MinhaMeta> => {
@@ -101,7 +101,7 @@ const colunasTabela = (olho: (m: MinhaMeta) => ReactNode): DataTableColumn<Minha
                 </Stack>
               ),
             },
-            { label: "Prêmio", value: m.premioCentavos === undefined ? "–" : reais(m.premioCentavos) },
+            { label: "Prêmio", value: m.premioDescricao ?? (m.premioCentavos === undefined ? "–" : reais(m.premioCentavos)) },
           ],
         ]}
       />

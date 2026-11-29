@@ -67,6 +67,11 @@ export const RegraPremio = z.discriminatedUnion("tipo", [
     faixas: z.array(z.object({ atingimento: Pct, percentual: Pct })).min(1, "Informe ao menos uma Faixa.").max(20),
   }),
   z.object({ tipo: z.literal("percentual"), percentual: Pct.max(100), indicadorBase: z.enum(INDICADOR_IDS), soSeAtingir: z.boolean() }),
+  /** Prêmio não monetário (ex.: "Folga no sábado"), ganho se atingir a Meta. */
+  z.object({
+    tipo: z.literal("descritivo"),
+    descricao: z.string().trim().min(1, "Informe a descrição do Prêmio.").max(120, "A descrição deve ter no máximo 120 caracteres."),
+  }),
   /** Meta de Avaliações: o Prêmio é o Saldo. */
   z.object({ tipo: z.literal("saldo") }),
 ]);
@@ -78,6 +83,7 @@ export const REGRA_LABEL: Record<TipoRegra, string> = {
   faixas: "Faixas em R$",
   faixasPercentuais: "Faixas em % do Prêmio",
   percentual: "Percentual do valor vendido",
+  descritivo: "Descritivo",
   saldo: "Saldo das Avaliações",
 };
 
@@ -187,6 +193,8 @@ export function descreverPremio(t: Pick<DadosTipoMeta, "indicador" | "regra" | "
     }
     case "percentual":
       return `Paga ${porcentagem(r.percentual)} ${temLista(r.indicadorBase) ? "do valor vendido da Lista de Produtos" : `do ${indicadorPorId(r.indicadorBase).nome}`}${r.soSeAtingir ? ", se atingir o Alvo" : ""}`;
+    case "descritivo":
+      return alvo === null ? `Atingir o Alvo ganha ${r.descricao}` : `${indicador.nome} ${limiar(indicador, alvo, 100)} ganha ${r.descricao}`;
     case "saldo":
       return `Começa com ${alvo === null ? "o valor inicial" : reais(alvo)}, desconta as Avaliações do Período e paga o Saldo`;
   }

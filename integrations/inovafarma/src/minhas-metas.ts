@@ -19,6 +19,8 @@ export interface MinhaMeta {
   lista?: string[];
   /** Só se o Tipo mostra o Prêmio; na Exibição Atingida / Não atingida, só com a Meta atingida. */
   premioCentavos?: number;
+  /** Descrição do Prêmio não monetário quando ganho e visível ao Colaborador. */
+  premioDescricao?: string;
   /** Indicador do Tipo de Meta: na Meta de Avaliações, a tela oferece o atalho para ler as Avaliações. */
   indicador?: string;
   /** A mesma Meta (Tipo de Meta) no Período anterior, cortada pela mesma Exibição. */
@@ -47,6 +49,9 @@ export function minhaMeta(metaId: string, tipo: TipoApuracao, r: ResultadoPartic
     }
   }
   if (tipo.lista) meta.lista = ordenarEntradas(tipo.lista.entradas).map(descreverEntrada);
-  if (tipo.mostrarPremio && (tipo.exibicao !== "atingida" || r.atingida === true)) meta.premioCentavos = r.premioCentavos;
+  if (tipo.mostrarPremio && (tipo.exibicao !== "atingida" || r.atingida === true)) {
+    if (r.premioDescricao) meta.premioDescricao = r.premioDescricao;
+    else meta.premioCentavos = r.premioCentavos;
+  }
   return meta;
 }

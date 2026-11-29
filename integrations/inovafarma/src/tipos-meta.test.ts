@@ -74,4 +74,11 @@ describe("regras do Tipo de Meta", () => {
     expect(problemaDoTipo(tipo({ lista }))).toMatch(/Só o Indicador Lista de Produtos/);
     expect(problemaDoTipo(tipo({ indicador: "lista-produtos", lista }))).toBeNull();
   });
+
+  it("descreve o Prêmio descritivo e não o aceita sem Alvo", () => {
+    const regra = { tipo: "descritivo" as const, descricao: "Folga no sábado" };
+    expect(descreverPremio(tipo({ regra, alvoPadrao: 30 }))).toBe("CMV % até 30% ganha Folga no sábado");
+    expect(descreverPremio(tipo({ regra, alvoPadrao: null }))).toBe("Atingir o Alvo ganha Folga no sábado");
+    expect(problemaDoTipo(tipo({ indicador: "venda-liquida", semAlvo: true, exibicao: "progresso", regra }))).toMatch(/sem Alvo/);
+  });
 });

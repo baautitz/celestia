@@ -488,7 +488,56 @@ describe("Minhas Metas", () => {
     await metas.reordenar("maio", [defined(ticketMeta, "ticketMeta").id, defined(cmvMeta, "cmvMeta").id]);
 
     const ac = await ver("gil");
-    expect(ac.linhas.map((l) => l.tipo.nome)).toEqual(["Ticket", "CMV", "CMV"]);
+    expect(ac.linhas.map((l) => [l.tipo.nome, l.nome])).toEqual([
+      ["Ticket", "ANA"],
+      ["CMV", "ANA"],
+      ["CMV", "BIA"],
+    ]);
     expect((await minhasDe(await minhas("ana"))).map((m) => m.nome)).toEqual(["Ticket", "CMV"]);
+  });
+
+  it("expõe prêmio descritivo ganho no Acompanhamento, nos totais e em Minhas Metas", async () => {
+    const { ver, minhas, tipos, metas, vendas } = await boot();
+    const folga = await tipos.criar({
+      ...cmv,
+      nome: "Folga",
+      indicador: "ticket-medio",
+      regra: { tipo: "descritivo", descricao: "Folga no sábado" },
+      alvoPadrao: 10000,
+    });
+    await metas.criar({
+      periodoId: "maio",
+      tipoId: folga.id,
+      participantes: [
+        { codigoColaborador: 1, nome: "ANA", alvo: 10000 },
+        { codigoColaborador: 2, nome: "BIA", alvo: 20000 },
+      ],
+      excluidos: [],
+    });
+    const ac = await ver("gil");
+    const linhaAna = ac.linhas.find((l) => l.tipo.nome === "Folga" && l.nome === "ANA");
+    const linhaBia = ac.linhas.find((l) => l.tipo.nome === "Folga" && l.nome === "BIA");
+    expect(linhaAna).toMatchObject({ atingida: true, premioCentavos: 0, premioDescricao: "Folga no sábado" });
+    expect(linhaBia?.atingida).toBe(false);
+    expect(linhaBia?.premioDescricao).toBeUndefined();
+    expect(ac.totais).toContainEqual({ codigoColaborador: 1, nome: "ANA", premioCentavos: 10000, premiosDescritivos: ["Folga no sábado"] });
+
+    expect(await minhasDe(await minhas("ana"))).toContainEqual({
+      metaId: expect.any(String),
+      nome: "Folga",
+      indicador: "ticket-medio",
+      exibicao: "atingida",
+      atingida: true,
+      premioDescricao: "Folga no sábado",
+    });
+
+    vendas.set(1, { totalLiquido: 500, totalCmv: 125, quantidadeVendas: 10 });
+    expect(await minhasDe(await minhas("ana"))).toContainEqual({
+      metaId: expect.any(String),
+      nome: "Folga",
+      indicador: "ticket-medio",
+      exibicao: "atingida",
+      atingida: false,
+    });
   });
 });
