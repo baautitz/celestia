@@ -21,6 +21,12 @@ describe("Projeção", () => {
     expect(p.dica).toContain("Precisa baixar 2 p.p.");
   });
 
+  it("Indicador de quantidade arredonda a projeção para inteiro", () => {
+    // 7 de 30 dias, 100 un.: no ritmo, 428.57 -> 429 un.
+    const p = defined(projetar(indicadorPorId("vendas-cadastro-qtd"), 100, 500, periodo, "2026-10-07"), "the projection");
+    expect(p.valor).toBe(429);
+  });
+
   it("Período fechado: a projeção é o resultado final; Avaliações não projetam", () => {
     expect(projetar(indicadorPorId("venda-liquida"), 100_000, 50_000, { ...periodo, status: "closed" }, "2026-11-05")).toEqual({ valor: 100_000, atinge: true, dica: null });
     expect(projetar(indicadorPorId("avaliacoes"), 100, 200, periodo, "2026-10-10")).toBeNull();

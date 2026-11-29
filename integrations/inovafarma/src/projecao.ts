@@ -41,7 +41,8 @@ export function projetar(indicador: Indicador, realizado: number, alvo: number |
 
   const restantes = total - decorridos;
   const acumula = indicador.unidade !== "percentual" && indicador.id !== "ticket-medio";
-  const valor = acumula ? (realizado / decorridos) * total : realizado;
+  const bruto = acumula ? (realizado / decorridos) * total : realizado;
+  const valor = indicador.unidade === "quantidade" ? Math.round(bruto) : bruto;
   const plural = `${restantes} dia${restantes === 1 ? "" : "s"} restante${restantes === 1 ? "" : "s"}`;
   if (alvo === null) return { valor, atinge: null, dica: `No ritmo atual, termina o Período em ${v(valor)}.` };
 
