@@ -5,6 +5,9 @@ import { APURACAO_ACTIONS, APURACAO_PLUGIN, APURACAO_TARGET, type AtributosConge
 import { apurarParticipante, totaisPorColaborador, type DadosColaborador } from "./apuracao.js";
 import type { ApuracaoPeriodo, ApuracaoStore, MetaApurada } from "./apuracao-store.js";
 import type { AvaliacaoStore } from "./avaliacoes-store.js";
+import { alvoComFerias, diasFeriasNoPeriodo, diasInclusivos } from "./ferias.js";
+import type { Ferias, FeriasStore } from "./ferias-store.js";
+import type { PontualidadeStore } from "./pontualidade-store.js";
 import { desempenhoSql } from "./desempenho-vendas.js";
 import type { IndicadorId } from "./indicadores.js";
 import { listaSql, type LinhaLista } from "./lista-produtos.js";
@@ -20,7 +23,7 @@ import { baixaPublica, baixasDoPeriodo, type BaixasDoPeriodoDeps } from "./baixa
 import type { EstoquePreVencidoStore } from "./estoque-pre-vencidos-store.js";
 import type { BaixasCongeladasStore } from "./baixas-congeladas-store.js";
 import type { CorrecaoBaixaStore } from "./correcoes-baixa-store.js";
-import { descreverPremio, temLista, type TipoMeta } from "./tipos-meta.js";
+import { descreverPremio, indicadorDoTipo, temLista, type TipoMeta } from "./tipos-meta.js";
 import type { TipoMetaStore } from "./tipos-meta-store.js";
 import { atorDoEvento, pendentesDoFechamento, periodoDoPayload } from "./pendentes-do-fechamento.js";
 import { vinculoDesfeito, type VinculoStore } from "./vinculo-store.js";
@@ -36,6 +39,8 @@ export interface AcompanhamentoRoutesDeps {
   metas: MetaStore;
   vinculos: VinculoStore;
   avaliacoes: AvaliacaoStore;
+  ferias?: FeriasStore;
+  pontualidade?: PontualidadeStore;
   /** Estoque de Pré-vencidos: as Baixas dão o Indicador "Pré-vencidos vendidos". */
   estoque: EstoquePreVencidoStore;
   /** Baixas gravadas no fechamento: num Período fechado, o Indicador soma as gravadas. */
@@ -105,7 +110,7 @@ const INDICADORES_DE_VENDAS: Partial<Record<IndicadorId, (r: LinhaDesempenho) =>
 })();
 
 export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): void {
-  const { routes, permissions, auth, events, erpClient, tipos, metas, vinculos, avaliacoes, estoque, congeladas, correcoes, apuracoes, periods, audit, users } = deps;
+  const { routes, permissions, auth, events, erpClient, tipos, metas, vinculos, avaliacoes, ferias, pontualidade, estoque, congeladas, correcoes, apuracoes, periods, audit, users } = deps;
   const montagem = metasDoPeriodo({ erpClient, tipos, metas, audit });
   const baixasDeps: BaixasDoPeriodoDeps = { erpClient, store: estoque, congeladas, correcoes };
   const geralRef = INOVAFARMA_PERMISSIONS.ref("metas-geral:view");
@@ -166,6 +171,12 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
     if (indicadores.has("avaliacoes")) {
       for (const a of await avaliacoes.listar({ periodoId: periodo.id })) de(a.codigoColaborador).descontosCentavos += a.valorCentavos;
     }
+    if (indicadores.has("pontualidade") && pontualidade) {
+      for (const p of await pontualidade.listar({ periodoId: periodo.id })) {
+        const d = de(p.codigoColaborador);
+        d.indicadores.pontualidade = (d.indicadores.pontualidade ?? 0) + 1;
+      }
+    }
     return { dados, listas };
   }
 
@@ -176,6 +187,16 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
     const indicadores = new Set<IndicadorId>(doPeriodo.flatMap(({ tipo }) => (tipo.regra.tipo === "percentual" ? [tipo.indicador, tipo.regra.indicadorBase] : [tipo.indicador])));
     const tiposLista = doPeriodo.flatMap(({ tipo }) => (temLista(tipo.indicador) ? [tipo] : []));
     const { dados, listas } = await dadosDoPeriodo(periodo, indicadores, tiposLista);
+    const usaFerias = Boolean(ferias && doPeriodo.some(({ tipo }) => tipo.proporcionalFerias && !tipo.semAlvo));
+    const feriasPorColaborador = new Map<number, Ferias[]>();
+    if (usaFerias && ferias) {
+      for (const f of await ferias.listar()) {
+        const lista = feriasPorColaborador.get(f.codigoColaborador) ?? [];
+        lista.push(f);
+        feriasPorColaborador.set(f.codigoColaborador, lista);
+      }
+    }
+    const diasPeriodo = diasInclusivos(periodo.startDate, periodo.endDate);
     // Quem ficou inativo no ERP sai da Apuração (e do fechamento); sem ERP configurado, não há como saber, então fica.
     const ativos = await montagem.ativosDoErp();
     const ativo = ativos ? new Set(ativos.map((a) => a.codigoColaborador)) : null;
@@ -184,6 +205,13 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
     const dadosDe = (tipo: TipoMeta, codigo: number): DadosColaborador => {
       const d = dados.get(codigo) ?? vazio;
       return temLista(tipo.indicador) ? { ...d, indicadores: { ...d.indicadores, "lista-produtos": listas.get(tipo.id)?.get(codigo) ?? 0 } } : d;
+    };
+    const alvoAjustado = (tipo: TipoMeta, codigo: number, alvo: number | null): number | null => {
+      if (alvo === null || tipo.semAlvo || !tipo.proporcionalFerias || !usaFerias) return alvo;
+      const regs = feriasPorColaborador.get(codigo);
+      if (!regs?.length) return alvo;
+      const diasFerias = diasFeriasNoPeriodo(regs, periodo.startDate, periodo.endDate);
+      return alvoComFerias(alvo, indicadorDoTipo(tipo), diasFerias, diasPeriodo);
     };
     const apuradas: MetaApurada[] = ordenarMetas(
       doPeriodo.map(({ meta, tipo }) => ({ ...meta, tipo })),
@@ -200,7 +228,9 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
         premio: descreverPremio(m.tipo),
         ...(m.tipo.regra.tipo === "descritivo" ? { descritivo: true } : {}),
       },
-      participantes: m.participantes.filter((p) => !ativo || ativo.has(p.codigoColaborador)).map((p) => apurarParticipante(m.tipo, p, dadosDe(m.tipo, p.codigoColaborador))),
+      participantes: m.participantes
+        .filter((p) => !ativo || ativo.has(p.codigoColaborador))
+        .map((p) => apurarParticipante(m.tipo, { ...p, alvo: alvoAjustado(m.tipo, p.codigoColaborador, p.alvo) }, dadosDe(m.tipo, p.codigoColaborador))),
     }));
     return { periodoId: periodo.id, metas: apuradas, apuradoEm: new Date().toISOString() };
   }

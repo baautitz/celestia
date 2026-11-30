@@ -43,6 +43,14 @@ import { declareAvaliacaoAudit } from "./avaliacoes-audit.js";
 import { registerAvaliacoesRoutes } from "./avaliacoes-routes.js";
 import { MemoryAvaliacaoStore } from "./avaliacoes-store.js";
 import { PostgresAvaliacaoStore } from "./postgres-avaliacao-store.js";
+import { declareFeriasAudit } from "./ferias-audit.js";
+import { registerFeriasRoutes } from "./ferias-routes.js";
+import { MemoryFeriasStore } from "./ferias-store.js";
+import { PostgresFeriasStore } from "./postgres-ferias-store.js";
+import { declarePontualidadeAudit } from "./pontualidade-audit.js";
+import { registerPontualidadeRoutes } from "./pontualidade-routes.js";
+import { MemoryPontualidadeStore } from "./pontualidade-store.js";
+import { PostgresPontualidadeStore } from "./postgres-pontualidade-store.js";
 import { declareFuroEstoqueAudit } from "./furo-estoque-audit.js";
 import { registerFuroEstoqueRoutes } from "./furo-estoque-routes.js";
 import { MemoryFuroEstoqueStore } from "./furo-estoque-store.js";
@@ -111,6 +119,8 @@ export function createInovafarmaPlugin({ auth, erpClients = {}, erpId = "inovafa
       declareCorrecaoBaixaAudit(audit);
       declareBaixasCongeladasAudit(audit);
       declareAvaliacaoAudit(audit);
+      declareFeriasAudit(audit);
+      declarePontualidadeAudit(audit);
       declareFuroEstoqueAudit(audit);
       declareTiposMetaAudit(audit);
       declareColunasDesempenhoAudit(audit);
@@ -121,6 +131,8 @@ export function createInovafarmaPlugin({ auth, erpClients = {}, erpId = "inovafa
       declareConfirmacaoAudit(audit);
       const store = db ? new PostgresVinculoStore(db) : new MemoryVinculoStore();
       const avaliacoes = db ? new PostgresAvaliacaoStore(db) : new MemoryAvaliacaoStore();
+      const ferias = db ? new PostgresFeriasStore(db) : new MemoryFeriasStore();
+      const pontualidade = db ? new PostgresPontualidadeStore(db) : new MemoryPontualidadeStore();
       const users = services.use<UsersService>("iam", "users");
       const periods = services.use<PeriodsService>("closing_period", "periods");
       registerColaboradoresRoutes({
@@ -153,6 +165,27 @@ export function createInovafarmaPlugin({ auth, erpClients = {}, erpId = "inovafa
         auth,
         erpClient: () => erpClients[erpId],
         store: avaliacoes,
+        vinculos: store,
+        users,
+        periods,
+        audit,
+      });
+      registerFeriasRoutes({
+        routes,
+        permissions,
+        auth,
+        erpClient: () => erpClients[erpId],
+        store: ferias,
+        vinculos: store,
+        users,
+        audit,
+      });
+      registerPontualidadeRoutes({
+        routes,
+        permissions,
+        auth,
+        erpClient: () => erpClients[erpId],
+        store: pontualidade,
         vinculos: store,
         users,
         periods,
@@ -201,6 +234,8 @@ export function createInovafarmaPlugin({ auth, erpClients = {}, erpId = "inovafa
         metas,
         vinculos: store,
         avaliacoes,
+        ferias,
+        pontualidade,
         estoque: estoquePreVencidos,
         congeladas: baixasCongeladas,
         correcoes: correcoesBaixa,

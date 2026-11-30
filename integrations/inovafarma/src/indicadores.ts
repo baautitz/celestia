@@ -46,6 +46,7 @@ export const INDICADORES = [
   indicador("pre-vencidos", "Pré-vencidos vendidos", "quantidade", { substantivo: "pré-vencidos" }),
   indicador("lista-produtos", "Lista de Produtos", "quantidade", { lista: true }),
   indicador("avaliacoes", "Avaliações (Saldo)", "reais"),
+  indicador("pontualidade", "Pontualidade (Ocorrências)", "quantidade", { direcao: "menor", zeroEhResultado: true, substantivo: "ocorrências" }),
 ] as const satisfies readonly Indicador[];
 
 export type IndicadorId = (typeof INDICADORES)[number]["id"];
