@@ -10,13 +10,13 @@ describe("menu dos módulos registrados", () => {
 
   it("mostra Pré-vencidos, Avaliações, Furo de Estoque, Pedidos e Metas em Lançamentos, Colaboradores em InovaFarma e mantém Desempenho de Vendas em Relatórios", () => {
     const menu = menuSections(() => true);
-    expect(menu.find((s) => s.label === "Lançamentos")?.entries.map((e) => e.label)).toEqual(["Pré-vencidos", "Avaliações", "Furo de Estoque", "Metas", "Pedidos"]);
+    expect(menu.find((s) => s.label === "Lançamentos")?.entries.map((e) => e.label)).toEqual(["Pré-vencidos", "Avaliações", "Férias", "Pontualidade", "Furo de Estoque", "Metas", "Pedidos"]);
     expect(menu.find((s) => s.label === "InovaFarma")?.entries.map((e) => e.label)).toEqual(["Colaboradores"]);
     expect(menu.find((s) => s.label === "Relatórios")?.entries.map((e) => e.label)).toContain("Desempenho de Vendas");
   });
 
   it("esconde as Seções do InovaFarma de quem não tem nenhuma Permission delas", () => {
-    const menu = menuSections((permission) => !permission.startsWith("inovafarma:colaboradores:") && !permission.startsWith("inovafarma:pre-vencidos-") && !permission.startsWith("inovafarma:avaliacoes-") && !permission.startsWith("inovafarma:furo-estoque-") && !permission.startsWith("inovafarma:tipos-meta:") && !permission.startsWith("inovafarma:metas") && !permission.startsWith("inovafarma:pedidos-"));
+    const menu = menuSections((permission) => !permission.startsWith("inovafarma:colaboradores:") && !permission.startsWith("inovafarma:pre-vencidos-") && !permission.startsWith("inovafarma:avaliacoes-") && !permission.startsWith("inovafarma:ferias-") && !permission.startsWith("inovafarma:pontualidade-") && !permission.startsWith("inovafarma:furo-estoque-") && !permission.startsWith("inovafarma:tipos-meta:") && !permission.startsWith("inovafarma:metas") && !permission.startsWith("inovafarma:pedidos-"));
     expect(menu.map((s) => s.label)).not.toContain("InovaFarma");
     expect(menu.map((s) => s.label)).not.toContain("Lançamentos");
   });

@@ -58,6 +58,8 @@ const podeSemAlvo = (indicador: IndicadorId, unidadeLista: UnidadeLista) => Bool
 
 /** "Calcular sobre" começa no próprio Indicador quando ele é em R$; senão, vazio. */
 const baseInicial = (indicador: IndicadorId, unidadeLista: UnidadeLista): IndicadorId | "" => (podeSemAlvo(indicador, unidadeLista) ? indicador : "");
+const padraoProporcionalFerias = (indicador: IndicadorId): boolean =>
+  indicadorPorId(indicador).unidade !== "percentual" && indicador !== "ticket-medio" && indicador !== "avaliacoes" && indicador !== "pontualidade";
 
 const schema = z.object({
   nome: z.string().trim().min(1, "Informe o nome do Tipo de Meta.").max(80, "O nome deve ter no máximo 80 caracteres."),
@@ -83,6 +85,7 @@ const schema = z.object({
   /** Entradas da Lista de Produtos (só no Indicador Lista de Produtos). */
   entradas: z.array(EntradaLista),
   unidadeLista: z.enum(UNIDADES_LISTA),
+  proporcionalFerias: z.boolean(),
   ativo: z.boolean(),
 });
 type Valores = z.infer<typeof schema>;
@@ -141,6 +144,7 @@ export function dadosDe(v: Valores): DadosTipoMeta {
     regra: regraDe(v),
     alvoPadrao: alvo === null ? null : emReais ? centavos(alvo) : alvo,
     lista: temLista(v.indicador) && v.entradas.length > 0 ? { entradas: v.entradas, unidade: v.unidadeLista } : null,
+    proporcionalFerias: !v.semAlvo && v.proporcionalFerias,
     ativo: v.ativo,
   };
 }
@@ -182,6 +186,7 @@ function iniciais(tipo?: TipoMeta): Valores {
     alvoPadrao: tipo?.alvoPadrao == null ? "" : emReais ? tipo.alvoPadrao / 100 : String(tipo.alvoPadrao),
     entradas: tipo?.lista?.entradas ?? [],
     unidadeLista,
+    proporcionalFerias: tipo ? (tipo.proporcionalFerias ?? false) : padraoProporcionalFerias(indicador),
     ativo: tipo?.ativo ?? true,
   };
 }
@@ -237,6 +242,9 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
     const exib = exibicoesPermitidas(semAlvo);
     const primeiraExibicao = exib[0];
     if (primeiraExibicao !== undefined && !exib.includes(form.getValues("exibicao"))) form.setValue("exibicao", primeiraExibicao, { shouldDirty: true });
+    if (!tipo && !form.getFieldState("proporcionalFerias").isDirty) {
+      form.setValue("proporcionalFerias", padraoProporcionalFerias(indicadorId));
+    }
   };
 
   const onSubmit = async (valores: Valores) => {
@@ -712,6 +720,20 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
                   {indicadorCampo}
                   {semAlvoCampo}
                   {alvoCampo}
+                  {temAlvoPadrao(v.semAlvo) && (
+                    <FormField
+                      control={form.control}
+                      name="proporcionalFerias"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Reduzir Alvo proporcionalmente em Férias</FormLabel>
+                          <FormControl>
+                            <Switch checked={field.value} onCheckedChange={field.onChange} aria-label="Reduzir Alvo proporcionalmente em Férias" />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                  )}
                   {unidadeCampo}
                   {listaCampo}
                   {exibicaoCampo}
