@@ -3,6 +3,8 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { registerAcompanhamentoRoutes } from "./acompanhamento-routes";
 import { MemoryApuracaoStore } from "./apuracao-store";
 import { MemoryAvaliacaoStore } from "./avaliacoes-store";
+import { MemoryFeriasStore } from "./ferias-store";
+import { MemoryPontualidadeStore } from "./pontualidade-store";
 import { MemoryMetaStore } from "./metas-store";
 import { MemoryEstoquePreVencidoStore } from "./estoque-pre-vencidos-store";
 import { MemoryBaixasCongeladasStore } from "./baixas-congeladas-store";
@@ -76,6 +78,8 @@ async function boot() {
   const metas = new MemoryMetaStore();
   const vinculos = new MemoryVinculoStore();
   const avaliacoesStore = new MemoryAvaliacaoStore();
+  const feriasStore = new MemoryFeriasStore();
+  const pontualidadeStore = new MemoryPontualidadeStore();
   await vinculos.gravar({ codigoColaborador: 1, usuarioId: "ana", lojas: [10], atualizadoPor: "x" }, 0);
   await vinculos.gravar({ codigoColaborador: 9, usuarioId: "lia", lojas: [10], atualizadoPor: "x" }, 0);
   const participantes = [
@@ -121,6 +125,8 @@ async function boot() {
     metas,
     vinculos,
     avaliacoes: avaliacoesStore,
+    ferias: feriasStore,
+    pontualidade: pontualidadeStore,
     estoque,
     congeladas: new MemoryBaixasCongeladasStore(),
     correcoes,
@@ -142,7 +148,7 @@ async function boot() {
   /** Fecha o Período sem passar pelo Plugin: como um fechamento anterior à Apuração gravada. */
   const fecharSemPlugin = () => (periodos[0] = { ...periodos[0], status: "closed" });
   const minhas = (who: string, periodoId = "maio") => app.request(`/metas/minhas?periodoId=${periodoId}`, { headers: { "x-user": who } });
-  return { periodos, app, res, ver, vendas, produtos, vendasDaLoja, estoque, correcoes, listaVendas, consultasLista, minhas, evento, fecharSemPlugin, erp, registros, tipos, metas, avaliacoesStore, participantes };
+  return { periodos, app, res, ver, vendas, produtos, vendasDaLoja, estoque, correcoes, listaVendas, consultasLista, minhas, evento, fecharSemPlugin, erp, registros, tipos, metas, avaliacoesStore, feriasStore, pontualidadeStore, participantes };
 }
 
 describe("Acompanhamento das Metas", () => {
@@ -539,5 +545,76 @@ describe("Minhas Metas", () => {
       exibicao: "atingida",
       atingida: false,
     });
+  });
+
+  it("reduz o Alvo proporcionalmente às Férias e apura Pontualidade como Indicador de Meta", async () => {
+    const { tipos, metas, feriasStore, pontualidadeStore, vendas, ver } = await boot();
+    const venda = await tipos.criar({
+      nome: "Venda com Férias",
+      indicador: "venda-liquida",
+      exibicao: "progresso",
+      mostrarPremio: true,
+      semAlvo: false,
+      regra: { tipo: "fixo", valorCentavos: 10000 },
+      alvoPadrao: 310000,
+      lista: null,
+      proporcionalFerias: true,
+      ativo: true,
+    });
+    const pontual = await tipos.criar({
+      nome: "Pontualidade",
+      indicador: "pontualidade",
+      exibicao: "progresso",
+      mostrarPremio: true,
+      semAlvo: false,
+      regra: { tipo: "fixo", valorCentavos: 5000 },
+      alvoPadrao: 1,
+      lista: null,
+      proporcionalFerias: false,
+      ativo: true,
+    });
+    await metas.criar({
+      periodoId: "maio",
+      tipoId: venda.id,
+      participantes: [
+        { codigoColaborador: 1, nome: "ANA", alvo: 310000 },
+        { codigoColaborador: 2, nome: "BIA", alvo: 310000 },
+      ],
+      excluidos: [],
+    });
+    await metas.criar({
+      periodoId: "maio",
+      tipoId: pontual.id,
+      participantes: [
+        { codigoColaborador: 1, nome: "ANA", alvo: 1 },
+        { codigoColaborador: 2, nome: "BIA", alvo: 1 },
+      ],
+      excluidos: [],
+    });
+
+    // ANA tirou férias de 26/04 a 15/05 (15 dias em maio de 31 dias -> trabalha 16/31 -> alvo = 160000 centavos)
+    await feriasStore.criar({
+      codigoColaborador: 1,
+      nomeColaborador: "ANA",
+      codigoLoja: 10,
+      dataInicio: "2027-04-26",
+      dataFim: "2027-05-15",
+      observacao: null,
+      criadoPor: "gil",
+    });
+    vendas.set(1, { totalLiquido: 1650, totalCmv: 500, quantidadeVendas: 10 }); // R$ 1.650,00 >= R$ 1.600,00
+
+    // ANA teve 0 ocorrências de pontualidade; BIA teve 2 ocorrências (acima do alvo 1)
+    await pontualidadeStore.criar({ periodoId: "maio", codigoColaborador: 2, nomeColaborador: "BIA", codigoLoja: 10, tipo: "atraso", data: "2027-05-03", minutos: 10, observacao: null, criadoPor: "gil" });
+    await pontualidadeStore.criar({ periodoId: "maio", codigoColaborador: 2, nomeColaborador: "BIA", codigoLoja: 10, tipo: "falta", data: "2027-05-10", minutos: null, observacao: null, criadoPor: "gil" });
+
+    const ac = await ver("gil");
+    const vendaAna = ac.linhas.find((l) => l.tipo.nome === "Venda com Férias" && l.nome === "ANA");
+    expect(vendaAna).toMatchObject({ alvo: 160000, atingida: true, premioCentavos: 10000 });
+
+    const pontAna = ac.linhas.find((l) => l.tipo.nome === "Pontualidade" && l.nome === "ANA");
+    const pontBia = ac.linhas.find((l) => l.tipo.nome === "Pontualidade" && l.nome === "BIA");
+    expect(pontAna).toMatchObject({ realizado: 0, atingida: true, premioCentavos: 5000 });
+    expect(pontBia).toMatchObject({ realizado: 2, atingida: false, premioCentavos: 0 });
   });
 });

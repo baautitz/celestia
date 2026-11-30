@@ -17,6 +17,8 @@ import { PostgresBaixasCongeladasStore } from "../../../integrations/inovafarma/
 import { PostgresCorrecaoBaixaStore } from "../../../integrations/inovafarma/src/postgres-correcoes-baixa-store.js";
 import { CorrecaoDuplicadaError } from "../../../integrations/inovafarma/src/correcoes-baixa-store.js";
 import { PostgresAvaliacaoStore } from "../../../integrations/inovafarma/src/postgres-avaliacao-store.js";
+import { PostgresFeriasStore } from "../../../integrations/inovafarma/src/postgres-ferias-store.js";
+import { PostgresPontualidadeStore } from "../../../integrations/inovafarma/src/postgres-pontualidade-store.js";
 import { PostgresFuroEstoqueStore } from "../../../integrations/inovafarma/src/postgres-furo-estoque-store.js";
 import { PostgresLimitesStore } from "../../../integrations/inovafarma/src/postgres-pedidos-limites-store.js";
 import { RegraComValoresError, RegraInexistenteError } from "../../../integrations/inovafarma/src/pedidos-limites-store.js";
@@ -83,6 +85,7 @@ describe.skipIf(!dbTestsEnabled)("stores contra Postgres real", () => {
         { schema: "inovafarma", name: "apuracoes_metas" },
         { schema: "inovafarma", name: "avaliacoes" },
         { schema: "inovafarma", name: "colunas_desempenho" },
+        { schema: "inovafarma", name: "ferias" },
         { schema: "inovafarma", name: "justificativas_ajuste" },
         { schema: "inovafarma", name: "limites_regras" },
         { schema: "inovafarma", name: "limites_valores" },
@@ -94,6 +97,7 @@ describe.skipIf(!dbTestsEnabled)("stores contra Postgres real", () => {
         { schema: "inovafarma", name: "pedidos_falteiro" },
         { schema: "inovafarma", name: "pedidos_minimos" },
         { schema: "inovafarma", name: "pedidos_visoes" },
+        { schema: "inovafarma", name: "pontualidade" },
         { schema: "inovafarma", name: "pre_vencidos_baixas_congeladas" },
         { schema: "inovafarma", name: "pre_vencidos_correcoes_baixa" },
         { schema: "inovafarma", name: "pre_vencidos_itens" },
@@ -453,6 +457,40 @@ describe.skipIf(!dbTestsEnabled)("stores contra Postgres real", () => {
         expect(await store.excluir(criada.id, 1)).toBe(false);
         expect(await store.excluir(criada.id, 2)).toBe(true);
         expect(await store.get(criada.id)).toBeNull();
+      });
+    });
+
+    describe("Férias e Pontualidade", () => {
+      it("persiste, lista por Loja/Colaborador, edita e exclui com version", async () => {
+        const ferias = new PostgresFeriasStore(db);
+        const f = await ferias.criar({
+          codigoColaborador: 7,
+          nomeColaborador: "ANA",
+          codigoLoja: 1,
+          dataInicio: "2027-04-20",
+          dataFim: "2027-05-05",
+          observacao: "Férias",
+          criadoPor: "gil",
+        });
+        expect(await ferias.listar({ lojas: [1] })).toHaveLength(1);
+        expect(await ferias.atualizar(f.id, { dataInicio: "2027-04-21", dataFim: "2027-05-05", observacao: null }, 1)).toMatchObject({ version: 2 });
+        expect(await ferias.excluir(f.id, 2)).toBe(true);
+
+        const pontualidade = new PostgresPontualidadeStore(db);
+        const p = await pontualidade.criar({
+          periodoId: "p1",
+          codigoColaborador: 7,
+          nomeColaborador: "ANA",
+          codigoLoja: 1,
+          tipo: "atraso",
+          data: "2027-04-10",
+          minutos: 15,
+          observacao: null,
+          criadoPor: "gil",
+        });
+        expect(await pontualidade.listar({ periodoId: "p1", lojas: [1] })).toHaveLength(1);
+        expect(await pontualidade.atualizar(p.id, { tipo: "falta", data: "2027-04-10", minutos: null, observacao: "Falta" }, 1)).toMatchObject({ tipo: "falta", version: 2 });
+        expect(await pontualidade.excluir(p.id, 2)).toBe(true);
       });
     });
 

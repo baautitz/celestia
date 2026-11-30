@@ -72,6 +72,52 @@ export const avaliacoes = inovafarmaSchema.table(
   (t) => [index("avaliacoes_periodo_idx").on(t.periodoId, t.codigoLoja)],
 );
 
+export const ferias = inovafarmaSchema.table(
+  "ferias",
+  {
+    id: text("id").primaryKey(),
+    codigoColaborador: integer("codigo_colaborador").notNull(),
+    nomeColaborador: text("nome_colaborador").notNull(),
+    codigoLoja: integer("codigo_loja").notNull(),
+    /** Data de início das férias (`YYYY-MM-DD`). */
+    dataInicio: text("data_inicio").notNull(),
+    /** Data de fim das férias (`YYYY-MM-DD`, inclusiva). */
+    dataFim: text("data_fim").notNull(),
+    observacao: text("observacao"),
+    /** Referência lógica a `iam.users`: quem lançou. */
+    criadoPor: text("criado_por").notNull(),
+    version: integer("version").notNull().default(1),
+    criadoEm: timestamp("criado_em").notNull().defaultNow(),
+    atualizadoEm: timestamp("atualizado_em").notNull().defaultNow(),
+  },
+  (t) => [index("ferias_colaborador_idx").on(t.codigoColaborador), index("ferias_loja_datas_idx").on(t.codigoLoja, t.dataInicio, t.dataFim)],
+);
+
+export const pontualidade = inovafarmaSchema.table(
+  "pontualidade",
+  {
+    id: text("id").primaryKey(),
+    /** Referência lógica a `closing_period.periods`, sem FK entre Modules. */
+    periodoId: text("periodo_id").notNull(),
+    codigoColaborador: integer("codigo_colaborador").notNull(),
+    nomeColaborador: text("nome_colaborador").notNull(),
+    codigoLoja: integer("codigo_loja").notNull(),
+    /** `"atraso"` ou `"falta"`. */
+    tipo: text("tipo").$type<"atraso" | "falta">().notNull(),
+    /** Data da ocorrência (`YYYY-MM-DD`). */
+    data: text("data").notNull(),
+    /** Minutos de atraso (opcional, quando `tipo === "atraso"`). */
+    minutos: integer("minutos"),
+    observacao: text("observacao"),
+    /** Referência lógica a `iam.users`: quem lançou. */
+    criadoPor: text("criado_por").notNull(),
+    version: integer("version").notNull().default(1),
+    criadoEm: timestamp("criado_em").notNull().defaultNow(),
+    atualizadoEm: timestamp("atualizado_em").notNull().defaultNow(),
+  },
+  (t) => [index("pontualidade_periodo_idx").on(t.periodoId, t.codigoLoja)],
+);
+
 export const motivosAjuste = inovafarmaSchema.table(
   "motivos_ajuste",
   {
@@ -123,6 +169,8 @@ export const tiposMeta = inovafarmaSchema.table(
     alvoPadrao: doublePrecision("alvo_padrao"),
     /** Lista de Produtos validada por `ListaTipo` (só no Indicador Lista de Produtos). */
     lista: jsonb("lista").$type<ListaTipo>(),
+    /** Se o Alvo é reduzido proporcionalmente aos dias de férias do Colaborador no Período. */
+    proporcionalFerias: boolean("proporcional_ferias").notNull().default(false),
     ativo: boolean("ativo").notNull().default(true),
     version: integer("version").notNull().default(1),
     criadoEm: timestamp("criado_em").notNull().defaultNow(),

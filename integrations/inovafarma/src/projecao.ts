@@ -31,7 +31,7 @@ export function hojeLocal(agora = new Date()): string {
  * projeta: o Saldo só muda com novas Avaliações.
  */
 export function projetar(indicador: Indicador, realizado: number, alvo: number | null, periodo: PeriodoDaProjecao, hoje: string): Projecao | null {
-  if (indicador.id === "avaliacoes") return null;
+  if (indicador.id === "avaliacoes" || indicador.id === "pontualidade") return null;
   const total = dias(periodo.startDate, periodo.endDate) + 1;
   const decorridos = Math.min(total, dias(periodo.startDate, hoje < periodo.endDate ? hoje : periodo.endDate) + 1);
   if (decorridos <= 0 || total <= 0) return null;

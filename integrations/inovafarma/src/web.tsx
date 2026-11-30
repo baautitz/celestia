@@ -1,5 +1,5 @@
 import { lazy, useState, useEffect, useCallback, useMemo, type ComponentType, type ReactNode } from "react";
-import { TrendingUp, RefreshCw, Eye, Store, Users, DollarSign, Award, AlertCircle, MoreHorizontal, Package, Pill, Plus, SlidersHorizontal, PackageX, ClipboardCheck, PackageSearch, ShoppingCart, Target } from "lucide-react";
+import { TrendingUp, RefreshCw, Eye, Store, Users, DollarSign, Award, AlertCircle, MoreHorizontal, Package, Pill, Plus, SlidersHorizontal, PackageX, ClipboardCheck, PackageSearch, ShoppingCart, Target, CalendarDays, Clock } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@platform/ui/components/select";
 import { Button } from "@platform/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@platform/ui/components/dropdown-menu";
@@ -27,6 +27,8 @@ const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>
   lazy<ComponentType>(async () => ({ default: (await load())[name] }));
 const ColaboradoresPage = lazyPage(() => import("./colaboradores-page"), "ColaboradoresPage");
 const AvaliacoesPage = lazyPage(() => import("./avaliacoes-page"), "AvaliacoesPage");
+const FeriasPage = lazyPage(() => import("./ferias-page"), "FeriasPage");
+const PontualidadePage = lazyPage(() => import("./pontualidade-page"), "PontualidadePage");
 const PreVencidosPage = lazyPage(() => import("./pre-vencidos-page"), "PreVencidosPage");
 const FuroEstoquePage = lazyPage(() => import("./furo-estoque-page"), "FuroEstoquePage");
 const MetasPage = lazyPage(() => import("./metas-page"), "MetasPage");
@@ -933,6 +935,36 @@ export const inovafarmaWebModule = defineWebModule({
       variants: [
         { permission: "inovafarma:avaliacoes-loja:manage", component: AvaliacoesPage },
         { permission: "inovafarma:avaliacoes-geral:manage", component: AvaliacoesPage },
+      ],
+    },
+    {
+      id: "inovafarma-ferias",
+      label: "Férias",
+      title: "Férias",
+      icon: CalendarDays,
+      path: "/inovafarma/ferias",
+      section: "inovafarma-lancamentos",
+      order: 34,
+      permission: "inovafarma:ferias-individual:view",
+      component: FeriasPage,
+      variants: [
+        { permission: "inovafarma:ferias-loja:manage", component: FeriasPage },
+        { permission: "inovafarma:ferias-geral:manage", component: FeriasPage },
+      ],
+    },
+    {
+      id: "inovafarma-pontualidade",
+      label: "Pontualidade",
+      title: "Pontualidade",
+      icon: Clock,
+      path: "/inovafarma/pontualidade",
+      section: "inovafarma-lancamentos",
+      order: 36,
+      permission: "inovafarma:pontualidade-individual:view",
+      component: PontualidadePage,
+      variants: [
+        { permission: "inovafarma:pontualidade-loja:manage", component: PontualidadePage },
+        { permission: "inovafarma:pontualidade-geral:manage", component: PontualidadePage },
       ],
     },
     {

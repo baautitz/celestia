@@ -27,7 +27,7 @@ export class MemoryTipoMetaStore implements TipoMetaStore {
   async criar(dados: DadosTipoMeta): Promise<TipoMeta> {
     this.garantirNomeUnico(dados.nome);
     const agora = new Date().toISOString();
-    const tipo = { ...dados, id: novoIdTipoMeta(), version: 1, criadoEm: agora, atualizadoEm: agora };
+    const tipo = { ...dados, proporcionalFerias: dados.proporcionalFerias ?? false, id: novoIdTipoMeta(), version: 1, criadoEm: agora, atualizadoEm: agora };
     this.tipos.set(tipo.id, tipo);
     return tipo;
   }
@@ -36,7 +36,7 @@ export class MemoryTipoMetaStore implements TipoMetaStore {
     const atual = this.tipos.get(id);
     if (!atual || atual.version !== expectedVersion) return null;
     this.garantirNomeUnico(dados.nome, id);
-    const atualizado = { ...atual, ...dados, version: atual.version + 1, atualizadoEm: new Date().toISOString() };
+    const atualizado = { ...atual, ...dados, proporcionalFerias: dados.proporcionalFerias ?? false, version: atual.version + 1, atualizadoEm: new Date().toISOString() };
     this.tipos.set(id, atualizado);
     return atualizado;
   }

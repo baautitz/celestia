@@ -83,7 +83,7 @@ export function apurarParticipante(tipo: TipoApurado, participante: Participante
     const atual = `${nomeCurto(indicador)} ${comUnidade(indicador, realizado)}`;
     if (tipo.semAlvo) resultado = `${nomeCurto(indicador)} ${formatarValor(indicador, realizado)}`;
     else if (alvo === null) resultado = `${atual} · Alvo pendente`;
-    else if (indicador.direcao === "menor" && (doErp === undefined || (realizado <= 0 && !indicador.zeroEhResultado))) {
+    else if (indicador.direcao === "menor" && ((doErp === undefined && indicador.id !== "pontualidade") || (realizado <= 0 && !indicador.zeroEhResultado))) {
       // Sem vendas não há CMV nem Desconto: não é o melhor resultado possível, a Meta não é Atingida.
       atingimento = 0;
       resultado = `${nomeCurto(indicador)} sem vendas · Meta: até ${formatarValor(indicador, alvo)}`;

@@ -72,6 +72,36 @@ export const INOVAFARMA_PERMISSIONS = definePermissions("inovafarma", {
     description: "Permite lançar, editar, excluir e ver as Avaliações dos Colaboradores de todas as Lojas.",
     deniedMessage: "Acesso negado: o usuário não possui permissão para gerenciar as Avaliações de todas as Lojas.",
   },
+  "ferias-individual:view": {
+    label: "Férias: Visualização Individual",
+    description: "Permite ver as Férias registradas para o Colaborador vinculado ao Usuário.",
+    deniedMessage: "Acesso negado: o usuário não possui permissão para ver as próprias Férias.",
+  },
+  "ferias-loja:manage": {
+    label: "Férias: Gerenciar por Loja",
+    description: "Permite lançar, editar, excluir e ver as Férias dos Colaboradores das Lojas do Colaborador vinculado ao Usuário.",
+    deniedMessage: "Acesso negado: o usuário não possui permissão para gerenciar as Férias da Loja.",
+  },
+  "ferias-geral:manage": {
+    label: "Férias: Gerenciar todas",
+    description: "Permite lançar, editar, excluir e ver as Férias dos Colaboradores de todas as Lojas.",
+    deniedMessage: "Acesso negado: o usuário não possui permissão para gerenciar as Férias de todas as Lojas.",
+  },
+  "pontualidade-individual:view": {
+    label: "Pontualidade: Visualização Individual",
+    description: "Permite ver as ocorrências de Pontualidade registradas para o Colaborador vinculado ao Usuário.",
+    deniedMessage: "Acesso negado: o usuário não possui permissão para ver a própria Pontualidade.",
+  },
+  "pontualidade-loja:manage": {
+    label: "Pontualidade: Gerenciar por Loja",
+    description: "Permite lançar, editar, excluir e ver a Pontualidade dos Colaboradores das Lojas do Colaborador vinculado ao Usuário.",
+    deniedMessage: "Acesso negado: o usuário não possui permissão para gerenciar a Pontualidade da Loja.",
+  },
+  "pontualidade-geral:manage": {
+    label: "Pontualidade: Gerenciar todas",
+    description: "Permite lançar, editar, excluir e ver a Pontualidade dos Colaboradores de todas as Lojas.",
+    deniedMessage: "Acesso negado: o usuário não possui permissão para gerenciar a Pontualidade de todas as Lojas.",
+  },
   "furo-estoque-loja:manage": {
     label: "Furo de Estoque: Justificar por Loja",
     description: "Permite ver e justificar os Ajustes de Estoque das Lojas do Colaborador vinculado ao Usuário.",

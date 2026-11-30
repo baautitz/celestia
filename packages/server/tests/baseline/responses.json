@@ -118,6 +118,12 @@
           "inovafarma:avaliacoes-individual:view",
           "inovafarma:avaliacoes-loja:manage",
           "inovafarma:avaliacoes-geral:manage",
+          "inovafarma:ferias-individual:view",
+          "inovafarma:ferias-loja:manage",
+          "inovafarma:ferias-geral:manage",
+          "inovafarma:pontualidade-individual:view",
+          "inovafarma:pontualidade-loja:manage",
+          "inovafarma:pontualidade-geral:manage",
           "inovafarma:furo-estoque-loja:manage",
           "inovafarma:furo-estoque-geral:manage",
           "inovafarma:colunas-desempenho:manage",
@@ -288,6 +294,12 @@
         "inovafarma:avaliacoes-individual:view",
         "inovafarma:avaliacoes-loja:manage",
         "inovafarma:avaliacoes-geral:manage",
+        "inovafarma:ferias-individual:view",
+        "inovafarma:ferias-loja:manage",
+        "inovafarma:ferias-geral:manage",
+        "inovafarma:pontualidade-individual:view",
+        "inovafarma:pontualidade-loja:manage",
+        "inovafarma:pontualidade-geral:manage",
         "inovafarma:furo-estoque-loja:manage",
         "inovafarma:furo-estoque-geral:manage",
         "inovafarma:colunas-desempenho:manage",
@@ -555,6 +567,48 @@
             "label": "Avaliações: Gerenciar todas",
             "description": "Permite lançar, editar, excluir e ver as Avaliações dos Colaboradores de todas as Lojas.",
             "deniedMessage": "Acesso negado: o usuário não possui permissão para gerenciar as Avaliações de todas as Lojas.",
+            "module": "inovafarma"
+          },
+          {
+            "key": "inovafarma:ferias-individual:view",
+            "label": "Férias: Visualização Individual",
+            "description": "Permite ver as Férias registradas para o Colaborador vinculado ao Usuário.",
+            "deniedMessage": "Acesso negado: o usuário não possui permissão para ver as próprias Férias.",
+            "module": "inovafarma"
+          },
+          {
+            "key": "inovafarma:ferias-loja:manage",
+            "label": "Férias: Gerenciar por Loja",
+            "description": "Permite lançar, editar, excluir e ver as Férias dos Colaboradores das Lojas do Colaborador vinculado ao Usuário.",
+            "deniedMessage": "Acesso negado: o usuário não possui permissão para gerenciar as Férias da Loja.",
+            "module": "inovafarma"
+          },
+          {
+            "key": "inovafarma:ferias-geral:manage",
+            "label": "Férias: Gerenciar todas",
+            "description": "Permite lançar, editar, excluir e ver as Férias dos Colaboradores de todas as Lojas.",
+            "deniedMessage": "Acesso negado: o usuário não possui permissão para gerenciar as Férias de todas as Lojas.",
+            "module": "inovafarma"
+          },
+          {
+            "key": "inovafarma:pontualidade-individual:view",
+            "label": "Pontualidade: Visualização Individual",
+            "description": "Permite ver as ocorrências de Pontualidade registradas para o Colaborador vinculado ao Usuário.",
+            "deniedMessage": "Acesso negado: o usuário não possui permissão para ver a própria Pontualidade.",
+            "module": "inovafarma"
+          },
+          {
+            "key": "inovafarma:pontualidade-loja:manage",
+            "label": "Pontualidade: Gerenciar por Loja",
+            "description": "Permite lançar, editar, excluir e ver a Pontualidade dos Colaboradores das Lojas do Colaborador vinculado ao Usuário.",
+            "deniedMessage": "Acesso negado: o usuário não possui permissão para gerenciar a Pontualidade da Loja.",
+            "module": "inovafarma"
+          },
+          {
+            "key": "inovafarma:pontualidade-geral:manage",
+            "label": "Pontualidade: Gerenciar todas",
+            "description": "Permite lançar, editar, excluir e ver a Pontualidade dos Colaboradores de todas as Lojas.",
+            "deniedMessage": "Acesso negado: o usuário não possui permissão para gerenciar a Pontualidade de todas as Lojas.",
             "module": "inovafarma"
           },
           {
@@ -921,6 +975,48 @@
             "label": "Avaliações: Gerenciar todas",
             "description": "Permite lançar, editar, excluir e ver as Avaliações dos Colaboradores de todas as Lojas.",
             "deniedMessage": "Acesso negado: o usuário não possui permissão para gerenciar as Avaliações de todas as Lojas.",
+            "module": "inovafarma"
+          },
+          {
+            "key": "inovafarma:ferias-individual:view",
+            "label": "Férias: Visualização Individual",
+            "description": "Permite ver as Férias registradas para o Colaborador vinculado ao Usuário.",
+            "deniedMessage": "Acesso negado: o usuário não possui permissão para ver as próprias Férias.",
+            "module": "inovafarma"
+          },
+          {
+            "key": "inovafarma:ferias-loja:manage",
+            "label": "Férias: Gerenciar por Loja",
+            "description": "Permite lançar, editar, excluir e ver as Férias dos Colaboradores das Lojas do Colaborador vinculado ao Usuário.",
+            "deniedMessage": "Acesso negado: o usuário não possui permissão para gerenciar as Férias da Loja.",
+            "module": "inovafarma"
+          },
+          {
+            "key": "inovafarma:ferias-geral:manage",
+            "label": "Férias: Gerenciar todas",
+            "description": "Permite lançar, editar, excluir e ver as Férias dos Colaboradores de todas as Lojas.",
+            "deniedMessage": "Acesso negado: o usuário não possui permissão para gerenciar as Férias de todas as Lojas.",
+            "module": "inovafarma"
+          },
+          {
+            "key": "inovafarma:pontualidade-individual:view",
+            "label": "Pontualidade: Visualização Individual",
+            "description": "Permite ver as ocorrências de Pontualidade registradas para o Colaborador vinculado ao Usuário.",
+            "deniedMessage": "Acesso negado: o usuário não possui permissão para ver a própria Pontualidade.",
+            "module": "inovafarma"
+          },
+          {
+            "key": "inovafarma:pontualidade-loja:manage",
+            "label": "Pontualidade: Gerenciar por Loja",
+            "description": "Permite lançar, editar, excluir e ver a Pontualidade dos Colaboradores das Lojas do Colaborador vinculado ao Usuário.",
+            "deniedMessage": "Acesso negado: o usuário não possui permissão para gerenciar a Pontualidade da Loja.",
+            "module": "inovafarma"
+          },
+          {
+            "key": "inovafarma:pontualidade-geral:manage",
+            "label": "Pontualidade: Gerenciar todas",
+            "description": "Permite lançar, editar, excluir e ver a Pontualidade dos Colaboradores de todas as Lojas.",
+            "deniedMessage": "Acesso negado: o usuário não possui permissão para gerenciar a Pontualidade de todas as Lojas.",
             "module": "inovafarma"
           },
           {

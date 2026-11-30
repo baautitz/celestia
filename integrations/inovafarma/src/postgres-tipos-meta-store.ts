@@ -26,7 +26,10 @@ export class PostgresTipoMetaStore implements TipoMetaStore {
 
   async criar(dados: DadosTipoMeta): Promise<TipoMeta> {
     try {
-      const [row] = await this.db.insert(tiposMeta).values({ ...dados, id: novoIdTipoMeta() }).returning();
+      const [row] = await this.db
+        .insert(tiposMeta)
+        .values({ ...dados, proporcionalFerias: dados.proporcionalFerias ?? false, id: novoIdTipoMeta() })
+        .returning();
       return tipo(returned(row));
     } catch (err: unknown) {
       if (violouRestricao(err, NOME_UNICO)) throw new NomeDuplicadoError();
@@ -39,7 +42,7 @@ export class PostgresTipoMetaStore implements TipoMetaStore {
     try {
       const [row] = await this.db
         .update(t)
-        .set({ ...dados, version: expectedVersion + 1, atualizadoEm: new Date() })
+        .set({ ...dados, proporcionalFerias: dados.proporcionalFerias ?? false, version: expectedVersion + 1, atualizadoEm: new Date() })
         .where(and(eq(t.id, id), eq(t.version, expectedVersion)))
         .returning();
       return row ? tipo(row) : null;

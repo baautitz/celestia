@@ -99,6 +99,8 @@ export const DadosTipoMeta = z.object({
   alvoPadrao: z.number().positive("O Alvo padrão deve ser maior que zero.").nullable(),
   /** Só no Indicador Lista de Produtos, e obrigatória nele. */
   lista: ListaTipo.nullable().default(null),
+  /** Se o Alvo é reduzido proporcionalmente aos dias de férias do Colaborador no Período. */
+  proporcionalFerias: z.boolean().optional(),
   ativo: z.boolean(),
 });
 export type DadosTipoMeta = z.infer<typeof DadosTipoMeta>;
