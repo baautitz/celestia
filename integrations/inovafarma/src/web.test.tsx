@@ -58,6 +58,40 @@ describe("Desempenho de Vendas", () => {
     consoleError.mockRestore();
   });
 
+  it("filtra pelos Colaboradores da Loja escolhida, e o filtro some ao voltar para Todas as Filiais", async () => {
+    const periodos = [{ id: "p1", name: "Outubro", startDate: "2026-10-01", endDate: "2026-10-31", status: "open" }];
+    const resumo = { totalVendasGeral: 1, totalLiquidoGeral: 0, totalBrutoGeral: 0, totalDescontoGeral: 0, totalCmvGeral: 0, descontoPercentGeral: 0, cmvPercentGeral: 0, cadastroPercentGeral: 0, totalColaboradores: 0, colunas: [] };
+    apiFetch.mockImplementation(async (url: string) =>
+      url.endsWith("/visualizacoes") ? { periodos, visualizacoes: [{ id: "geral", lojas: [{ codigoEmpresa: 2, nome: "Centro" }] }] } : { resumo, colaboradores: [] },
+    );
+    const consultas = () =>
+      apiFetch.mock.calls.map(([url]) => String(url)).filter((url) => url.includes("/relatorios/vendas-colaborador?")).map((url) => new URL(url, "http://x").searchParams);
+    const escolher = async (atual: string, opcao: string) => {
+      fireEvent.click(screen.getAllByRole("combobox").find((c) => c.textContent?.includes(atual)) as HTMLElement);
+      const item = await screen.findByRole("option", { name: opcao });
+      // O Select só aceita o clique em um item destacado, e o destaque vem do movimento do mouse.
+      fireEvent.mouseMove(item);
+      fireEvent.click(item);
+    };
+    render(<UiProvider><VendasComissoesPage /></UiProvider>, { wrapper: MemoryRouter });
+    await waitFor(() => expect(consultas().length).toBeGreaterThan(0));
+    expect(screen.queryByText("Filtrar por")).toBeNull();
+
+    await escolher("Todas as Filiais", "2 - Centro");
+    await waitFor(() => expect(consultas().at(-1)?.get("codigoEmpresa")).toBe("2"));
+    expect(consultas().at(-1)?.get("filtrarPor")).toBeNull();
+
+    apiFetch.mockClear();
+    await escolher("Vendas da loja", "Colaboradores da loja");
+    await waitFor(() => expect(consultas().at(-1)?.get("filtrarPor")).toBe("colaboradores"));
+    expect(consultas().at(-1)?.get("codigoEmpresa")).toBe("2");
+    expect((await screen.findAllByText(/Colaboradores de Centro, vendas em todas as Lojas/)).length).toBeGreaterThan(0);
+
+    await escolher("Centro", "Todas as Filiais");
+    await waitFor(() => expect(screen.queryByText("Filtrar por")).toBeNull());
+    expect(consultas().at(-1)?.get("filtrarPor")).toBeNull();
+  });
+
   describe("filtro de Datas", () => {
     const periodos = [
       { id: "p2", name: "Novembro", startDate: "2026-11-01", endDate: "2026-11-30", status: "closed" },
