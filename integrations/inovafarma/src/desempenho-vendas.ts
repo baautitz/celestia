@@ -51,7 +51,7 @@ export function desempenhoSql(filtroEmpresa: string, colunas: readonly ColunaDes
     const condicao = condicaoDaColuna(coluna, colunas, i, params);
     return `,
       CAST(SUM(CASE WHEN ${condicao} THEN vp.Quantidade END) AS float) AS colQtd${i},
-      CAST(SUM(CASE WHEN ${condicao} THEN vp.Total END) AS float) AS colValor${i},
+      CAST(SUM(CASE WHEN ${condicao} THEN vp.Total + ${REEMBOLSO_PBM} END) AS float) AS colValor${i},
       CAST(SUM(CASE WHEN ${condicao} THEN vp.Quantidade * vp.PrecoCusto END) AS float) AS colCmv${i},
       COUNT(DISTINCT CASE WHEN ${condicao} THEN vp.CodigoVenda END) AS colVendas${i}`;
   });

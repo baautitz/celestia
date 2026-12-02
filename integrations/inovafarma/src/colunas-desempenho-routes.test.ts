@@ -4,7 +4,7 @@ import { registerColunasDesempenhoRoutes } from "./colunas-desempenho-routes";
 import { declareColunasDesempenhoAudit } from "./colunas-desempenho-audit";
 import { MemoryColunaDesempenhoStore } from "./colunas-desempenho-store";
 import type { ColunaDesempenho } from "./colunas-desempenho";
-import { condicaoDaColuna, desempenhoSql } from "./desempenho-vendas";
+import { condicaoDaColuna, desempenhoSql, REEMBOLSO_PBM } from "./desempenho-vendas";
 import type { AuditService } from "./vinculo-audit";
 import { defined } from "./test/defined";
 
@@ -89,5 +89,10 @@ describe("SQL das colunas", () => {
     expect(sql).toContain("AS colValor2");
     expect(sql).not.toMatch(/IN \(44\)/);
     expect(condicaoDaColuna(coluna("x", []), [], 0, {})).toBe("1 = 0");
+  });
+
+  it("o valor da coluna inclui o reembolso de PBM, como o Total Líquido", () => {
+    const { sql } = desempenhoSql("", [coluna("a", vitaminas.entradas)]);
+    expect(sql).toContain(`THEN vp.Total + ${REEMBOLSO_PBM} END) AS float) AS colValor0`);
   });
 });

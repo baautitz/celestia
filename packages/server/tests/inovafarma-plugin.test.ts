@@ -299,7 +299,7 @@ describe("Plugin InovaFarma (/integrations/inovafarma)", () => {
       // Vitaminas (0), Genéricos (1), Similares (2), Incentivos (3) e Total Foco (4, a união das quatro, por OR).
       expect(params).toMatchObject({ col0_grupo0: 44, col1_secao0: 261, col2_secao0: 271, col3_secao0: 281 });
       expect(sql).toContain("CASE WHEN (p.CodigoGrupo IN (@col0_grupo0)) THEN vp.Quantidade END");
-      expect(sql).toMatch(/CASE WHEN \(p\.CodigoGrupo IN \(@col4_grupo0\) OR p\.CodigoSessao IN \(@col4_secao0, @col4_secao1, @col4_secao2\)\) THEN vp\.Total END/);
+      expect(sql).toMatch(/CASE WHEN \(p\.CodigoGrupo IN \(@col4_grupo0\) OR p\.CodigoSessao IN \(@col4_secao0, @col4_secao1, @col4_secao2\)\) THEN vp\.Total \+ ISNULL\(pbm\.DescontoUnitarioPBM \* vp\.Quantidade, 0\) END/);
       const linha = (n: number, v: number, cmv: number, vendas: number) => ({ [`colQtd${n}`]: v === 0 ? null : v, [`colValor${n}`]: v === 0 ? null : v * 10, [`colCmv${n}`]: cmv, [`colVendas${n}`]: vendas });
       return [
         {
