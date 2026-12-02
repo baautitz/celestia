@@ -23,6 +23,9 @@ export interface DesempenhoRoutesDeps {
 
 const COLUNAS_MANAGE = INOVAFARMA_PERMISSIONS.ref("colunas-desempenho:manage").key;
 
+/** A Loja filtra as vendas feitas nela, ou os Colaboradores vinculados a ela com as vendas deles em todas as Lojas. */
+const FILTROS_POR = ["vendas", "colaboradores"] as const;
+
 const DATAS_OBRIGATORIAS = "Parâmetros 'dataInicio' e 'dataFim' são obrigatórios no formato YYYY-MM-DD.";
 /** Só compara as datas depois de validá-las: comparar texto com `2026-13-99` seria ruído. */
 const Consulta = z
@@ -30,11 +33,16 @@ const Consulta = z
     dataInicio: DiaDoCalendario(DATAS_OBRIGATORIAS),
     dataFim: DiaDoCalendario(DATAS_OBRIGATORIAS),
     codigoEmpresa: CodigoEmTexto.optional(),
+    filtrarPor: z.enum(FILTROS_POR, { error: "Parâmetro 'filtrarPor' deve ser vendas ou colaboradores." }).default("vendas"),
   })
   .pipe(
     z
-      .object({ dataInicio: z.string(), dataFim: z.string(), codigoEmpresa: z.number().optional() })
-      .refine(({ dataInicio, dataFim }) => dataInicio <= dataFim, { error: "A data final não pode ser anterior à data inicial.", path: ["dataFim"] }),
+      .object({ dataInicio: z.string(), dataFim: z.string(), codigoEmpresa: z.number().optional(), filtrarPor: z.enum(FILTROS_POR) })
+      .refine(({ dataInicio, dataFim }) => dataInicio <= dataFim, { error: "A data final não pode ser anterior à data inicial.", path: ["dataFim"] })
+      .refine(({ filtrarPor, codigoEmpresa }) => filtrarPor === "vendas" || codigoEmpresa !== undefined, {
+        error: "Escolha uma Loja para filtrar pelos Colaboradores dela.",
+        path: ["codigoEmpresa"],
+      }),
   );
 
 type ColaboradorRow = {
@@ -102,9 +110,14 @@ export function registerDesempenhoRoutes({ routes, permissions, auth, erpClient,
     const client = erpClient();
     if (!client) return c.json({ error: SEM_CONEXAO }, 503);
 
-    const consulta = Consulta.safeParse({ dataInicio: c.req.query("dataInicio"), dataFim: c.req.query("dataFim"), codigoEmpresa: c.req.query("codigoEmpresa") || undefined });
+    const consulta = Consulta.safeParse({
+      dataInicio: c.req.query("dataInicio"),
+      dataFim: c.req.query("dataFim"),
+      codigoEmpresa: c.req.query("codigoEmpresa") || undefined,
+      filtrarPor: c.req.query("filtrarPor") || undefined,
+    });
     if (!consulta.success) return recusaDeValidacao(c, consulta.error);
-    const { dataInicio, dataFim, codigoEmpresa: lojaPedida } = consulta.data;
+    const { dataInicio, dataFim, codigoEmpresa: lojaPedida, filtrarPor } = consulta.data;
 
     const params: Record<string, unknown> = {
       dataInicio: `${dataInicio} 00:00:00`,
@@ -113,11 +126,19 @@ export function registerDesempenhoRoutes({ routes, permissions, auth, erpClient,
 
     // Loja: toda venda feita nas Lojas do vínculo, de qualquer vendedor. Individual: toda venda do
     // Colaborador, em qualquer Loja: quem vendeu fora das suas Lojas continua no próprio Individual.
+    // Filtrar por Colaboradores troca as vendas da Loja pelos Colaboradores vinculados a ela, em todas as Lojas.
     let filtroEmpresa = "";
-    if (visualizacao === "loja") {
-      if (lojaPedida !== undefined && !lojasVinculo.includes(lojaPedida)) {
-        return c.json({ error: "A Loja informada não está vinculada ao seu Colaborador." }, 403);
-      }
+    if (visualizacao === "loja" && lojaPedida !== undefined && !lojasVinculo.includes(lojaPedida)) {
+      return c.json({ error: "A Loja informada não está vinculada ao seu Colaborador." }, 403);
+    }
+    if (visualizacao !== "individual" && filtrarPor === "colaboradores" && lojaPedida !== undefined) {
+      // Colaboradores vinculados à Loja, com as vendas deles em qualquer Loja; sem nenhum, o relatório vem vazio.
+      const daLoja = (await vinculos.list()).filter((v) => v.lojas.includes(lojaPedida)).map((v) => v.codigoColaborador);
+      filtroEmpresa = daLoja.length ? `AND vp.CodigoFuncionario IN (${daLoja.map((_, i) => `@colaborador${i}`).join(", ")})` : "AND 1 = 0";
+      daLoja.forEach((codigo, i) => {
+        params[`colaborador${i}`] = codigo;
+      });
+    } else if (visualizacao === "loja") {
       const permitidas = lojaPedida === undefined ? lojasVinculo : [lojaPedida];
       filtroEmpresa = `AND v.CodigoEmpresa IN (${permitidas.map((_, i) => `@loja${i}`).join(", ")})`;
       permitidas.forEach((codigo, i) => {
