@@ -52,6 +52,10 @@ interface VisualizacaoDisponivel {
 
 const VISUALIZACAO_LABEL: Record<Visualizacao, string> = { geral: "Geral", loja: "Loja", individual: "Individual" };
 
+/** O que a Loja escolhida filtra: as vendas feitas nela, ou os Colaboradores vinculados a ela com as vendas deles em todas as Lojas. */
+type FiltrarPor = "vendas" | "colaboradores";
+const FILTRAR_POR_LABEL: Record<FiltrarPor, string> = { vendas: "Vendas da loja", colaboradores: "Colaboradores da loja" };
+
 const SEM_VISUALIZACAO = "Seu perfil não possui nenhuma visualização disponível.";
 
 /** Uma coluna personalizada do Desempenho de Vendas, com as medidas dela (R$ em reais); o servidor decide quais existem. */
@@ -354,6 +358,8 @@ interface Intervalo {
 interface Filtros {
   periodId: string;
   loja: string;
+  /** Só vale com uma Loja escolhida, fora da Visualização Individual. */
+  filtrarPor: FiltrarPor;
   visualizacao: Visualizacao;
   /** Datas escolhidas pelo Usuário; `null` usa as do Período selecionado. */
   intervalo: Intervalo | null;
@@ -419,7 +425,7 @@ function FiltrosCampos({
 
       {visualizacoes.length > 0 && (
         <FiltroSelect icon={<Eye />} label="Visualização">
-          <Select value={value.visualizacao} onValueChange={(val) => val && onChange({ ...value, visualizacao: val as Visualizacao, loja: "all" })}>
+          <Select value={value.visualizacao} onValueChange={(val) => val && onChange({ ...value, visualizacao: val as Visualizacao, loja: "all", filtrarPor: "vendas" })}>
             <SelectTrigger>
               <SelectValue>{VISUALIZACAO_LABEL[value.visualizacao]}</SelectValue>
             </SelectTrigger>
@@ -436,7 +442,7 @@ function FiltrosCampos({
 
       {value.visualizacao !== "individual" && (
         <FiltroSelect icon={<Store />} label="Filial / Loja">
-          <Select value={value.loja} onValueChange={(val) => val && onChange({ ...value, loja: val })}>
+          <Select value={value.loja} onValueChange={(val) => val && onChange({ ...value, loja: val, filtrarPor: val === "all" ? "vendas" : value.filtrarPor })}>
             <SelectTrigger>
               <SelectValue placeholder="Todas as Filiais">{lojaLabel(lojas, value.loja, value.visualizacao)}</SelectValue>
             </SelectTrigger>
@@ -445,6 +451,23 @@ function FiltrosCampos({
               {lojas.map((l) => (
                 <SelectItem key={l.codigoEmpresa} value={String(l.codigoEmpresa)}>
                   {l.codigoEmpresa} - {l.nome}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FiltroSelect>
+      )}
+
+      {value.visualizacao !== "individual" && value.loja !== "all" && (
+        <FiltroSelect icon={<Users />} label="Filtrar por">
+          <Select value={value.filtrarPor} onValueChange={(val) => val && onChange({ ...value, filtrarPor: val as FiltrarPor })}>
+            <SelectTrigger>
+              <SelectValue>{FILTRAR_POR_LABEL[value.filtrarPor]}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(FILTRAR_POR_LABEL) as FiltrarPor[]).map((f) => (
+                <SelectItem key={f} value={f}>
+                  {FILTRAR_POR_LABEL[f]}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -478,6 +501,7 @@ export function VendasComissoesPage() {
   const [visualizacoes, setVisualizacoes] = useState<VisualizacaoDisponivel[] | null>(null);
   const [visualizacao, setVisualizacao] = useState<Visualizacao>("geral");
   const [selectedLoja, setSelectedLoja] = useState<string>("all");
+  const [filtrarPor, setFiltrarPor] = useState<FiltrarPor>("vendas");
   const [intervalo, setIntervalo] = useState<Intervalo | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -535,6 +559,7 @@ export function VendasComissoesPage() {
         const params = new URLSearchParams({ dataInicio, dataFim, visualizacao });
         if (visualizacao !== "individual" && selectedLoja !== "all") {
           params.append("codigoEmpresa", selectedLoja);
+          if (filtrarPor === "colaboradores") params.append("filtrarPor", filtrarPor);
         }
         return apiFetch<RelatorioVendas>(`${API}/relatorios/vendas-colaborador?${params.toString()}`);
       };
@@ -565,7 +590,7 @@ export function VendasComissoesPage() {
     } finally {
       setLoading(false);
     }
-  }, [periods, selectedPeriod, dataInicio, dataFim, personalizado, selectedLoja, visualizacao, visualizacoes]);
+  }, [periods, selectedPeriod, dataInicio, dataFim, personalizado, selectedLoja, filtrarPor, visualizacao, visualizacoes]);
 
   useEffect(() => {
     if (selectedPeriodId) {
@@ -576,12 +601,17 @@ export function VendasComissoesPage() {
   const lojas = visualizacoes?.find((v) => v.id === visualizacao)?.lojas ?? [];
   // Individual não filtra por Loja: o rótulo mostra o escopo da Visualização.
   const selectedLojaLabel = visualizacao === "individual" ? "Individual" : lojaLabel(lojas, selectedLoja, visualizacao);
+  const porColaboradores = filtrarPor === "colaboradores" && visualizacao !== "individual" && selectedLoja !== "all";
+  // Filtrando pelos Colaboradores da Loja, os números deles somam todas as Lojas: o escopo diz isso por extenso.
+  const escopoLabel = porColaboradores ? `Colaboradores de ${selectedLojaLabel}, vendas em todas as Lojas` : selectedLojaLabel;
+  const arquivoLabel = porColaboradores ? `${selectedLojaLabel} - Colaboradores` : selectedLojaLabel;
 
-  const filtros: Filtros = { periodId: selectedPeriodId, loja: selectedLoja, visualizacao, intervalo };
+  const filtros: Filtros = { periodId: selectedPeriodId, loja: selectedLoja, filtrarPor, visualizacao, intervalo };
   const applyFiltros = (next: Filtros) => {
     setSelectedPeriodId(next.periodId);
     setIntervalo(next.intervalo);
     setSelectedLoja(next.loja);
+    setFiltrarPor(next.filtrarPor);
     setVisualizacao(next.visualizacao);
   };
 
@@ -739,7 +769,7 @@ export function VendasComissoesPage() {
               {datas && personalizado ? `${formatDate(datas.de)} até ${formatDate(datas.ate)}` : (selectedPeriod?.name ?? "Selecione um Período")}
             </Text>
             <Text variant="caption" tone="muted" truncate>
-              {selectedLojaLabel}
+              {escopoLabel}
             </Text>
           </Stack>
           <Stack direction="row" align="center" gap="field" shrink={false}>
@@ -914,7 +944,7 @@ export function VendasComissoesPage() {
         getRowId={(r) => String(r.codigoColaborador)}
         loading={loading}
         title="Desempenho por Colaborador"
-        description={datas ? `Vendas consolidadas de ${formatDate(datas.de)} até ${formatDate(datas.ate)} (${selectedLojaLabel})` : undefined}
+        description={datas ? `Vendas consolidadas de ${formatDate(datas.de)} até ${formatDate(datas.ate)} (${escopoLabel})` : undefined}
         emptyMessage={
           !selectedPeriod
             ? "Selecione um Período de Fechamento para carregar as vendas."
@@ -928,10 +958,10 @@ export function VendasComissoesPage() {
         print={{
           orientation: "landscape",
           fileName: datas
-            ? `Desempenho de Vendas - ${personalizado ? `${formatDate(datas.de)} a ${formatDate(datas.ate)}`.replaceAll("/", "-") : selectedPeriod?.name} - ${selectedLojaLabel}`
+            ? `Desempenho de Vendas - ${personalizado ? `${formatDate(datas.de)} a ${formatDate(datas.ate)}`.replaceAll("/", "-") : selectedPeriod?.name} - ${arquivoLabel}`
             : undefined,
           description: datas
-            ? `${personalizado ? "" : `${selectedPeriod?.name} · `}Vendas consolidadas de ${formatDate(datas.de)} até ${formatDate(datas.ate)} (${selectedLojaLabel})`
+            ? `${personalizado ? "" : `${selectedPeriod?.name} · `}Vendas consolidadas de ${formatDate(datas.de)} até ${formatDate(datas.ate)} (${escopoLabel})`
             : undefined,
         }}
       />
