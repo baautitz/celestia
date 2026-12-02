@@ -56,7 +56,23 @@ interface Acompanhamento {
   congelada: boolean;
   apuradoEm: string;
   linhas: LinhaAcompanhamento[];
-  totais: { codigoColaborador: number; nome: string; premioCentavos: number; premiosDescritivos?: string[] }[];
+  totais: TotalColaborador[];
+}
+
+/** Comissão e Incentivo de vendas do ERP, em centavos. */
+interface ComissaoVendas {
+  comissaoCentavos: number;
+  incentivoCentavos: number;
+}
+
+interface TotalColaborador extends ComissaoVendas {
+  codigoColaborador: number;
+  nome: string;
+  /** Prêmios das Metas mais a Comissão e o Incentivo. */
+  premioCentavos: number;
+  premiosDescritivos?: string[];
+  /** Período fechado: a Comissão e o Incentivo de agora no ERP, para comparar com os gravados. */
+  atual?: ComissaoVendas;
 }
 
 const premioTexto = (p: { premioCentavos: number; premioDescricao?: string }, descritivo?: boolean) =>
@@ -178,13 +194,42 @@ const colunasDe = (olho: Olho | null, primeira: "meta" | "colaborador" = "meta",
 const colunas = colunasDe(null);
 
 /** Uma linha por Colaborador; expande para as Metas dele. */
-interface LinhaColaborador {
-  codigoColaborador: number;
-  nome: string;
-  premioCentavos: number;
-  premiosDescritivos?: string[];
+interface LinhaColaborador extends TotalColaborador {
   metas: LinhaAcompanhamento[];
 }
+
+/** Valor de vendas do ERP; no Período fechado, o de agora no InovaFarma vai no tooltip. */
+function CelulaVendasErp({ centavos, atual }: { centavos: number; atual: number | undefined }) {
+  if (atual === undefined) return reais(centavos);
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<Text variant="small" />}>{reais(centavos)}</TooltipTrigger>
+      <TooltipContent>{`Gravado no fechamento. Agora no InovaFarma: ${reais(atual)}`}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+const colunaVendasErp = (key: "comissaoCentavos" | "incentivoCentavos", label: string, tooltip: string): DataTableColumn<LinhaColaborador> => ({
+  key: key === "comissaoCentavos" ? "comissao" : "incentivo",
+  label,
+  tooltip,
+  value: (c) => c[key] / 100,
+  format: "currency",
+  sortable: true,
+  render: (c) => <CelulaVendasErp centavos={c[key]} atual={c.atual?.[key]} />,
+  printValue: (c) => reais(c[key]),
+});
+
+/** Comissão e Incentivo do relatório Comissão de Vendedores do InovaFarma, antes do Total de Prêmios. */
+const colunasVendasErp: DataTableColumn<LinhaColaborador>[] = [
+  colunaVendasErp("comissaoCentavos", "Comissão", "Comissão de vendas do Período no InovaFarma, em todas as Lojas. Soma no Total de Prêmios."),
+  colunaVendasErp("incentivoCentavos", "Incentivo", "Incentivo de vendas do Período no InovaFarma, em todas as Lojas. Soma no Total de Prêmios."),
+];
+
+const totaisVendasErp = (rows: LinhaColaborador[]) => ({
+  comissao: rows.reduce((acc, r) => acc + r.comissaoCentavos, 0) / 100,
+  incentivo: rows.reduce((acc, r) => acc + r.incentivoCentavos, 0) / 100,
+});
 
 const colunasColaborador: DataTableColumn<LinhaColaborador>[] = [
   {
@@ -203,6 +248,7 @@ const colunasColaborador: DataTableColumn<LinhaColaborador>[] = [
     sortable: true,
   },
   { key: "atingidas", label: "Atingidas", value: (c) => c.metas.filter((m) => m.atingida === true).length, format: "number", sortable: true },
+  ...colunasVendasErp,
   {
     key: "premio",
     label: "Total de Prêmios",
@@ -301,7 +347,8 @@ function colunasTabela(metas: LinhaMeta[], olho: Olho | null, periodo: PeriodoDa
       sortable: true,
       render: (c) => {
         const l = linha(c);
-        if (!l) return null;
+        // Quem não é Participante da Meta (ex.: só tem Comissão).
+        if (!l) return "–";
         const a = l.anterior;
         const realizado = (
           <Text variant="small" tone={l.atingida === null ? "default" : l.atingida ? "success" : "destructive"}>
@@ -351,7 +398,7 @@ function colunasTabela(metas: LinhaMeta[], olho: Olho | null, periodo: PeriodoDa
       cellClassName: "min-w-xl",
     });
   }
-  colunas.push({
+  colunas.push(...colunasVendasErp.map((coluna) => ({ ...coluna, divider: true })), {
     key: "premio",
     label: "Total de Prêmios",
     value: (c) => c.premioCentavos / 100,
@@ -519,6 +566,7 @@ export function AcompanhamentoMetas({
           striped
           totals={(rows) => ({
             colaborador: "Total",
+            ...totaisVendasErp(rows),
             premio: totalPremios(rows),
           })}
           print={{
@@ -578,6 +626,7 @@ export function AcompanhamentoMetas({
         striped
         totals={(rows) => ({
           colaborador: "Total",
+          ...totaisVendasErp(rows),
           premio: totalPremios(rows),
         })}
         print={{
