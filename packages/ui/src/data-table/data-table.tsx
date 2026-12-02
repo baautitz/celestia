@@ -941,10 +941,15 @@ export function DataTable<TRow>({
   const firstVisibleId = visible[0] ? getRowId(visible[0]) : null;
   const cursorRootRef = useRef<HTMLDivElement>(null);
   const activeVisible = selectedId !== null && visible.some((r) => getRowId(r) === selectedId);
+  // Linha escolhida pela tabela, não pelo usuário: não rola a página até ela (os dados chegando não descem a tela).
+  const autoSelectedRef = useRef<string | null>(null);
   // Cursor de linhas: sem linha ativa na lista (carga nova, busca), a primeira visível assume.
   // biome-ignore lint/correctness/useExhaustiveDependencies: setSelectedId só repassa ao pai.
   useEffect(() => {
-    if (rowCursor && !loading && firstVisibleId !== null && !activeVisible) setSelectedId(firstVisibleId);
+    if (rowCursor && !loading && firstVisibleId !== null && !activeVisible) {
+      autoSelectedRef.current = firstVisibleId;
+      setSelectedId(firstVisibleId);
+    }
   }, [rowCursor, loading, firstVisibleId, activeVisible]);
   // A tabela pega o foco quando as linhas chegam, para as setas valerem sem clicar; não rouba de campo ou janela.
   useEffect(() => {
@@ -957,6 +962,8 @@ export function DataTable<TRow>({
   // biome-ignore lint/correctness/useExhaustiveDependencies: só quando o cursor se move.
   useEffect(() => {
     if (!rowCursor || selectedId === null) return;
+    const automatica = autoSelectedRef.current === selectedId;
+    autoSelectedRef.current = null;
     const box = containerRef.current;
     if (virtualOn && box) {
       // Linha possivelmente fora da janela: ajusta a rolagem pela conta (cada linha tem `rowH`) e a janela acompanha.
@@ -984,7 +991,7 @@ export function DataTable<TRow>({
       if (row.top < topEdge) box.scrollTop -= topEdge - row.top;
       else if (row.bottom > bottomEdge) box.scrollTop += row.bottom - bottomEdge;
       if (last) box.scrollTop = box.scrollHeight - box.clientHeight;
-    } else if (typeof tr.scrollIntoView === "function") tr.scrollIntoView({ block: "nearest" });
+    } else if (!automatica && typeof tr.scrollIntoView === "function") tr.scrollIntoView({ block: "nearest" });
   }, [rowCursor, selectedId]);
   const cellKeys = useMemo(() => [...columns.map((c) => c.key), ...(rowActions ? [ACTIONS_KEY] : [])], [columns, rowActions]);
   const curCol = activeCol !== null && cellKeys.includes(activeCol) ? activeCol : (cellKeys[0] ?? null);

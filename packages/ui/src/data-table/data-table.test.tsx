@@ -1042,6 +1042,19 @@ describe("DataTable desempenho", () => {
 });
 
 describe("DataTable cursor de linhas", () => {
+  it("a primeira linha ativa ao carregar não rola a página; mover o cursor rola", () => {
+    setViewport(1280);
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const data = ["a", "b"].map((id) => ({ id }));
+    render(<DataTable scroll="page" columns={[{ key: "n", label: "N", value: (r: { id: string }) => r.id }]} rows={data} getRowId={(r) => r.id} />);
+    expect(screen.getAllByRole("row")[1]?.getAttribute("aria-selected")).toBe("true");
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    fireEvent.keyDown(defined(document.querySelector("[data-arrow-root]") as HTMLElement | null, "the table root"), { key: "ArrowDown" });
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+
   it("a primeira linha fica ativa, as setas a movem e o Espaço chama onRowToggle", () => {
     const toggled: string[] = [];
     const Harness = () => {
