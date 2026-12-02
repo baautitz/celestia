@@ -160,6 +160,8 @@ describe("Pedidos: Lançamento", () => {
 
   it("edita o mínimo da Loja na célula e grava com a version", async () => {
     renderizar();
+    // A grade seleciona o primeiro produto ao carregar: clicar antes disso perde a seleção para ele.
+    await screen.findByText("Movimentação mensal: DIPIRONA");
     fireEvent.click(await screen.findByText("AAS", { selector: "td, td span" }));
     await screen.findByText("Movimentação mensal: AAS");
     const campo = screen.getByLabelText("Estoque mínimo da Loja Centro") as HTMLInputElement;
@@ -174,6 +176,8 @@ describe("Pedidos: Lançamento", () => {
 
   it("gravar o mínimo atualiza só a linha, a partir da resposta do PUT, sem recarregar a grade", async () => {
     renderizar();
+    // A grade seleciona o primeiro produto ao carregar: clicar antes disso perde a seleção para ele.
+    await screen.findByText("Movimentação mensal: DIPIRONA");
     fireEvent.click(await screen.findByText("AAS", { selector: "td, td span" }));
     await screen.findByText("Movimentação mensal: AAS");
     const campo = screen.getByLabelText("Estoque mínimo da Loja Centro") as HTMLInputElement;
@@ -200,6 +204,8 @@ describe("Pedidos: Lançamento", () => {
   it("um 409 ao gravar o mínimo recarrega a grade", async () => {
     const { ApiError } = await import("@platform/ui/lib/api");
     renderizar();
+    // A grade seleciona o primeiro produto ao carregar: clicar antes disso perde a seleção para ele.
+    await screen.findByText("Movimentação mensal: DIPIRONA");
     fireEvent.click(await screen.findByText("AAS", { selector: "td, td span" }));
     const campo = await screen.findByLabelText("Estoque mínimo da Loja Centro");
     await waitFor(() => expect((campo as HTMLInputElement).value).toBe("8"));
@@ -214,6 +220,8 @@ describe("Pedidos: Lançamento", () => {
   it("sem a Permission de editar, os valores aparecem só para leitura", async () => {
     contextoAtual = { ...contexto, podeEditarMinimos: false };
     renderizar();
+    // A grade seleciona o primeiro produto ao carregar: clicar antes disso perde a seleção para ele.
+    await screen.findByText("Movimentação mensal: DIPIRONA");
     fireEvent.click(await screen.findByText("AAS", { selector: "td, td span" }));
     await screen.findByText("Movimentação mensal: AAS");
     expect(screen.queryByLabelText("Estoque mínimo da Loja Centro")).toBeNull();
