@@ -1,5 +1,6 @@
 import { lazy, useState, useEffect, useCallback, useMemo, type ComponentType, type ReactNode } from "react";
-import { TrendingUp, RefreshCw, Eye, Store, Users, DollarSign, Award, AlertCircle, MoreHorizontal, Package, Pill, Plus, SlidersHorizontal, PackageX, ClipboardCheck, PackageSearch, ShoppingCart, Target, CalendarDays, Clock } from "lucide-react";
+import { TrendingUp, RefreshCw, Eye, Store, Users, DollarSign, Award, AlertCircle, MoreHorizontal, Package, Pill, Plus, SlidersHorizontal, PackageX, ClipboardCheck, PackageSearch, ShoppingCart, Target, CalendarDays, Clock, RotateCcw } from "lucide-react";
+import { DateRangePicker } from "@platform/ui/components/date-range-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@platform/ui/components/select";
 import { Button } from "@platform/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@platform/ui/components/dropdown-menu";
@@ -21,6 +22,7 @@ import { colaboradoresTotals, colaboradoresTotalsCompare } from "./colaboradores
 import { SeletorPeriodo, usePeriodoSelecionado } from "./periodo-selecionado";
 import { previousClosingPeriodRange, type ClosingPeriod } from "./previous-closing-period";
 import { API } from "./inovafarma-api";
+import { paraDia, paraIso } from "./datas";
 
 // Telas carregadas sob demanda (code-splitting): o chunk só é baixado quando a rota é aberta.
 const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K): ComponentType =>
@@ -343,10 +345,18 @@ function lerOcultos(): CartaoColuna[] {
   return [];
 }
 
+/** Intervalo de datas em `AAAA-MM-DD`. */
+interface Intervalo {
+  de: string;
+  ate: string;
+}
+
 interface Filtros {
   periodId: string;
   loja: string;
   visualizacao: Visualizacao;
+  /** Datas escolhidas pelo Usuário; `null` usa as do Período selecionado. */
+  intervalo: Intervalo | null;
 }
 
 const lojaLabel = (lojas: Loja[], loja: string, visualizacao: Visualizacao = "geral") =>
@@ -378,16 +388,35 @@ function FiltroSelect({ icon, label, children }: { icon: ReactNode; label: strin
 /** Seletores de Visualização e Filial (o Período de Fechamento fica na barra global), na barra do desktop e no drawer do celular. */
 function FiltrosCampos({
   visualizacoes,
+  periodo,
   value,
   onChange,
 }: {
   visualizacoes: VisualizacaoDisponivel[];
+  /** Datas do Período selecionado: o intervalo parte delas e volta a elas quando é limpo. */
+  periodo: Intervalo | null;
   value: Filtros;
   onChange: (next: Filtros) => void;
 }) {
   const lojas = visualizacoes.find((v) => v.id === value.visualizacao)?.lojas ?? [];
+  const datas = value.intervalo ?? periodo;
   return (
     <>
+      {periodo && (
+        <FiltroSelect icon={<CalendarDays />} label="Datas">
+          <DateRangePicker
+            value={datas ? { from: paraDia(datas.de), to: paraDia(datas.ate) } : undefined}
+            onChange={(r) => {
+              const de = paraIso(r?.from);
+              const ate = paraIso(r?.to);
+              // Intervalo incompleto ou igual ao do Período volta a seguir o Período.
+              const intervalo = de && ate && (de !== periodo.de || ate !== periodo.ate) ? { de, ate } : null;
+              onChange({ ...value, intervalo });
+            }}
+          />
+        </FiltroSelect>
+      )}
+
       {visualizacoes.length > 0 && (
         <FiltroSelect icon={<Eye />} label="Visualização">
           <Select value={value.visualizacao} onValueChange={(val) => val && onChange({ ...value, visualizacao: val as Visualizacao, loja: "all" })}>
@@ -427,12 +456,12 @@ function FiltrosCampos({
 }
 
 /** Filtros no drawer do celular: só valem ao tocar em Aplicar, para não consultar o ERP a cada troca. */
-function FiltrosDrawer({ visualizacoes, initial }: { visualizacoes: VisualizacaoDisponivel[]; initial: Filtros }) {
+function FiltrosDrawer({ visualizacoes, periodo, initial }: { visualizacoes: VisualizacaoDisponivel[]; periodo: Intervalo | null; initial: Filtros }) {
   const { resolve } = useWindow<Filtros>();
   const [draft, setDraft] = useState(initial);
   return (
     <>
-      <FiltrosCampos visualizacoes={visualizacoes} value={draft} onChange={setDraft} />
+      <FiltrosCampos visualizacoes={visualizacoes} periodo={periodo} value={draft} onChange={setDraft} />
       <WindowActions>
         <WindowCancelButton />
         <Button onClick={() => resolve(draft)}>Aplicar</Button>
@@ -449,6 +478,7 @@ export function VendasComissoesPage() {
   const [visualizacoes, setVisualizacoes] = useState<VisualizacaoDisponivel[] | null>(null);
   const [visualizacao, setVisualizacao] = useState<Visualizacao>("geral");
   const [selectedLoja, setSelectedLoja] = useState<string>("all");
+  const [intervalo, setIntervalo] = useState<Intervalo | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [resumo, setResumo] = useState<ResumoVendas | null>(null);
@@ -479,9 +509,22 @@ export function VendasComissoesPage() {
   }, []);
 
   const selectedPeriod = periods.find((p) => p.id === selectedPeriodId);
+  const periodo = selectedPeriod ? { de: selectedPeriod.startDate, ate: selectedPeriod.endDate } : null;
+  // Datas escolhidas desvinculam o relatório do Período: sem status nem comparação com o Período anterior.
+  const datas = intervalo ?? periodo;
+  const dataInicio = datas?.de;
+  const dataFim = datas?.ate;
+  const personalizado = intervalo !== null;
+
+  // Trocar de Período volta às datas dele, no mesmo render: nenhuma consulta sai com as datas antigas.
+  const [periodoDoIntervalo, setPeriodoDoIntervalo] = useState(selectedPeriodId);
+  if (periodoDoIntervalo !== selectedPeriodId) {
+    setPeriodoDoIntervalo(selectedPeriodId);
+    setIntervalo(null);
+  }
 
   const fetchRelatorio = useCallback(async () => {
-    if (!selectedPeriod || !visualizacoes?.length) {
+    if (!selectedPeriod || !dataInicio || !dataFim || !visualizacoes?.length) {
       setLoading(false);
       return;
     }
@@ -495,11 +538,11 @@ export function VendasComissoesPage() {
         }
         return apiFetch<RelatorioVendas>(`${API}/relatorios/vendas-colaborador?${params.toString()}`);
       };
-      const range = previousClosingPeriodRange(periods, selectedPeriod, today());
+      const range = personalizado ? undefined : previousClosingPeriodRange(periods, selectedPeriod, today());
 
       // A comparação é opcional: se o anterior falhar, o relatório segue sem ela.
       const [data, previous] = await Promise.all([
-        fetchVendas(selectedPeriod.startDate, selectedPeriod.endDate),
+        fetchVendas(dataInicio, dataFim),
         range ? fetchVendas(range.startDate, range.endDate).catch(() => null) : null,
       ]);
 
@@ -522,7 +565,7 @@ export function VendasComissoesPage() {
     } finally {
       setLoading(false);
     }
-  }, [periods, selectedPeriod, selectedLoja, visualizacao, visualizacoes]);
+  }, [periods, selectedPeriod, dataInicio, dataFim, personalizado, selectedLoja, visualizacao, visualizacoes]);
 
   useEffect(() => {
     if (selectedPeriodId) {
@@ -534,9 +577,10 @@ export function VendasComissoesPage() {
   // Individual não filtra por Loja: o rótulo mostra o escopo da Visualização.
   const selectedLojaLabel = visualizacao === "individual" ? "Individual" : lojaLabel(lojas, selectedLoja, visualizacao);
 
-  const filtros: Filtros = { periodId: selectedPeriodId, loja: selectedLoja, visualizacao };
+  const filtros: Filtros = { periodId: selectedPeriodId, loja: selectedLoja, visualizacao, intervalo };
   const applyFiltros = (next: Filtros) => {
     setSelectedPeriodId(next.periodId);
+    setIntervalo(next.intervalo);
     setSelectedLoja(next.loja);
     setVisualizacao(next.visualizacao);
   };
@@ -545,7 +589,7 @@ export function VendasComissoesPage() {
     const result = await ui.windows.open<Filtros>({
       surface: "drawer",
       title: "Filtros",
-      content: () => <FiltrosDrawer visualizacoes={visualizacoes ?? []} initial={filtros} />,
+      content: () => <FiltrosDrawer visualizacoes={visualizacoes ?? []} periodo={periodo} initial={filtros} />,
     });
     if (result.status === "confirmed") applyFiltros(result.value);
   };
@@ -657,14 +701,23 @@ export function VendasComissoesPage() {
           surface="card"
         >
           <Stack direction="row" wrap align="end" gap="section" grow>
-            <FiltrosCampos visualizacoes={visualizacoes ?? []} value={filtros} onChange={applyFiltros} />
+            <FiltrosCampos visualizacoes={visualizacoes ?? []} periodo={periodo} value={filtros} onChange={applyFiltros} />
 
-            {selectedPeriod && (
+            {selectedPeriod && !personalizado && (
               <Stack direction="row" align="center" gap="field" height="control" surface="muted">
                 <Text variant="caption" tone="muted">
                   Status:
                 </Text>
                 <StatusBadge status={selectedPeriod.status} />
+              </Stack>
+            )}
+            {personalizado && (
+              <Stack direction="row" align="center" gap="field" height="control">
+                <Badge variant="outline">Datas personalizadas</Badge>
+                <Button variant="outline" size="default" onClick={() => setIntervalo(null)}>
+                  <RotateCcw />
+                  Voltar ao Período
+                </Button>
               </Stack>
             )}
           </Stack>
@@ -683,14 +736,22 @@ export function VendasComissoesPage() {
         <Stack direction="row" align="center" justify="between" gap="group" surface="card">
           <Stack gap="tight">
             <Text variant="small" weight="semibold" truncate>
-              {selectedPeriod?.name ?? "Selecione um Período"}
+              {datas && personalizado ? `${formatDate(datas.de)} até ${formatDate(datas.ate)}` : (selectedPeriod?.name ?? "Selecione um Período")}
             </Text>
             <Text variant="caption" tone="muted" truncate>
               {selectedLojaLabel}
             </Text>
           </Stack>
           <Stack direction="row" align="center" gap="field" shrink={false}>
-            {selectedPeriod && <StatusBadge status={selectedPeriod.status} />}
+            {selectedPeriod && !personalizado && <StatusBadge status={selectedPeriod.status} />}
+            {personalizado && (
+              <>
+                <Badge variant="outline">Datas personalizadas</Badge>
+                <Button variant="outline" size="icon" aria-label="Voltar ao Período" title="Voltar ao Período" onClick={() => setIntervalo(null)}>
+                  <RotateCcw />
+                </Button>
+              </>
+            )}
             <Button variant="outline" size="icon" aria-label="Filtros" title="Filtros" onClick={() => void openFiltros()}>
               <SlidersHorizontal />
             </Button>
@@ -853,11 +914,7 @@ export function VendasComissoesPage() {
         getRowId={(r) => String(r.codigoColaborador)}
         loading={loading}
         title="Desempenho por Colaborador"
-        description={
-          selectedPeriod
-            ? `Vendas consolidadas de ${formatDate(selectedPeriod.startDate)} até ${formatDate(selectedPeriod.endDate)} (${selectedLojaLabel})`
-            : undefined
-        }
+        description={datas ? `Vendas consolidadas de ${formatDate(datas.de)} até ${formatDate(datas.ate)} (${selectedLojaLabel})` : undefined}
         emptyMessage={
           !selectedPeriod
             ? "Selecione um Período de Fechamento para carregar as vendas."
@@ -870,9 +927,11 @@ export function VendasComissoesPage() {
         totalsCompare={colaboradoresTotalsCompare(anterior, favorableByColumn)}
         print={{
           orientation: "landscape",
-          fileName: selectedPeriod ? `Desempenho de Vendas - ${selectedPeriod.name} - ${selectedLojaLabel}` : undefined,
-          description: selectedPeriod
-            ? `${selectedPeriod.name} · Vendas consolidadas de ${formatDate(selectedPeriod.startDate)} até ${formatDate(selectedPeriod.endDate)} (${selectedLojaLabel})`
+          fileName: datas
+            ? `Desempenho de Vendas - ${personalizado ? `${formatDate(datas.de)} a ${formatDate(datas.ate)}`.replaceAll("/", "-") : selectedPeriod?.name} - ${selectedLojaLabel}`
+            : undefined,
+          description: datas
+            ? `${personalizado ? "" : `${selectedPeriod?.name} · `}Vendas consolidadas de ${formatDate(datas.de)} até ${formatDate(datas.ate)} (${selectedLojaLabel})`
             : undefined,
         }}
       />
