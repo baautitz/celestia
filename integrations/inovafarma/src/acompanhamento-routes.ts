@@ -3,12 +3,12 @@ import { z } from "zod";
 import type { ModuleContext } from "@platform/core/module";
 import { APURACAO_ACTIONS, APURACAO_PLUGIN, APURACAO_TARGET, type AtributosCongelamento } from "./apuracao-audit.js";
 import { apurarParticipante, totaisPorColaborador, type DadosColaborador } from "./apuracao.js";
-import type { ApuracaoPeriodo, ApuracaoStore, MetaApurada } from "./apuracao-store.js";
+import type { ApuracaoPeriodo, ApuracaoStore, ComissoesPorColaborador, MetaApurada } from "./apuracao-store.js";
 import type { AvaliacaoStore } from "./avaliacoes-store.js";
 import { alvoComFerias, diasFeriasNoPeriodo, diasInclusivos } from "./ferias.js";
 import type { Ferias, FeriasStore } from "./ferias-store.js";
 import type { PontualidadeStore } from "./pontualidade-store.js";
-import { desempenhoSql } from "./desempenho-vendas.js";
+import { comissoesSql, desempenhoSql } from "./desempenho-vendas.js";
 import type { IndicadorId } from "./indicadores.js";
 import { listaSql, type LinhaLista } from "./lista-produtos.js";
 import { ator, CodigoEmTexto, ERP_INDISPONIVEL, erroDoErp, PERIODO_NAO_ENCONTRADO, recusaDeValidacao, SEM_CONEXAO, vinculoDoUsuario, type AuthContext, type ErpQuery } from "./metas-comum.js";
@@ -92,6 +92,11 @@ export async function colaboradorDasMinhasMetas(
   if (!has(user?.permissions, INOVAFARMA_PERMISSIONS.keys["metas-individual:view"]) || !user?.sub) return null;
   return (await vinculoDoUsuario(vinculos, user.sub))?.codigoColaborador ?? null;
 }
+
+type LinhaComissao = { codigoColaborador: number; nomeColaborador: string; comissao: number | null; incentivo: number | null };
+
+/** Valor do ERP em R$ para centavos. */
+const centavos = (v: number | null | undefined) => Math.round((Number(v) || 0) * 100);
 
 type LinhaDesempenho = { codigoColaborador: number; quantidadeVendas: number | null; totalLiquido: number | null; totalCmv: number | null; vendasComCadastro: number | null; totalBruto: number | null; totalDesconto: number | null };
 
@@ -180,6 +185,23 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
     return { dados, listas };
   }
 
+  /**
+   * Comissão e Incentivo de vendas de cada Colaborador no Período, no ERP de agora, somados em todas as Lojas. Sem ERP
+   * configurado, nenhum; lança se o ERP falhar.
+   */
+  async function comissoesDoPeriodo(periodo: PeriodoResumo): Promise<ComissoesPorColaborador> {
+    const client = erpClient();
+    if (!client) return {};
+    const datas = { dataInicio: `${periodo.startDate} 00:00:00`, dataFim: `${periodo.endDate} 23:59:59` };
+    const comissoes: ComissoesPorColaborador = {};
+    for (const r of await client.query<LinhaComissao>(comissoesSql(), datas)) {
+      const codigo = Number(r.codigoColaborador);
+      if (!Number.isInteger(codigo)) continue;
+      comissoes[String(codigo)] = { nome: String(r.nomeColaborador ?? "").trim(), comissaoCentavos: centavos(r.comissao), incentivoCentavos: centavos(r.incentivo) };
+    }
+    return comissoes;
+  }
+
   /** Apuração ao vivo das Metas do Período, com os Tipos de Meta de agora. Lança se o ERP falhar. */
   async function apurar(periodo: PeriodoResumo): Promise<ApuracaoPeriodo> {
     // Na Apuração do fechamento o Período ainda está aberto: só os Tipos ativos contam.
@@ -232,7 +254,9 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
         .filter((p) => !ativo || ativo.has(p.codigoColaborador))
         .map((p) => apurarParticipante(m.tipo, { ...p, alvo: alvoAjustado(m.tipo, p.codigoColaborador, p.alvo) }, dadosDe(m.tipo, p.codigoColaborador))),
     }));
-    return { periodoId: periodo.id, metas: apuradas, apuradoEm: new Date().toISOString() };
+    // A Comissão de quem ficou inativo no ERP também sai, como as Metas dele.
+    const comissoes = Object.fromEntries(Object.entries(await comissoesDoPeriodo(periodo)).filter(([codigo]) => !ativo || ativo.has(Number(codigo))));
+    return { periodoId: periodo.id, metas: apuradas, comissoes, apuradoEm: new Date().toISOString() };
   }
 
   const periodoDoEvento = async (payload: object) => (await periods.list()).find((p) => p.id === periodoDoPayload(payload));
@@ -408,7 +432,22 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
         }),
       )
       .filter((l) => filtro === null || l.lojas.some((codigo) => filtro.includes(codigo)));
-    return c.json({ periodo, congelada: resultado.congelada, apuradoEm: resultado.apuracao.apuradoEm, periodoAnterior: anterior.periodo, linhas, totais: totaisPorColaborador(linhas) });
+    const daLoja = (comissoes: ComissoesPorColaborador) =>
+      Object.fromEntries(Object.entries(comissoes).filter(([codigo]) => filtro === null || (lojas.get(Number(codigo)) ?? []).some((l) => filtro.includes(l))));
+    // Período fechado: a Comissão gravada vale; a de agora no ERP vai junto, para comparar. Com o ERP fora, só a gravada.
+    let atuais: ComissoesPorColaborador | null = null;
+    if (resultado.congelada) {
+      try {
+        atuais = await comissoesDoPeriodo(periodo);
+      } catch {
+        atuais = null;
+      }
+    }
+    const totais = totaisPorColaborador(linhas, daLoja(resultado.apuracao.comissoes ?? {})).map((t) => {
+      const agora = atuais ? (atuais[String(t.codigoColaborador)] ?? { comissaoCentavos: 0, incentivoCentavos: 0 }) : null;
+      return agora ? { ...t, atual: { comissaoCentavos: agora.comissaoCentavos, incentivoCentavos: agora.incentivoCentavos } } : t;
+    });
+    return c.json({ periodo, congelada: resultado.congelada, apuradoEm: resultado.apuracao.apuradoEm, periodoAnterior: anterior.periodo, linhas, totais });
   })
   // Minhas Metas: só as Participações do Colaborador vinculado, cortadas pela Exibição no servidor.
   routes.get("/metas/minhas", auth, async (c: AuthContext) => {

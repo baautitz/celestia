@@ -17,10 +17,25 @@ export interface MetaApurada {
   participantes: ResultadoParticipante[];
 }
 
+/** Comissão e Incentivo de vendas de um Colaborador no Período, em centavos, como no relatório Comissão de Vendedores do ERP. */
+export interface ComissaoColaborador {
+  nome: string;
+  comissaoCentavos: number;
+  incentivoCentavos: number;
+}
+
+/** Por `codigoColaborador` (em texto, por ser chave de JSON). */
+export type ComissoesPorColaborador = Record<string, ComissaoColaborador>;
+
 /** Apuração das Metas de um Closing Period: ao vivo com ele aberto, gravada no fechamento. */
 export interface ApuracaoPeriodo {
   periodoId: string;
   metas: MetaApurada[];
+  /**
+   * Comissão e Incentivo de vendas do ERP de cada Colaborador no Período, somados em todas as Lojas, por
+   * `codigoColaborador`. Ausente nas Apurações gravadas antes de a Comissão entrar no Acompanhamento.
+   */
+  comissoes?: ComissoesPorColaborador;
   apuradoEm: string;
 }
 

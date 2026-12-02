@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import type { Escolhas } from "./pedidos.js";
 import { boolean, doublePrecision, foreignKey, index, integer, jsonb, pgSchema, primaryKey, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
 import type { IndicadorId } from "./indicadores.js";
-import type { MetaApurada } from "./apuracao-store.js";
+import type { ComissoesPorColaborador, MetaApurada } from "./apuracao-store.js";
 import type { BaixaDoPeriodo } from "./baixas-do-periodo.js";
 import type { ItemCongelado } from "./baixas-congeladas-store.js";
 import type { MedidaColuna } from "./colunas-desempenho.js";
@@ -241,6 +241,8 @@ export const apuracoesMetas = inovafarmaSchema.table("apuracoes_metas", {
   periodoId: text("periodo_id").primaryKey(),
   /** Metas com o Tipo de Meta e o resultado de cada Participante, como estavam no fechamento. */
   metas: jsonb("metas").$type<MetaApurada[]>().notNull(),
+  /** Comissão e Incentivo de vendas de cada Colaborador no ERP, por `codigoColaborador`, como estavam no fechamento. */
+  comissoes: jsonb("comissoes").$type<ComissoesPorColaborador>().notNull().default(sql`'{}'::jsonb`),
   apuradoEm: timestamp("apurado_em").notNull(),
 });
 

@@ -44,7 +44,14 @@ interface Linha {
 interface Acompanhamento {
   congelada: boolean;
   linhas: Linha[];
-  totais: { codigoColaborador: number; nome: string; premioCentavos: number }[];
+  totais: {
+    codigoColaborador: number;
+    nome: string;
+    premioCentavos: number;
+    comissaoCentavos: number;
+    incentivoCentavos: number;
+    atual?: { comissaoCentavos: number; incentivoCentavos: number };
+  }[];
 }
 
 async function boot() {
@@ -68,6 +75,8 @@ async function boot() {
   const antes = new Map<string, (ctx: { payload: object; cancel(reason: string): void }) => unknown>();
   const registros: { action: string; actor: { id: string; name: string }; attributes: unknown }[] = [];
   const erp = { falha: false, inativos: new Set<number>() };
+  // Comissão e Incentivo de vendas (R$) de cada Colaborador no ERP, como no relatório Comissão de Vendedores.
+  const comissoes: { codigoColaborador: number; nomeColaborador: string; comissao: number; incentivo: number }[] = [];
   const auth: MiddlewareHandler = async (c, next) => {
     const sub = c.req.header("x-user") ?? "";
     const permissions = { gil: [GERAL], lia: [LOJA], ana: [MINHAS], zoe: [MINHAS], mon: [MONTAR] }[sub] ?? [];
@@ -109,6 +118,7 @@ async function boot() {
         if (erp.falha) throw new Error("ERP fora do ar");
         // Colaboradores do ERP: ativos, menos os que o teste desligou.
         if (sql.includes("f.Ativo")) return [1, 2, 9].map((codigoColaborador) => ({ codigoColaborador, nome: `Colaborador ${codigoColaborador}`, ativo: !erp.inativos.has(codigoColaborador), codigoEmpresa: 10 })) as T[];
+        if (sql.includes("vp.Comissao")) return comissoes as T[];
         if (sql.includes("@codigoLoja")) return vendasDaLoja.filter((v) => v.codigoLoja === params.codigoLoja && v.data >= String(params.dataInicio)) as T[];
         if (!sql.includes("totalCmv") && sql.includes(" AS valor")) {
           consultasLista.push(params);
@@ -148,7 +158,7 @@ async function boot() {
   /** Fecha o Período sem passar pelo Plugin: como um fechamento anterior à Apuração gravada. */
   const fecharSemPlugin = () => (periodos[0] = { ...periodos[0], status: "closed" });
   const minhas = (who: string, periodoId = "maio") => app.request(`/metas/minhas?periodoId=${periodoId}`, { headers: { "x-user": who } });
-  return { periodos, app, res, ver, vendas, produtos, vendasDaLoja, estoque, correcoes, listaVendas, consultasLista, minhas, evento, fecharSemPlugin, erp, registros, tipos, metas, avaliacoesStore, feriasStore, pontualidadeStore, participantes };
+  return { periodos, app, res, ver, comissoes, vendas, produtos, vendasDaLoja, estoque, correcoes, listaVendas, consultasLista, minhas, evento, fecharSemPlugin, erp, registros, tipos, metas, avaliacoesStore, feriasStore, pontualidadeStore, participantes };
 }
 
 describe("Acompanhamento das Metas", () => {
@@ -161,9 +171,25 @@ describe("Acompanhamento das Metas", () => {
       ["BIA", "CMV 40% · Meta: até 30% · ✗ 10 p.p. acima", 0],
     ]);
     expect(totais).toEqual([
-      { codigoColaborador: 1, nome: "ANA", premioCentavos: 10000 },
-      { codigoColaborador: 2, nome: "BIA", premioCentavos: 0 },
+      { codigoColaborador: 1, nome: "ANA", premioCentavos: 10000, comissaoCentavos: 0, incentivoCentavos: 0 },
+      { codigoColaborador: 2, nome: "BIA", premioCentavos: 0, comissaoCentavos: 0, incentivoCentavos: 0 },
     ]);
+  });
+
+  it("soma a Comissão e o Incentivo do ERP ao Total de Prêmios, também de quem não tem Meta", async () => {
+    const { ver, comissoes } = await boot();
+    comissoes.push(
+      { codigoColaborador: 1, nomeColaborador: "ANA", comissao: 16.37, incentivo: 5 },
+      { codigoColaborador: 9, nomeColaborador: "LIA", comissao: 2.5, incentivo: 0 },
+    );
+    const { totais } = await ver("gil");
+    expect(totais).toEqual([
+      { codigoColaborador: 1, nome: "ANA", premioCentavos: 12137, comissaoCentavos: 1637, incentivoCentavos: 500 },
+      { codigoColaborador: 2, nome: "BIA", premioCentavos: 0, comissaoCentavos: 0, incentivoCentavos: 0 },
+      { codigoColaborador: 9, nome: "LIA", premioCentavos: 250, comissaoCentavos: 250, incentivoCentavos: 0 },
+    ]);
+    // Na Loja, só quem tem a Loja confirmada no Vínculo: ANA e LIA (BIA não tem Vínculo).
+    expect((await ver("gil", "&codigoEmpresa=10")).totais.map((t) => t.codigoColaborador)).toEqual([1, 9]);
   });
 
   it("tira da Apuração quem ficou inativo no ERP", async () => {
@@ -239,6 +265,20 @@ describe("Acompanhamento das Metas", () => {
     const reaberta = await ver("gil");
     expect(reaberta.congelada).toBe(false);
     expect(defined(reaberta.linhas[0], "the first row").premioCentavos).toBe(0);
+  });
+
+  it("congela a Comissão no fechamento e traz junto a de agora no ERP, para comparar", async () => {
+    const { ver, comissoes, evento, erp } = await boot();
+    comissoes.push({ codigoColaborador: 1, nomeColaborador: "ANA", comissao: 10, incentivo: 1 });
+    await evento("closing_period.close", "closed");
+    comissoes[0] = { codigoColaborador: 1, nomeColaborador: "ANA", comissao: 12, incentivo: 1 };
+    const ana = defined((await ver("gil")).totais.find((t) => t.codigoColaborador === 1), "ANA");
+    expect(ana).toMatchObject({ comissaoCentavos: 1000, incentivoCentavos: 100, premioCentavos: 11100, atual: { comissaoCentavos: 1200, incentivoCentavos: 100 } });
+
+    erp.falha = true;
+    const semErp = defined((await ver("gil")).totais.find((t) => t.codigoColaborador === 1), "ANA");
+    expect(semErp.comissaoCentavos).toBe(1000);
+    expect(semErp.atual).toBeUndefined();
   });
 
   it("recusa o fechamento com o ERP indisponível, sem gravar Apuração", async () => {
@@ -526,7 +566,7 @@ describe("Minhas Metas", () => {
     expect(linhaAna).toMatchObject({ atingida: true, premioCentavos: 0, premioDescricao: "Folga no sábado" });
     expect(linhaBia?.atingida).toBe(false);
     expect(linhaBia?.premioDescricao).toBeUndefined();
-    expect(ac.totais).toContainEqual({ codigoColaborador: 1, nome: "ANA", premioCentavos: 10000, premiosDescritivos: ["Folga no sábado"] });
+    expect(ac.totais).toContainEqual({ codigoColaborador: 1, nome: "ANA", premioCentavos: 10000, premiosDescritivos: ["Folga no sábado"], comissaoCentavos: 0, incentivoCentavos: 0 });
 
     expect(await minhasDe(await minhas("ana"))).toContainEqual({
       metaId: expect.any(String),

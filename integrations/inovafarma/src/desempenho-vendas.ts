@@ -39,6 +39,21 @@ export const vendasFromWhere = (filtro: string) => `
   `;
 
 /**
+ * Comissão e Incentivo de vendas de cada Colaborador no Período, como no relatório Comissão de Vendedores do InovaFarma:
+ * a Comissão é o `Venda_Produto.Comissao` (%) de cada item sobre o líquido dele, com o reembolso PBM; o Incentivo, o
+ * `Venda_Produto.TotalIncentivo`. Parâmetros `@dataInicio` e `@dataFim`.
+ */
+export const comissoesSql = () => `
+    SELECT
+      vp.CodigoFuncionario AS codigoColaborador,
+      c.Nome AS nomeColaborador,
+      CAST(SUM((vp.Total + ${REEMBOLSO_PBM}) * vp.Comissao / 100) AS float) AS comissao,
+      CAST(SUM(vp.TotalIncentivo) AS float) AS incentivo
+    ${vendasFromWhere("")}
+    GROUP BY vp.CodigoFuncionario, c.Nome
+  `;
+
+/**
  * SQL do Desempenho de Vendas por Colaborador e do total de vendas. `filtroEmpresa` é montado pelo servidor
  * com parâmetros (`@dataInicio`, `@dataFim` e os do filtro), nunca com entrada do usuário. Os ids das `colunas` personalizadas
  * vêm em `params`, para somar aos do filtro.

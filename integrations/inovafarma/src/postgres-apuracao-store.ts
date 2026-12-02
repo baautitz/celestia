@@ -8,11 +8,11 @@ export class PostgresApuracaoStore implements ApuracaoStore {
 
   async apuracao(periodoId: string): Promise<ApuracaoPeriodo | null> {
     const [row] = await this.db.select().from(apuracoesMetas).where(eq(apuracoesMetas.periodoId, periodoId));
-    return row ? { periodoId: row.periodoId, metas: row.metas, apuradoEm: row.apuradoEm.toISOString() } : null;
+    return row ? { periodoId: row.periodoId, metas: row.metas, comissoes: row.comissoes, apuradoEm: row.apuradoEm.toISOString() } : null;
   }
 
-  async gravar({ periodoId, metas, apuradoEm }: ApuracaoPeriodo): Promise<void> {
-    const valores = { metas, apuradoEm: new Date(apuradoEm) };
+  async gravar({ periodoId, metas, comissoes = {}, apuradoEm }: ApuracaoPeriodo): Promise<void> {
+    const valores = { metas, comissoes, apuradoEm: new Date(apuradoEm) };
     await this.db.insert(apuracoesMetas).values({ periodoId, ...valores }).onConflictDoUpdate({ target: apuracoesMetas.periodoId, set: valores });
   }
 

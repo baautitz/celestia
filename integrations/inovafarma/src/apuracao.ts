@@ -1,4 +1,5 @@
 import { atingimento as calcularAtingimento, comUnidade, formatarValor, reais, type Indicador, type IndicadorId } from "./indicadores.js";
+import type { ComissoesPorColaborador } from "./apuracao-store.js";
 import type { ParticipanteMeta } from "./metas-store.js";
 import { indicadorDoTipo, type DadosTipoMeta, type RegraPremio } from "./tipos-meta.js";
 
@@ -116,22 +117,45 @@ export function apurarParticipante(tipo: TipoApurado, participante: Participante
 export interface TotalPorColaborador {
   codigoColaborador: number;
   nome: string;
+  /** Prêmios das Metas, mais a Comissão e o Incentivo de vendas. */
   premioCentavos: number;
   /** Prêmios descritivos ganhos pelo Colaborador no Período (omitido se não houver). */
   premiosDescritivos?: string[];
+  /** Comissão de vendas do ERP no Período. */
+  comissaoCentavos: number;
+  /** Incentivo de vendas do ERP no Período. */
+  incentivoCentavos: number;
 }
 
-/** Total de Prêmios de cada Colaborador no Período, na ordem em que aparece pela primeira vez. */
-export function totaisPorColaborador(linhas: Pick<ResultadoParticipante, "codigoColaborador" | "nome" | "premioCentavos" | "premioDescricao">[]): TotalPorColaborador[] {
+/**
+ * Total de Prêmios de cada Colaborador no Período: os Prêmios das Metas mais a Comissão e o Incentivo de vendas do ERP.
+ * Quem tem Comissão ou Incentivo sem Meta entra também. Na ordem em que aparece pela primeira vez (Metas, depois
+ * Comissões).
+ */
+export function totaisPorColaborador(
+  linhas: Pick<ResultadoParticipante, "codigoColaborador" | "nome" | "premioCentavos" | "premioDescricao">[],
+  comissoes: ComissoesPorColaborador = {},
+): TotalPorColaborador[] {
   const totais = new Map<number, TotalPorColaborador>();
+  const de = (codigo: number, nome: string) => {
+    const t = totais.get(codigo) ?? { codigoColaborador: codigo, nome, premioCentavos: 0, comissaoCentavos: 0, incentivoCentavos: 0 };
+    totais.set(codigo, t);
+    return t;
+  };
   for (const l of linhas) {
-    const t = totais.get(l.codigoColaborador) ?? { codigoColaborador: l.codigoColaborador, nome: l.nome, premioCentavos: 0 };
+    const t = de(l.codigoColaborador, l.nome);
     t.premioCentavos += l.premioCentavos;
     if (l.premioDescricao) {
       t.premiosDescritivos ??= [];
       t.premiosDescritivos.push(l.premioDescricao);
     }
-    totais.set(l.codigoColaborador, t);
+  }
+  for (const [codigo, c] of Object.entries(comissoes)) {
+    if (c.comissaoCentavos === 0 && c.incentivoCentavos === 0) continue;
+    const t = de(Number(codigo), c.nome);
+    t.comissaoCentavos += c.comissaoCentavos;
+    t.incentivoCentavos += c.incentivoCentavos;
+    t.premioCentavos += c.comissaoCentavos + c.incentivoCentavos;
   }
   return [...totais.values()];
 }

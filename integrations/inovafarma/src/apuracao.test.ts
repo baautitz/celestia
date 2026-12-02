@@ -133,8 +133,21 @@ describe("total de Prêmios por Colaborador", () => {
       { codigoColaborador: 1, nome: "ANA", premioCentavos: 30 },
     ];
     expect(totaisPorColaborador(linhas)).toEqual([
-      { codigoColaborador: 1, nome: "ANA", premioCentavos: 130 },
-      { codigoColaborador: 2, nome: "BIA", premioCentavos: 50, premiosDescritivos: ["Folga no sábado"] },
+      { codigoColaborador: 1, nome: "ANA", premioCentavos: 130, comissaoCentavos: 0, incentivoCentavos: 0 },
+      { codigoColaborador: 2, nome: "BIA", premioCentavos: 50, premiosDescritivos: ["Folga no sábado"], comissaoCentavos: 0, incentivoCentavos: 0 },
+    ]);
+  });
+
+  it("soma a Comissão e o Incentivo do ERP ao Total e inclui quem não tem Meta", () => {
+    const linhas = [{ codigoColaborador: 1, nome: "ANA", premioCentavos: 100 }];
+    const comissoes = {
+      "1": { nome: "ANA", comissaoCentavos: 1637, incentivoCentavos: 500 },
+      "3": { nome: "CAIO", comissaoCentavos: 200, incentivoCentavos: 0 },
+      "4": { nome: "DUDA", comissaoCentavos: 0, incentivoCentavos: 0 },
+    };
+    expect(totaisPorColaborador(linhas, comissoes)).toEqual([
+      { codigoColaborador: 1, nome: "ANA", premioCentavos: 2237, comissaoCentavos: 1637, incentivoCentavos: 500 },
+      { codigoColaborador: 3, nome: "CAIO", premioCentavos: 200, comissaoCentavos: 200, incentivoCentavos: 0 },
     ]);
   });
 });
