@@ -1,5 +1,5 @@
 import type { Meta, NovaMeta, ParticipanteMeta } from "./metas-store.js";
-import type { TipoMeta } from "./tipos-meta.js";
+import { faixasPorValor, type TipoMeta } from "./tipos-meta.js";
 
 /** Colaborador ativo no ERP: quem entra por padrão nas Metas. */
 export interface ColaboradorAtivo {
@@ -7,14 +7,14 @@ export interface ColaboradorAtivo {
   nome: string;
 }
 
-/** Se o Participante precisa de um Alvo próprio: não no Tipo sem Alvo. */
-export const usaAlvo = (tipo: Pick<TipoMeta, "semAlvo">): boolean => !tipo.semAlvo;
+/** Se o Participante precisa de um Alvo próprio: não no Tipo sem Alvo nem nas Faixas pelo valor do Indicador, que já são os Alvos. */
+export const usaAlvo = (tipo: Pick<TipoMeta, "semAlvo" | "regra">): boolean => !tipo.semAlvo && !faixasPorValor(tipo.regra);
 
 /** Alvo com que um Colaborador entra na Meta: o Alvo padrão do Tipo ou pendente (null). */
-export const alvoInicial = (tipo: Pick<TipoMeta, "semAlvo" | "alvoPadrao">): number | null => (usaAlvo(tipo) ? tipo.alvoPadrao : null);
+export const alvoInicial = (tipo: Pick<TipoMeta, "semAlvo" | "regra" | "alvoPadrao">): number | null => (usaAlvo(tipo) ? tipo.alvoPadrao : null);
 
 /** Participantes com o Alvo em branco, a preencher pelo gestor. */
-export const pendentes = (meta: Pick<Meta, "participantes">, tipo: Pick<TipoMeta, "semAlvo">): ParticipanteMeta[] =>
+export const pendentes = (meta: Pick<Meta, "participantes">, tipo: Pick<TipoMeta, "semAlvo" | "regra">): ParticipanteMeta[] =>
   usaAlvo(tipo) ? meta.participantes.filter((p) => p.alvo === null) : [];
 
 /** Meta nova: todos os Colaboradores ativos são Participantes, com o Alvo padrão. */

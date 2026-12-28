@@ -9,7 +9,7 @@ import type { MedidaColuna } from "./colunas-desempenho.js";
 import type { ItemPedido } from "./pedidos.js";
 import type { Distribuicao } from "./pedidos-limites.js";
 import type { ModoFalteiro } from "./pedidos-visoes.js";
-import type { EntradaLista, Exibicao, ListaTipo, RegraPremio } from "./tipos-meta.js";
+import type { AjusteFerias, EntradaLista, Exibicao, ListaTipo, RegraPremio } from "./tipos-meta.js";
 
 /** Um schema Postgres por Module. */
 export const inovafarmaSchema = pgSchema("inovafarma");
@@ -169,8 +169,8 @@ export const tiposMeta = inovafarmaSchema.table(
     alvoPadrao: doublePrecision("alvo_padrao"),
     /** Lista de Produtos validada por `ListaTipo` (só no Indicador Lista de Produtos). */
     lista: jsonb("lista").$type<ListaTipo>(),
-    /** Se o Alvo é reduzido proporcionalmente aos dias de férias do Colaborador no Período. */
-    proporcionalFerias: boolean("proporcional_ferias").notNull().default(false),
+    /** O que diminui na proporção dos dias de Férias do Colaborador no Período: nada, o Alvo ou o Prêmio. */
+    emFerias: text("em_ferias").$type<AjusteFerias>().notNull().default("nenhum"),
     ativo: boolean("ativo").notNull().default(true),
     version: integer("version").notNull().default(1),
     criadoEm: timestamp("criado_em").notNull().defaultNow(),

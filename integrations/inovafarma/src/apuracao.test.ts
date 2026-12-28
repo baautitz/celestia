@@ -125,6 +125,46 @@ describe("Apuração de um Participante", () => {
   });
 });
 
+describe("Faixas pelo valor do Indicador e Férias", () => {
+  const quantidade = tipo({ regra: { tipo: "faixas", por: "valor", faixas: [{ atingimento: 20, valorCentavos: 12000 }, { atingimento: 10, valorCentavos: 5000 }] } });
+  const vendas = (n: number) => dados({ indicadores: { "vendas-cadastro-qtd": n } });
+
+  it("paga só a melhor Faixa alcançada, sem Alvo do Participante", () => {
+    expect([9, 10, 19, 25].map((n) => apurarParticipante(quantidade, ana(null), vendas(n)).premioCentavos)).toEqual([0, 5000, 5000, 12000]);
+    expect(apurarParticipante(quantidade, ana(null), vendas(9))).toMatchObject({ alvo: 10, atingida: false });
+    expect(apurarParticipante(quantidade, ana(null), vendas(10)).atingida).toBe(true);
+  });
+
+  it("por ocorrência, zero paga a melhor Faixa e passar da última não paga", () => {
+    const pontual = tipo({ indicador: "pontualidade", regra: { tipo: "faixas", por: "valor", faixas: [{ atingimento: 0, valorCentavos: 10000 }, { atingimento: 1, valorCentavos: 5000 }] } });
+    const com = (n: number) => apurarParticipante(pontual, ana(null), dados(n ? { indicadores: { pontualidade: n } } : {})).premioCentavos;
+    expect([com(0), com(1), com(2)]).toEqual([10000, 5000, 0]);
+  });
+
+  it("CMV por Faixa em %, sem vendas, não paga", () => {
+    const cmv = tipo({ indicador: "cmv", regra: { tipo: "faixas", por: "valor", faixas: [{ atingimento: 30, valorCentavos: 10000 }, { atingimento: 32, valorCentavos: 5000 }] } });
+    const com = (d: DadosColaborador) => apurarParticipante(cmv, ana(null), d).premioCentavos;
+    expect([com(dados()), com(dados({ indicadores: { cmv: 31 } })), com(dados({ indicadores: { cmv: 33 } }))]).toEqual([0, 5000, 0]);
+  });
+
+  it("Limite zero na Pontualidade: nenhuma ocorrência atinge, uma não", () => {
+    const pontual = tipo({ indicador: "pontualidade" });
+    expect(apurarParticipante(pontual, ana(0), dados())).toMatchObject({ atingida: true, premioCentavos: 10000 });
+    expect(apurarParticipante(pontual, ana(0), dados({ indicadores: { pontualidade: 1 } }))).toMatchObject({ atingida: false, premioCentavos: 0 });
+  });
+
+  it("em Férias, reduz o início das Faixas ou o Prêmio; o Período todo de Férias não paga", () => {
+    const metade = { dias: 15, diasPeriodo: 30 };
+    const inteiro = { dias: 30, diasPeriodo: 30 };
+    expect(apurarParticipante({ ...quantidade, emFerias: "alvo" }, ana(null), vendas(10), metade).premioCentavos).toBe(12000);
+    expect(apurarParticipante({ ...quantidade, emFerias: "alvo" }, ana(null), vendas(0), inteiro).premioCentavos).toBe(0);
+    const pontual = tipo({ indicador: "pontualidade", emFerias: "premio" });
+    expect(apurarParticipante(pontual, ana(0), dados(), metade)).toMatchObject({ alvo: 0, premioCentavos: 5000 });
+    expect(apurarParticipante(pontual, ana(0), dados(), inteiro).premioCentavos).toBe(0);
+    expect(apurarParticipante(tipo({ indicador: "pontualidade" }), ana(0), dados(), metade).premioCentavos).toBe(10000);
+  });
+});
+
 describe("total de Prêmios por Colaborador", () => {
   it("soma os Prêmios de todas as Metas e lista os descritivos ganhos", () => {
     const linhas = [

@@ -17,19 +17,29 @@ import { Switch } from "@platform/ui/components/switch";
 import { useUi } from "@platform/ui/imperative/provider";
 import { WindowActions, WindowCancelButton, useWindow } from "@platform/ui/imperative/use-window";
 import { apiFetch } from "@platform/ui/lib/api";
-import { INDICADORES, comUnidade, formatarValor, indicadorPorId, valorNoAtingimento, type Indicador, type IndicadorId } from "./indicadores";
+import { AlvoInput } from "./alvo-input";
+import { INDICADORES, comUnidade, formatarValor, indicadorPorId, nomeDoAlvo, valorNoAtingimento, type Indicador, type IndicadorId } from "./indicadores";
 import { ListaProdutosCampo } from "./lista-produtos-campo";
 import {
+  AJUSTE_FERIAS_LABEL,
   EXIBICAO_LABEL,
   EntradaLista,
   REGRA_LABEL,
   UNIDADES_LISTA,
   UNIDADE_LISTA_LABEL,
+  ajustesFeriasPermitidos,
   descreverPremio,
+  faixasDoIndicador,
+  faixasPorValor,
   indicadorDoTipo,
+  nomeFaixaPorValor,
+  pontoDaFaixa,
   problemaNoCampo,
+  regrasDoIndicador,
   temLista,
+  type AjusteFerias,
   type CampoDoTipo,
+  type FaixaPor,
   type ProblemaDoTipo,
   type UnidadeLista,
   type DadosTipoMeta, type Exibicao, type RegraPremio, type TipoMeta, type TipoRegra } from "./tipos-meta";
@@ -38,7 +48,7 @@ import { API, json } from "./inovafarma-api";
 export const BASE = `${API}/metas/tipos`;
 
 /** Como a API devolve o Tipo de Meta: com a prévia do Prêmio e se já tem Metas em algum Período. */
-export type TipoMetaComPremio = TipoMeta & { premio: string; temMetas?: boolean };
+export type TipoMetaComPremio = TipoMeta & { premio: string; temMetas?: boolean; periodosAbertos?: string[] };
 
 
 /** Indicadores de valor vendido em R$, base do Percentual. */
@@ -58,8 +68,7 @@ const podeSemAlvo = (indicador: IndicadorId, unidadeLista: UnidadeLista) => Bool
 
 /** "Calcular sobre" começa no próprio Indicador quando ele é em R$; senão, vazio. */
 const baseInicial = (indicador: IndicadorId, unidadeLista: UnidadeLista): IndicadorId | "" => (podeSemAlvo(indicador, unidadeLista) ? indicador : "");
-const padraoProporcionalFerias = (indicador: IndicadorId): boolean =>
-  indicadorPorId(indicador).unidade !== "percentual" && indicador !== "ticket-medio" && indicador !== "avaliacoes" && indicador !== "pontualidade";
+const padraoEmFerias = (indicador: Indicador): AjusteFerias => (indicador.acumula ? "alvo" : "nenhum");
 
 const schema = z.object({
   nome: z.string().trim().min(1, "Informe o nome do Tipo de Meta.").max(80, "O nome deve ter no máximo 80 caracteres."),
@@ -72,8 +81,10 @@ const schema = z.object({
   valor: z.number(),
   gatilho: z.string(),
   teto: z.string(),
+  faixaPor: z.string() as z.ZodType<FaixaPor, FaixaPor>,
+  /** `ponto`: início da Faixa na unidade do Indicador (R$ em centavos), quando "Faixa por" não é % Atingido. */
   /** `percentual`: % do Prêmio nas Faixas em % do Prêmio; vazio paga o próprio % Atingido. */
-  faixas: z.array(z.object({ atingimento: z.string(), valor: z.number(), percentual: z.string() })),
+  faixas: z.array(z.object({ atingimento: z.string(), ponto: z.number().nullable(), valor: z.number(), percentual: z.string() })),
   percentual: z.string(),
   /** Vazio enquanto o gestor não escolhe a base do Percentual. */
   indicadorBase: z.string() as z.ZodType<IndicadorId | "", IndicadorId | "">,
@@ -85,7 +96,7 @@ const schema = z.object({
   /** Entradas da Lista de Produtos (só no Indicador Lista de Produtos). */
   entradas: z.array(EntradaLista),
   unidadeLista: z.enum(UNIDADES_LISTA),
-  proporcionalFerias: z.boolean(),
+  emFerias: z.string() as z.ZodType<AjusteFerias, AjusteFerias>,
   ativo: z.boolean(),
 });
 type Valores = z.infer<typeof schema>;
@@ -93,33 +104,31 @@ type Valores = z.infer<typeof schema>;
 const centavos = (reais: number) => Math.round(reais * 100);
 const numeroOuNull = (v: string) => (v.trim() === "" ? null : Number(v.replace(",", ".")));
 
-/** Opções de regra que fazem sentido para o Indicador (sem Proporcional quando menor é melhor). */
-export function regrasPermitidas(indicador: IndicadorId, semAlvo: boolean): TipoRegra[] {
-  if (indicador === "avaliacoes") return ["saldo"];
-  if (semAlvo) return ["percentual"];
-  const regras: TipoRegra[] = ["fixo", "proporcional", "faixas", "faixasPercentuais", "percentual", "descritivo"];
-  return indicadorPorId(indicador).direcao === "menor" ? regras.filter((r) => r !== "proporcional") : regras;
-}
-
 const exibicoesPermitidas = (semAlvo: boolean): Exibicao[] => (semAlvo ? ["progresso"] : ["atingida", "progresso"]);
 
-const temAlvoPadrao = (semAlvo: boolean) => !semAlvo;
+const usaFaixas = (regra: TipoRegra) => regra === "faixas" || regra === "faixasPercentuais";
+/** Sem Alvo e nas Faixas pelo valor do Indicador (que já são os Alvos) não há Alvo padrão. */
+const temAlvoPadrao = (v: Pick<Valores, "semAlvo" | "regraTipo" | "faixaPor">) => !v.semAlvo && !(usaFaixas(v.regraTipo) && v.faixaPor === "valor");
 
 function regraDe(v: Valores): RegraPremio {
+  const por = v.faixaPor === "valor" ? { por: "valor" as const } : {};
+  /** Em branco vira -1, que não é um ponto válido: zero é (nenhuma ocorrência). */
+  const inicio = (f: Valores["faixas"][number]) => (v.faixaPor === "valor" ? (f.ponto ?? -1) : Number(f.atingimento.replace(",", ".")) || 0);
   switch (v.regraTipo) {
     case "fixo":
       return { tipo: "fixo", valorCentavos: centavos(v.valor) };
     case "proporcional":
       return { tipo: "proporcional", valorCentavos: centavos(v.valor), gatilho: numeroOuNull(v.gatilho), teto: numeroOuNull(v.teto) };
     case "faixas":
-      return { tipo: "faixas", faixas: v.faixas.map((f) => ({ atingimento: Number(f.atingimento.replace(",", ".")) || 0, valorCentavos: centavos(f.valor) })) };
+      return { tipo: "faixas", ...por, faixas: v.faixas.map((f) => ({ atingimento: inicio(f), valorCentavos: centavos(f.valor) })) };
     case "faixasPercentuais":
       return {
         tipo: "faixasPercentuais",
+        ...por,
         valorCentavos: centavos(v.valor),
         faixas: v.faixas.map((f) => {
-          const atingimento = Number(f.atingimento.replace(",", ".")) || 0;
-          return { atingimento, percentual: numeroOuNull(f.percentual) ?? atingimento };
+          const atingimento = inicio(f);
+          return { atingimento, percentual: numeroOuNull(f.percentual) ?? (v.faixaPor === "valor" ? 0 : atingimento) };
         }),
       };
     case "percentual":
@@ -134,7 +143,7 @@ function regraDe(v: Valores): RegraPremio {
 /** Os valores do formulário no formato da API. */
 export function dadosDe(v: Valores): DadosTipoMeta {
   const emReais = indicadorDe(v.indicador, v.unidadeLista).unidade === "reais";
-  const alvo = !temAlvoPadrao(v.semAlvo) ? null : typeof v.alvoPadrao === "number" ? (v.alvoPadrao > 0 ? v.alvoPadrao : null) : numeroOuNull(v.alvoPadrao);
+  const alvo = !temAlvoPadrao(v) ? null : typeof v.alvoPadrao === "number" ? (v.alvoPadrao > 0 ? v.alvoPadrao : null) : numeroOuNull(v.alvoPadrao);
   return {
     nome: v.nome.trim(),
     indicador: v.indicador,
@@ -144,7 +153,7 @@ export function dadosDe(v: Valores): DadosTipoMeta {
     regra: regraDe(v),
     alvoPadrao: alvo === null ? null : emReais ? centavos(alvo) : alvo,
     lista: temLista(v.indicador) && v.entradas.length > 0 ? { entradas: v.entradas, unidade: v.unidadeLista } : null,
-    proporcionalFerias: !v.semAlvo && v.proporcionalFerias,
+    emFerias: v.semAlvo ? "nenhum" : v.emFerias,
     ativo: v.ativo,
   };
 }
@@ -157,6 +166,8 @@ function problemaDoFormulario(v: Valores, dados: DadosTipoMeta): ProblemaDoTipo 
     return { campo: "regra", mensagem: "Informe a descrição do Prêmio." };
   return problemaNoCampo(dados);
 }
+
+const inicioDaFaixa = (r: RegraPremio, ponto: number) => (faixasPorValor(r) ? { atingimento: "", ponto } : { atingimento: String(ponto), ponto: null });
 
 function iniciais(tipo?: TipoMeta): Valores {
   const r = tipo?.regra;
@@ -173,20 +184,21 @@ function iniciais(tipo?: TipoMeta): Valores {
     valor: r && (r.tipo === "fixo" || r.tipo === "proporcional" || r.tipo === "faixasPercentuais") ? r.valorCentavos / 100 : 0,
     gatilho: r?.tipo === "proporcional" && r.gatilho !== null ? String(r.gatilho) : "",
     teto: r?.tipo === "proporcional" && r.teto !== null ? String(r.teto) : "",
+    faixaPor: r && faixasPorValor(r) ? "valor" : "atingimento",
     faixas:
       r?.tipo === "faixas"
-        ? r.faixas.map((f) => ({ atingimento: String(f.atingimento), valor: f.valorCentavos / 100, percentual: "" }))
+        ? r.faixas.map((f) => ({ ...inicioDaFaixa(r, f.atingimento), valor: f.valorCentavos / 100, percentual: "" }))
         : r?.tipo === "faixasPercentuais"
-          ? r.faixas.map((f) => ({ atingimento: String(f.atingimento), valor: 0, percentual: f.percentual === f.atingimento ? "" : String(f.percentual) }))
-          : [{ atingimento: "100", valor: 0, percentual: "" }],
+          ? r.faixas.map((f) => ({ ...inicioDaFaixa(r, f.atingimento), valor: 0, percentual: !faixasPorValor(r) && f.percentual === f.atingimento ? "" : String(f.percentual) }))
+          : [{ atingimento: "100", ponto: null, valor: 0, percentual: "" }],
     percentual: r?.tipo === "percentual" ? String(r.percentual) : "",
     indicadorBase: r?.tipo === "percentual" ? r.indicadorBase : baseInicial(indicador, unidadeLista),
-    soSeAtingir: r?.tipo === "percentual" ? r.soSeAtingir : true,
+    soSeAtingir: r?.tipo === "percentual" && !tipo?.semAlvo ? r.soSeAtingir : true,
     descricao: r?.tipo === "descritivo" ? r.descricao : "",
     alvoPadrao: tipo?.alvoPadrao == null ? "" : emReais ? tipo.alvoPadrao / 100 : String(tipo.alvoPadrao),
     entradas: tipo?.lista?.entradas ?? [],
     unidadeLista,
-    proporcionalFerias: tipo ? (tipo.proporcionalFerias ?? false) : padraoProporcionalFerias(indicador),
+    emFerias: tipo ? (tipo.emFerias ?? "nenhum") : padraoEmFerias(indicadorDe(indicador, unidadeLista)),
     ativo: tipo?.ativo ?? true,
   };
 }
@@ -211,7 +223,9 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
   const v = useWatch({ control: form.control }) as Valores;
   const indicador = indicadorDe(v.indicador, v.unidadeLista);
   const avaliacoes = v.indicador === "avaliacoes";
-  const regras = regrasPermitidas(v.indicador, v.semAlvo);
+  const regras = regrasDoIndicador(indicador, v.semAlvo);
+  const porValor = v.faixaPor === "valor";
+  const ajustesFerias = ajustesFeriasPermitidos(indicador, v.semAlvo, v.regraTipo);
   const exibicoes = exibicoesPermitidas(v.semAlvo);
   const [tentouSalvar, setTentouSalvar] = useState(false);
   const dados = dadosDe(v);
@@ -236,15 +250,35 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
       antesDoSemAlvo.current = null;
     }
     if (semAlvo !== estava) form.setValue("semAlvo", semAlvo, { shouldDirty: true });
-    const permitidas = regrasPermitidas(indicadorId, semAlvo);
+    const medido = indicadorDe(indicadorId, form.getValues("unidadeLista"));
+    const permitidas = regrasDoIndicador(medido, semAlvo);
     const primeiraRegra = permitidas[0];
     if (primeiraRegra !== undefined && !permitidas.includes(form.getValues("regraTipo"))) form.setValue("regraTipo", primeiraRegra, { shouldDirty: true });
     const exib = exibicoesPermitidas(semAlvo);
     const primeiraExibicao = exib[0];
     if (primeiraExibicao !== undefined && !exib.includes(form.getValues("exibicao"))) form.setValue("exibicao", primeiraExibicao, { shouldDirty: true });
-    if (!tipo && !form.getFieldState("proporcionalFerias").isDirty) {
-      form.setValue("proporcionalFerias", padraoProporcionalFerias(indicadorId));
-    }
+    const modos = faixasDoIndicador(medido);
+    if (modos[0] !== undefined && !modos.includes(form.getValues("faixaPor"))) trocarFaixaPor(modos[0]);
+    if (!tipo && !form.getFieldState("emFerias").isDirty) form.setValue("emFerias", padraoEmFerias(medido));
+    ajustarFerias(medido);
+  };
+
+  /** Tira o ajuste de Férias que o Indicador ou a Regra não aceita mais. */
+  const ajustarFerias = (medido: Indicador) => {
+    if (!ajustesFeriasPermitidos(medido, form.getValues("semAlvo"), form.getValues("regraTipo")).includes(form.getValues("emFerias")))
+      form.setValue("emFerias", "nenhum", { shouldDirty: true });
+  };
+
+  /** Os inícios das Faixas recomeçam: um % Atingido não vale como quantidade, nem uma unidade como outra. */
+  const limparInicios = () =>
+    form.setValue(
+      "faixas",
+      form.getValues("faixas").map((f) => ({ ...f, atingimento: "", ponto: null })),
+      { shouldDirty: true },
+    );
+  const trocarFaixaPor = (por: FaixaPor) => {
+    form.setValue("faixaPor", por, { shouldDirty: true });
+    limparInicios();
   };
 
   const onSubmit = async (valores: Valores) => {
@@ -275,8 +309,8 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
     if (dados.alvoPadrao === null || pct === null || !Number.isFinite(pct) || pct <= 0) return null;
     const valor = valorNoAtingimento(indicador, dados.alvoPadrao, pct);
     return indicador.substantivo
-      ? `= ${formatarValor(indicador, valor)} ${indicador.substantivo} com o Alvo padrão de ${formatarValor(indicador, dados.alvoPadrao)}`
-      : `= ${comUnidade(indicador, valor)} com o Alvo padrão de ${comUnidade(indicador, dados.alvoPadrao)}`;
+      ? `= ${formatarValor(indicador, valor)} ${indicador.substantivo} com o ${nomeDoAlvo(indicador)} padrão de ${formatarValor(indicador, dados.alvoPadrao)}`
+      : `= ${comUnidade(indicador, valor)} com o ${nomeDoAlvo(indicador)} padrão de ${comUnidade(indicador, dados.alvoPadrao)}`;
   };
 
   /** O problema que impede salvar, ao lado do campo a que se refere, depois da primeira tentativa de salvar. */
@@ -326,7 +360,7 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
     />
   );
 
-  const alvoLabel = avaliacoes ? "Valor inicial (opcional)" : "Alvo padrão (opcional)";
+  const alvoLabel = avaliacoes ? "Valor inicial" : `${nomeDoAlvo(indicador)} padrão`;
 
   const nomeCampo = (
     <FormField
@@ -357,6 +391,7 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
             onValueChange={(id) => {
               if (!id) return;
               field.onChange(id);
+              if (form.getValues("faixaPor") === "valor") limparInicios();
               form.setValue("indicadorBase", baseInicial(id as IndicadorId, form.getValues("unidadeLista")), { shouldDirty: true });
               ajustar(id as IndicadorId, form.getValues("semAlvo"));
             }}
@@ -410,6 +445,7 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
   const trocarUnidade = (unidade: UnidadeLista) => {
     form.setValue("unidadeLista", unidade, { shouldDirty: true });
     form.setValue("alvoPadrao", "", { shouldDirty: true });
+    if (form.getValues("faixaPor") === "valor") limparInicios();
     const base = form.getValues("indicadorBase");
     const propria = form.getValues("indicador");
     if (unidade === "reais" && base === "") form.setValue("indicadorBase", propria, { shouldDirty: true });
@@ -465,7 +501,7 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
     />
   );
 
-  const alvoCampo = temAlvoPadrao(v.semAlvo) && (
+  const alvoCampo = temAlvoPadrao(v) && (
     <FormField
       control={form.control}
       name="alvoPadrao"
@@ -479,13 +515,13 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
               <InputGroup>
                 <InputGroupInput inputMode="decimal" value={String(field.value)} onChange={field.onChange} aria-label={alvoLabel} />
                 <InputGroupAddon align="inline-end">
-                  <InputGroupText>{indicador.unidade === "percentual" ? "%" : "un."}</InputGroupText>
+                  <InputGroupText>{indicador.unidade === "percentual" ? "%" : (indicador.substantivo ?? "un.")}</InputGroupText>
                 </InputGroupAddon>
               </InputGroup>
             )}
           </FormControl>
           <FormDescription>
-            {avaliacoes ? "Valor com que cada Participante começa o Período." : "Alvo com que cada Participante entra na Meta; dá para mudar por Participante em Montar Metas."}
+            {avaliacoes ? "Opcional. Valor com que cada Participante começa o Período." : `Opcional. ${nomeDoAlvo(indicador)} com que cada Participante entra na Meta; dá para mudar por Participante em Montar Metas.`}
           </FormDescription>
           {erroEm("alvoPadrao")}
           <FormMessage />
@@ -558,7 +594,14 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
       render={({ field }) => (
         <FormItem>
           <FormLabel>Regra do Prêmio</FormLabel>
-          <Select value={field.value} onValueChange={(r) => r && field.onChange(r)}>
+          <Select
+            value={field.value}
+            onValueChange={(r) => {
+              if (!r) return;
+              field.onChange(r);
+              ajustarFerias(indicador);
+            }}
+          >
             <FormControl>
               <SelectTrigger aria-label="Regra do Prêmio">
                 <SelectValue>{(r: TipoRegra) => REGRA_LABEL[r]}</SelectValue>
@@ -578,13 +621,56 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
     />
   );
 
+  const modosFaixa = faixasDoIndicador(indicador);
+  const nomeFaixaPor = (por: FaixaPor) => (por === "valor" ? nomeFaixaPorValor(indicador) : "% Atingido");
+  const faixaPorCampo = (modosFaixa.length > 1 || !modosFaixa.includes(v.faixaPor)) && (
+    <FormField
+      control={form.control}
+      name="faixaPor"
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>Faixa por</FormLabel>
+          <Select value={field.value} onValueChange={(por) => por && por !== field.value && trocarFaixaPor(por as FaixaPor)}>
+            <FormControl>
+              <SelectTrigger aria-label="Faixa por">
+                <SelectValue>{(por: FaixaPor) => nomeFaixaPor(por)}</SelectValue>
+              </SelectTrigger>
+            </FormControl>
+            <SelectContent>
+              {modosFaixa.map((por) => (
+                <SelectItem key={por} value={por}>
+                  {nomeFaixaPor(por)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {porValor && <FormDescription>As Faixas já são os Alvos, iguais para todos; só a melhor Faixa alcançada paga.</FormDescription>}
+        </FormItem>
+      )}
+    />
+  );
+
   const emPercentual = v.regraTipo === "faixasPercentuais";
+  /** Embaixo da Faixa, o início dela em palavras. */
+  const legendaDaFaixa = (f: Valores["faixas"][number] | undefined) =>
+    porValor ? (f?.ponto == null ? null : `${pontoDaFaixa(indicador, f.ponto)}${indicador.substantivo ? ` ${indicador.substantivo}` : ""}`) : equivalente(f?.atingimento);
   const faixasCampo = (
     <Stack gap="field">
-      <Label>{emPercentual ? "Faixas (% Atingido e % do Prêmio)" : "Faixas (% Atingido e Prêmio)"}</Label>
+      <Label>{`${nomeFaixaPor(v.faixaPor)} e ${emPercentual ? "% do Prêmio" : "Prêmio"} de cada Faixa`}</Label>
       {faixas.fields.map((f, i) => (
         <Stack key={f.id} gap="tight">
           <Stack direction="row" gap="field" align="end">
+            {porValor ? (
+              <FormField
+                control={form.control}
+                name={`faixas.${i}.ponto`}
+                render={({ field }) => (
+                  <FormItem>
+                    <AlvoInput indicador={indicador} valor={field.value} onChange={field.onChange} label={`${nomeFaixaPor("valor")} da Faixa ${i + 1}`} />
+                  </FormItem>
+                )}
+              />
+            ) : (
             <FormField
               control={form.control}
               name={`faixas.${i}.atingimento`}
@@ -601,6 +687,7 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
                 </FormItem>
               )}
             />
+            )}
             {emPercentual ? (
               <FormField
                 control={form.control}
@@ -609,7 +696,7 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
                   <FormItem>
                     <FormControl>
                       <InputGroup>
-                        <InputGroupInput inputMode="decimal" placeholder={v.faixas[i]?.atingimento ?? ""} aria-label={`% do Prêmio da Faixa ${i + 1}`} {...field} />
+                        <InputGroupInput inputMode="decimal" placeholder={porValor ? "" : (v.faixas[i]?.atingimento ?? "")} aria-label={`% do Prêmio da Faixa ${i + 1}`} {...field} />
                         <InputGroupAddon align="inline-end">
                           <InputGroupText>% do Prêmio</InputGroupText>
                         </InputGroupAddon>
@@ -643,15 +730,15 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
               <Trash2 />
             </Button>
           </Stack>
-          {equivalente(v.faixas[i]?.atingimento) && (
+          {legendaDaFaixa(v.faixas[i]) && (
             <Text variant="caption" tone="muted">
-              {equivalente(v.faixas[i]?.atingimento)}
+              {legendaDaFaixa(v.faixas[i])}
             </Text>
           )}
         </Stack>
       ))}
       {erroEm("faixas")}
-      <Button type="button" variant="outline" onClick={() => faixas.append({ atingimento: "", valor: 0, percentual: "" })}>
+      <Button type="button" variant="outline" onClick={() => faixas.append({ atingimento: "", ponto: null, valor: 0, percentual: "" })}>
         <Plus />
         Adicionar Faixa
       </Button>
@@ -688,7 +775,8 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
           )}
         />
       )}
-      {!v.semAlvo && (
+      {/* Só num Tipo de Meta antigo que paga sem atingir: com Alvo, o Percentual depende de atingir. */}
+      {!v.semAlvo && !inicial.current.soSeAtingir && (
         <FormField
           control={form.control}
           name="soSeAtingir"
@@ -698,6 +786,7 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
               <FormControl>
                 <Switch checked={field.value} onCheckedChange={field.onChange} aria-label="Só paga se atingir o Alvo" />
               </FormControl>
+              {erroEm("soSeAtingir")}
             </FormItem>
           )}
         />
@@ -720,16 +809,29 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
                   {indicadorCampo}
                   {semAlvoCampo}
                   {alvoCampo}
-                  {temAlvoPadrao(v.semAlvo) && (
+                  {(ajustesFerias.length > 1 || !ajustesFerias.includes(v.emFerias)) && (
                     <FormField
                       control={form.control}
-                      name="proporcionalFerias"
+                      name="emFerias"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Reduzir Alvo proporcionalmente em Férias</FormLabel>
-                          <FormControl>
-                            <Switch checked={field.value} onCheckedChange={field.onChange} aria-label="Reduzir Alvo proporcionalmente em Férias" />
-                          </FormControl>
+                          <FormLabel>Em Férias</FormLabel>
+                          <Select value={field.value} onValueChange={(a) => a && field.onChange(a)}>
+                            <FormControl>
+                              <SelectTrigger aria-label="Em Férias">
+                                <SelectValue>{(a: AjusteFerias) => AJUSTE_FERIAS_LABEL[a]}</SelectValue>
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {ajustesFerias.map((a) => (
+                                <SelectItem key={a} value={a}>
+                                  {AJUSTE_FERIAS_LABEL[a]}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormDescription>Reduz na proporção dos dias de Férias do Colaborador no Período.</FormDescription>
+                          {erroEm("emFerias")}
                         </FormItem>
                       )}
                     />
@@ -755,10 +857,11 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
                       {percentualCampo("teto", "Teto (% Atingido, opcional)", true)}
                     </>
                   )}
+                  {usaFaixas(v.regraTipo) && faixaPorCampo}
                   {v.regraTipo === "faixas" && faixasCampo}
                   {v.regraTipo === "faixasPercentuais" && (
                     <>
-                      {valorCampo("Prêmio a 100% atingido")}
+                      {valorCampo(porValor ? "Prêmio cheio" : "Prêmio a 100% atingido")}
                       {faixasCampo}
                     </>
                   )}

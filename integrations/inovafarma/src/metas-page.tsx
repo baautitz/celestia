@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pencil, Plus, MoreHorizontal } from "lucide-react";
+import { Pencil, Plus, MoreHorizontal, Trash2 } from "lucide-react";
 import { Badge } from "@platform/ui/components/badge";
 import { Button } from "@platform/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@platform/ui/components/dropdown-menu";
@@ -16,7 +16,7 @@ import { formatarValor, indicadorPorId } from "./indicadores";
 import { MinhasMetas } from "./minhas-metas-tab";
 import { MontarMetas, type LojaMetas } from "./montar-metas-tab";
 import type { Periodo } from "./periodos";
-import { EXIBICAO_LABEL, indicadorDoTipo } from "./tipos-meta";
+import { EXIBICAO_LABEL, faixasPorValor, indicadorDoTipo } from "./tipos-meta";
 import { BASE, TipoMetaWindow, type TipoMetaComPremio, type TipoMetaSalvo } from "./tipo-meta-window";
 import { API } from "./inovafarma-api";
 import { useLatestFetch } from "./use-latest-fetch";
@@ -64,6 +64,24 @@ function TiposDeMeta() {
     });
   };
 
+  const remover = async (tipo: TipoMetaComPremio) => {
+    const abertos = tipo.periodosAbertos ?? [];
+    const ok = await windows.confirm({
+      title: "Remover Tipo de Meta",
+      description: `Remover o Tipo de Meta "${tipo.nome}"?${abertos.length > 0 ? ` As Metas dele em ${abertos.join(", ")} também saem, com os Participantes e os Alvos.` : ""}`,
+      confirmLabel: "Remover",
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await apiFetch(`${BASE}/${tipo.id}?version=${tipo.version}`, { method: "DELETE" });
+      feedback.notify({ type: "success", title: "Tipo de Meta removido." });
+    } catch (err: unknown) {
+      feedback.notifyError(err instanceof Error ? err : new Error("Erro ao remover o Tipo de Meta."));
+    }
+    void carregar();
+  };
+
   const colunas: DataTableColumn<TipoMetaComPremio>[] = [
     { key: "nome", label: "Tipo de Meta", value: (t) => t.nome, searchable: true, sortable: true, mobileRole: "primary" },
     { key: "indicador", label: "Indicador", value: (t) => indicadorPorId(t.indicador).nome, searchable: true, sortable: true },
@@ -72,7 +90,7 @@ function TiposDeMeta() {
     {
       key: "alvoPadrao",
       label: "Alvo padrão",
-      value: (t) => (t.semAlvo ? "Sem Alvo" : t.alvoPadrao === null ? "" : formatarValor(indicadorDoTipo(t), t.alvoPadrao)),
+      value: (t) => (t.semAlvo ? "Sem Alvo" : faixasPorValor(t.regra) ? "Nas Faixas" : t.alvoPadrao === null ? "" : formatarValor(indicadorDoTipo(t), t.alvoPadrao)),
     },
     {
       key: "ativo",
@@ -117,9 +135,14 @@ function TiposDeMeta() {
         emptyMessage="Nenhum Tipo de Meta cadastrado."
         search={{ placeholder: "Buscar Tipo de Meta ou Indicador" }}
         rowActions={(t) => (
-          <Button size="icon" variant="outline" aria-label={`Alterar Tipo de Meta ${t.nome}`} onClick={() => void abrir(t)}>
-            <Pencil />
-          </Button>
+          <Stack direction="row" gap="tight">
+            <Button size="icon" variant="outline" aria-label={`Alterar Tipo de Meta ${t.nome}`} onClick={() => void abrir(t)}>
+              <Pencil />
+            </Button>
+            <Button size="icon" variant="outline" tone="destructive" aria-label={`Remover Tipo de Meta ${t.nome}`} onClick={() => void remover(t)}>
+              <Trash2 />
+            </Button>
+          </Stack>
         )}
       />
     </Stack>

@@ -54,11 +54,11 @@ export function diasFeriasNoPeriodo(
 
 /**
  * Reduz o Alvo proporcionalmente aos dias trabalhados no Período: `alvo * (diasPeriodo - diasFerias) / diasPeriodo`.
- * Arredonda para inteiro quando a unidade é `quantidade` ou `reais` (em centavos).
+ * Arredonda para inteiro quando a unidade é `quantidade` ou `reais` (em centavos); só chega a zero com Férias o Período todo.
  */
 export function alvoComFerias(alvo: number, indicador: Pick<Indicador, "unidade">, diasFerias: number, diasPeriodo: number): number {
-  if (diasFerias <= 0 || diasPeriodo <= 0) return alvo;
+  if (alvo <= 0 || diasFerias <= 0 || diasPeriodo <= 0) return alvo;
   if (diasFerias >= diasPeriodo) return 0;
   const bruto = (alvo * (diasPeriodo - diasFerias)) / diasPeriodo;
-  return indicador.unidade === "percentual" ? Math.round(bruto * 100) / 100 : Math.round(bruto);
+  return indicador.unidade === "percentual" ? Math.round(bruto * 100) / 100 : Math.max(1, Math.round(bruto));
 }

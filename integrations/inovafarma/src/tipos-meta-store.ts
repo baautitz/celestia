@@ -9,6 +9,8 @@ export interface TipoMetaStore {
   criar(dados: DadosTipoMeta): Promise<TipoMeta>;
   /** Compare-and-set pela `version`; null se o Tipo de Meta mudou ou sumiu. Lança `NomeDuplicadoError` como `criar`. */
   atualizar(id: string, dados: DadosTipoMeta, expectedVersion: number): Promise<TipoMeta | null>;
+  /** Compare-and-set pela `version`; false se o Tipo de Meta mudou, sumiu ou ainda tem Metas. */
+  excluir(id: string, expectedVersion: number): Promise<boolean>;
 }
 
 export const novoIdTipoMeta = (): string => `tme_${randomUUID()}`;
@@ -27,7 +29,7 @@ export class MemoryTipoMetaStore implements TipoMetaStore {
   async criar(dados: DadosTipoMeta): Promise<TipoMeta> {
     this.garantirNomeUnico(dados.nome);
     const agora = new Date().toISOString();
-    const tipo = { ...dados, proporcionalFerias: dados.proporcionalFerias ?? false, id: novoIdTipoMeta(), version: 1, criadoEm: agora, atualizadoEm: agora };
+    const tipo = { ...dados, emFerias: dados.emFerias ?? "nenhum", id: novoIdTipoMeta(), version: 1, criadoEm: agora, atualizadoEm: agora };
     this.tipos.set(tipo.id, tipo);
     return tipo;
   }
@@ -36,9 +38,13 @@ export class MemoryTipoMetaStore implements TipoMetaStore {
     const atual = this.tipos.get(id);
     if (!atual || atual.version !== expectedVersion) return null;
     this.garantirNomeUnico(dados.nome, id);
-    const atualizado = { ...atual, ...dados, proporcionalFerias: dados.proporcionalFerias ?? false, version: atual.version + 1, atualizadoEm: new Date().toISOString() };
+    const atualizado = { ...atual, ...dados, emFerias: dados.emFerias ?? "nenhum", version: atual.version + 1, atualizadoEm: new Date().toISOString() };
     this.tipos.set(id, atualizado);
     return atualizado;
+  }
+
+  async excluir(id: string, expectedVersion: number): Promise<boolean> {
+    return this.tipos.get(id)?.version === expectedVersion && this.tipos.delete(id);
   }
 
   private garantirNomeUnico(nome: string, id?: string): void {

@@ -119,7 +119,7 @@ export const INOVAFARMA_PERMISSIONS = definePermissions("inovafarma", {
   },
   "tipos-meta:manage": {
     label: "Metas: Gerenciar Tipos de Meta",
-    description: "Permite cadastrar, alterar, ativar e desativar os Tipos de Meta e aplicar o Alvo padrão às Metas dos Períodos abertos.",
+    description: "Permite cadastrar, alterar, ativar, desativar e remover os Tipos de Meta e aplicar o Alvo padrão às Metas dos Períodos abertos.",
     deniedMessage: "Acesso negado: o usuário não possui permissão para gerenciar os Tipos de Meta.",
   },
   "metas:manage": {

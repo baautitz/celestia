@@ -5,10 +5,11 @@ import { APURACAO_ACTIONS, APURACAO_PLUGIN, APURACAO_TARGET, type AtributosConge
 import { apurarParticipante, totaisPorColaborador, type DadosColaborador } from "./apuracao.js";
 import type { ApuracaoPeriodo, ApuracaoStore, ComissoesPorColaborador, MetaApurada } from "./apuracao-store.js";
 import type { AvaliacaoStore } from "./avaliacoes-store.js";
-import { alvoComFerias, diasFeriasNoPeriodo, diasInclusivos } from "./ferias.js";
+import { diasFeriasNoPeriodo, diasInclusivos } from "./ferias.js";
 import type { Ferias, FeriasStore } from "./ferias-store.js";
 import type { PontualidadeStore } from "./pontualidade-store.js";
 import { comissoesSql, desempenhoSql } from "./desempenho-vendas.js";
+import { horaDoErp } from "./baixas-da-loja.js";
 import type { IndicadorId } from "./indicadores.js";
 import { listaSql, type LinhaLista } from "./lista-produtos.js";
 import { ator, CodigoEmTexto, ERP_INDISPONIVEL, erroDoErp, PERIODO_NAO_ENCONTRADO, recusaDeValidacao, SEM_CONEXAO, vinculoDoUsuario, type AuthContext, type ErpQuery } from "./metas-comum.js";
@@ -23,7 +24,7 @@ import { baixaPublica, baixasDoPeriodo, type BaixasDoPeriodoDeps } from "./baixa
 import type { EstoquePreVencidoStore } from "./estoque-pre-vencidos-store.js";
 import type { BaixasCongeladasStore } from "./baixas-congeladas-store.js";
 import type { CorrecaoBaixaStore } from "./correcoes-baixa-store.js";
-import { descreverPremio, indicadorDoTipo, temLista, type TipoMeta } from "./tipos-meta.js";
+import { descreverPremio, temLista, type TipoMeta } from "./tipos-meta.js";
 import type { TipoMetaStore } from "./tipos-meta-store.js";
 import { atorDoEvento, pendentesDoFechamento, periodoDoPayload } from "./pendentes-do-fechamento.js";
 import { vinculoDesfeito, type VinculoStore } from "./vinculo-store.js";
@@ -209,7 +210,7 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
     const indicadores = new Set<IndicadorId>(doPeriodo.flatMap(({ tipo }) => (tipo.regra.tipo === "percentual" ? [tipo.indicador, tipo.regra.indicadorBase] : [tipo.indicador])));
     const tiposLista = doPeriodo.flatMap(({ tipo }) => (temLista(tipo.indicador) ? [tipo] : []));
     const { dados, listas } = await dadosDoPeriodo(periodo, indicadores, tiposLista);
-    const usaFerias = Boolean(ferias && doPeriodo.some(({ tipo }) => tipo.proporcionalFerias && !tipo.semAlvo));
+    const usaFerias = Boolean(ferias && doPeriodo.some(({ tipo }) => (tipo.emFerias ?? "nenhum") !== "nenhum" && !tipo.semAlvo));
     const feriasPorColaborador = new Map<number, Ferias[]>();
     if (usaFerias && ferias) {
       for (const f of await ferias.listar()) {
@@ -228,13 +229,7 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
       const d = dados.get(codigo) ?? vazio;
       return temLista(tipo.indicador) ? { ...d, indicadores: { ...d.indicadores, "lista-produtos": listas.get(tipo.id)?.get(codigo) ?? 0 } } : d;
     };
-    const alvoAjustado = (tipo: TipoMeta, codigo: number, alvo: number | null): number | null => {
-      if (alvo === null || tipo.semAlvo || !tipo.proporcionalFerias || !usaFerias) return alvo;
-      const regs = feriasPorColaborador.get(codigo);
-      if (!regs?.length) return alvo;
-      const diasFerias = diasFeriasNoPeriodo(regs, periodo.startDate, periodo.endDate);
-      return alvoComFerias(alvo, indicadorDoTipo(tipo), diasFerias, diasPeriodo);
-    };
+    const feriasDe = (codigo: number) => ({ dias: diasFeriasNoPeriodo(feriasPorColaborador.get(codigo) ?? [], periodo.startDate, periodo.endDate), diasPeriodo });
     const apuradas: MetaApurada[] = ordenarMetas(
       doPeriodo.map(({ meta, tipo }) => ({ ...meta, tipo })),
     ).map((m) => ({
@@ -252,7 +247,7 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
       },
       participantes: m.participantes
         .filter((p) => !ativo || ativo.has(p.codigoColaborador))
-        .map((p) => apurarParticipante(m.tipo, { ...p, alvo: alvoAjustado(m.tipo, p.codigoColaborador, p.alvo) }, dadosDe(m.tipo, p.codigoColaborador))),
+        .map((p) => apurarParticipante(m.tipo, p, dadosDe(m.tipo, p.codigoColaborador), feriasDe(p.codigoColaborador))),
     }));
     // A Comissão de quem ficou inativo no ERP também sai, como as Metas dele.
     const comissoes = Object.fromEntries(Object.entries(await comissoesDoPeriodo(periodo)).filter(([codigo]) => !ativo || ativo.has(Number(codigo))));
@@ -463,13 +458,14 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
     }
     // O Período anterior, na mesma Meta (Tipo de Meta), cortado pela mesma Exibição.
     const anterior = await apuracaoAnterior(periodo, ator(c));
+    const aberto = resultado.congelada ? undefined : { periodo, hoje: horaDoErp(new Date().toISOString()).slice(0, 10) };
     const minhas = resultado.apuracao.metas.flatMap(({ metaId, tipo, participantes }) => {
       const meu = participantes.find((p) => p.codigoColaborador === codigo);
       if (!meu) return [];
       const antes = anterior.metas.find((m) => m.tipo.id === tipo.id);
       const meuAntes = antes?.participantes.find((p) => p.codigoColaborador === codigo);
       const cortado = meuAntes && antes ? minhaMeta(antes.metaId, tipo, meuAntes) : undefined;
-      const minha = { ...minhaMeta(metaId, tipo, meu), indicador: tipo.indicador, ...(cortado ? { anterior: { alvo: cortado.alvo, realizado: cortado.realizado, atingida: cortado.atingida } } : {}) };
+      const minha = { ...minhaMeta(metaId, tipo, meu, aberto), indicador: tipo.indicador, ...(cortado ? { anterior: { alvo: cortado.alvo, realizado: cortado.realizado, atingida: cortado.atingida } } : {}) };
       return [{ minha, indicador: tipo.indicador }];
     });
     // Quem tem Meta de Pré-vencidos vê as Baixas que formam o Realizado: venda, produto e quantidade.

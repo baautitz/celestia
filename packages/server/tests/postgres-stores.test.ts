@@ -19,6 +19,8 @@ import { CorrecaoDuplicadaError } from "../../../integrations/inovafarma/src/cor
 import { PostgresAvaliacaoStore } from "../../../integrations/inovafarma/src/postgres-avaliacao-store.js";
 import { PostgresFeriasStore } from "../../../integrations/inovafarma/src/postgres-ferias-store.js";
 import { PostgresPontualidadeStore } from "../../../integrations/inovafarma/src/postgres-pontualidade-store.js";
+import { PostgresTipoMetaStore } from "../../../integrations/inovafarma/src/postgres-tipos-meta-store.js";
+import { PostgresMetaStore } from "../../../integrations/inovafarma/src/postgres-meta-store.js";
 import { PostgresFuroEstoqueStore } from "../../../integrations/inovafarma/src/postgres-furo-estoque-store.js";
 import { PostgresLimitesStore } from "../../../integrations/inovafarma/src/postgres-pedidos-limites-store.js";
 import { RegraComValoresError, RegraInexistenteError } from "../../../integrations/inovafarma/src/pedidos-limites-store.js";
@@ -491,6 +493,32 @@ describe.skipIf(!dbTestsEnabled)("stores contra Postgres real", () => {
         expect(await pontualidade.listar({ periodoId: "p1", lojas: [1] })).toHaveLength(1);
         expect(await pontualidade.atualizar(p.id, { tipo: "falta", data: "2027-04-10", minutos: null, observacao: "Falta" }, 1)).toMatchObject({ tipo: "falta", version: 2 });
         expect(await pontualidade.excluir(p.id, 2)).toBe(true);
+      });
+    });
+
+    describe("Tipos de Meta", () => {
+      it("grava o ajuste de Férias e só remove com a version certa e sem Metas", async () => {
+        const tipos = new PostgresTipoMetaStore(db);
+        const metas = new PostgresMetaStore(db);
+        const tipo = await tipos.criar({
+          nome: "Pontualidade",
+          indicador: "pontualidade",
+          exibicao: "atingida",
+          mostrarPremio: true,
+          semAlvo: false,
+          regra: { tipo: "faixas", por: "valor", faixas: [{ atingimento: 0, valorCentavos: 10000 }] },
+          alvoPadrao: null,
+          lista: null,
+          emFerias: "premio",
+          ativo: true,
+        });
+        expect(await tipos.tipo(tipo.id)).toMatchObject({ emFerias: "premio", regra: { por: "valor" } });
+        const meta = defined(await metas.criar({ periodoId: "p", tipoId: tipo.id, participantes: [], excluidos: [] }), "meta");
+        expect(await tipos.excluir(tipo.id, tipo.version)).toBe(false);
+        await metas.excluir(meta.id, meta.version);
+        expect(await tipos.excluir(tipo.id, tipo.version + 1)).toBe(false);
+        expect(await tipos.excluir(tipo.id, tipo.version)).toBe(true);
+        expect(await tipos.tipo(tipo.id)).toBeNull();
       });
     });
 
