@@ -33,9 +33,9 @@ import { abbreviateName } from "@platform/ui/lib/abbreviate-name";
 import { apiFetch } from "@platform/ui/lib/api";
 import { AlvoInput, rotuloAlvo } from "./alvo-input";
 import { DefinirAlvoWindow } from "./alvo-padrao-window";
-import { formatarValor, indicadorPorId, type IndicadorId } from "./indicadores";
+import { formatarValor, indicadorPorId, nomeDoAlvo, type IndicadorId } from "./indicadores";
 import { indicadorDoTipo } from "./tipos-meta";
-import { regraDoParticipante } from "./apuracao";
+import { premioProprio, regraDoParticipante } from "./apuracao";
 import {
   PremioParticipanteWindow,
   maximoPremio,
@@ -437,7 +437,6 @@ function MetaDoPeriodo({
     if (r.status === "confirmed") atualizar(r.value);
   };
   const indicador = indicadorDoTipo(meta.tipo);
-  const avaliacoes = meta.tipo.indicador === "avaliacoes";
   const estado = (c: Colaborador) =>
     participacao(meta, edicoes, c.codigoColaborador);
   const salvo = (codigo: number) =>
@@ -481,7 +480,7 @@ function MetaDoPeriodo({
   if (usaAlvo(meta.tipo))
     colunas.push({
       key: "alvo",
-      label: avaliacoes ? "Valor inicial" : "Alvo",
+      label: nomeDoAlvo(indicador),
       value: (c) => texto(estado(c)),
       render: (c) => {
         const e = estado(c);
@@ -520,9 +519,7 @@ function MetaDoPeriodo({
           (x) => x.codigoColaborador === c.codigoColaborador,
         );
         if (!p) return null;
-        const proprio = Boolean(
-          p.premio && p.premio.tipo === meta.tipo.regra.tipo,
-        );
+        const proprio = premioProprio(meta.tipo.regra, p) !== null;
         return (
           <Stack direction="row" gap="tight" align="center">
             {resumoPremio(regraDoParticipante(meta.tipo.regra, p))}
@@ -753,7 +750,7 @@ function CelulaPremio({
 }) {
   const p = meta.participantes.find((x) => x.codigoColaborador === colaborador.codigoColaborador);
   const regra = regraAtual(meta, colaborador.codigoColaborador);
-  const proprio = Boolean(p?.premio && p.premio.tipo === meta.tipo.regra.tipo);
+  const proprio = p !== undefined && premioProprio(meta.tipo.regra, p) !== null;
   const valor = valorDoPremio(regra);
   if (!participa) return null;
   if (somenteLeitura || valor === null)

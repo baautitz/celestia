@@ -2,6 +2,7 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@platform/ui/components/alert";
 import { Badge } from "@platform/ui/components/badge";
 import { PairGrid, Stack, Text } from "@platform/ui/components/layout";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@platform/ui/components/tooltip";
 import { DataTable, type DataTableColumn } from "@platform/ui/data-table/data-table";
 import { useUi } from "@platform/ui/imperative/provider";
 import { apiFetch } from "@platform/ui/lib/api";
@@ -29,6 +30,26 @@ function resultado(m: MinhaMeta): string {
   const alvo = m.alvo ? ` de ${m.alvo}` : "";
   return `Realizado ${m.realizado}${alvo}${m.falta ? ` · faltam ${m.falta}` : ""}`;
 }
+
+/** Projeção até o fim do Período, com a dica no tooltip: verde se atinge o Alvo no ritmo atual. */
+function Projecao({ meta: { projecao } }: { meta: MinhaMeta }) {
+  if (!projecao) return "–";
+  const tone = projecao.atinge === null ? "default" : projecao.atinge ? "success" : "destructive";
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<Text variant="small" tone={tone} />}>{projecao.valor}</TooltipTrigger>
+      <TooltipContent>{projecao.dica}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+const PROJECAO: DataTableColumn<MinhaMeta> = {
+  key: "projecao",
+  centered: true,
+  label: "Projeção",
+  value: (m) => m.projecao?.valor ?? "",
+  render: (m) => <Projecao meta={m} />,
+};
 
 const colunas: DataTableColumn<MinhaMeta>[] = [
   {
@@ -108,6 +129,7 @@ const colunasTabela = (olho: (m: MinhaMeta) => ReactNode): DataTableColumn<Minha
     ),
     cellClassName: "min-w-md",
   },
+  { ...PROJECAO, divider: true },
   { ...coluna(2), divider: true },
 ];
 
@@ -160,7 +182,7 @@ export function MinhasMetas({ periodos, lerAvaliacoes = false }: { periodos: Per
   // Na Meta de Avaliações, o olho abre as Avaliações recebidas (só com a Permission de vê-las).
   const olho = (m: MinhaMeta) =>
     lerAvaliacoes && m.indicador === "avaliacoes" ? <OlhoAvaliacoes periodoId={periodoId} codigoColaborador={0} nome="você" acesso="minhas" rotulo="Ver Avaliações" /> : null;
-  const colunasLista: DataTableColumn<MinhaMeta>[] = colunas.map((c) =>
+  const colunasLista: DataTableColumn<MinhaMeta>[] = [...colunas.slice(0, 2), PROJECAO, ...colunas.slice(2)].map((c) =>
     c.key === "resultado" ? { ...c, render: (m: MinhaMeta) => (
       <Stack direction="row" gap="tight" align="center">
         {resultado(m) || (olho(m) ? null : "–")}

@@ -1,5 +1,5 @@
-import { diferenca } from "./apuracao";
-import { formatarValor, type Indicador } from "./indicadores";
+import { diferenca } from "./apuracao.js";
+import { formatarValor, type Indicador } from "./indicadores.js";
 
 export interface PeriodoDaProjecao {
   startDate: string;
@@ -40,7 +40,7 @@ export function projetar(indicador: Indicador, realizado: number, alvo: number |
   if (periodo.status === "closed" || decorridos >= total) return { valor: realizado, atinge: atinge(realizado), dica: null };
 
   const restantes = total - decorridos;
-  const acumula = indicador.unidade !== "percentual" && indicador.id !== "ticket-medio";
+  const acumula = indicador.acumula === true;
   const bruto = acumula ? (realizado / decorridos) * total : realizado;
   const valor = indicador.unidade === "quantidade" ? Math.round(bruto) : bruto;
   const plural = `${restantes} dia${restantes === 1 ? "" : "s"} restante${restantes === 1 ? "" : "s"}`;

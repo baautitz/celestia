@@ -598,7 +598,7 @@ describe("Minhas Metas", () => {
       regra: { tipo: "fixo", valorCentavos: 10000 },
       alvoPadrao: 310000,
       lista: null,
-      proporcionalFerias: true,
+      emFerias: "alvo",
       ativo: true,
     });
     const pontual = await tipos.criar({
@@ -610,7 +610,7 @@ describe("Minhas Metas", () => {
       regra: { tipo: "fixo", valorCentavos: 5000 },
       alvoPadrao: 1,
       lista: null,
-      proporcionalFerias: false,
+      emFerias: "nenhum",
       ativo: true,
     });
     await metas.criar({

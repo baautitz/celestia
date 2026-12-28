@@ -324,8 +324,8 @@ function ComTendencia({ indicador, atual, anterior, rotulo, children }: { indica
 }
 
 /**
- * Visualização Tabela: uma linha por Colaborador e uma célula por Meta, com rótulo e valor: em cima o Período anterior
- * (Meta anterior, Atingido, Prêmio), embaixo o atual (Meta, Realizado, Projeção, Prêmio).
+ * Visualização Tabela: uma linha por Colaborador e uma célula compacta por Meta: Meta e Realizado em cima, Projeção e
+ * Prêmio embaixo e, se houver, o Período anterior numa linha menor.
  */
 function colunasTabela(metas: LinhaMeta[], olho: Olho | null, periodo: PeriodoDaProjecao | null): DataTableColumn<LinhaColaborador>[] {
   const colunas: DataTableColumn<LinhaColaborador>[] = [
@@ -337,6 +337,9 @@ function colunasTabela(metas: LinhaMeta[], olho: Olho | null, periodo: PeriodoDa
     const linha = (c: LinhaColaborador) => c.metas.find((l) => l.metaId === meta.metaId);
     const avaliacoes = meta.tipo.indicador === "avaliacoes";
     const v = (n: number | null | undefined) => (n === null || n === undefined ? "–" : formatarValor(indicador, n));
+    const rotuloRealizado = avaliacoes ? "Saldo" : "Realizado";
+    const rotuloMeta = (l: LinhaAcompanhamento) => ({ label: avaliacoes ? "Inicial" : "Meta", value: meta.tipo.semAlvo ? "Sem Alvo" : v(l.alvo) });
+    const premioDe = (l: LinhaAcompanhamento) => ({ label: "Prêmio", value: <Text variant="small" weight="medium">{premioTexto(l, l.tipo.descritivo)}</Text> });
     colunas.push({
       key: meta.metaId,
       label: meta.tipo.nome,
@@ -351,51 +354,51 @@ function colunasTabela(metas: LinhaMeta[], olho: Olho | null, periodo: PeriodoDa
         if (!l) return "–";
         const a = l.anterior;
         const realizado = (
-          <Text variant="small" tone={l.atingida === null ? "default" : l.atingida ? "success" : "destructive"}>
-            {formatarValor(indicador, l.realizado)}
-          </Text>
+          <ComTendencia indicador={indicador} atual={l.realizado} anterior={l.alvo} rotulo="Meta">
+            <Text variant="small" tone={l.atingida === null ? "default" : l.atingida ? "success" : "destructive"}>
+              {formatarValor(indicador, l.realizado)}
+            </Text>
+          </ComTendencia>
         );
-        const atingidoAntes = <Text variant="small" tone={a?.atingida === true ? "success" : "default"}>{a ? formatarValor(indicador, a.realizado) : "–"}</Text>;
+        return (
+          <Stack gap="tight">
+            <PairGrid
+              pairs={2}
+              valueWidths={indicador.unidade === "reais" ? ["6rem", "6rem"] : ["3.5rem", "5rem"]}
+              rows={[
+                [rotuloMeta(l), { label: rotuloRealizado, value: comOlho(olho, l, realizado) }],
+                [avaliacoes ? vazio : { label: "Projeção", value: <CelulaProjecao linha={l} periodo={periodo} /> }, premioDe(l)],
+              ]}
+            />
+            {a && (
+              <ComTendencia indicador={indicador} atual={a.realizado} anterior={a.alvo} rotulo="Meta anterior">
+                <Text variant="caption" tone="muted">
+                  {`Anterior: ${formatarValor(indicador, a.realizado)}${a.alvo === null ? "" : ` de ${v(a.alvo)}`} · Prêmio ${premioTexto(a, l.tipo.descritivo)}`}
+                </Text>
+              </ComTendencia>
+            )}
+          </Stack>
+        );
+      },
+      // No papel, um dado por linha e sem Projeção: a coluna fica estreita e o texto, maior.
+      printValue: (c) => {
+        const l = linha(c);
+        if (!l) return "–";
+        const a = l.anterior;
+        const texto = (valor: string) => <Text variant="caption">{valor}</Text>;
         return (
           <PairGrid
-            pairs={4}
-            valueWidths={["6.5rem", "8rem", "7rem", "6.5rem"]}
+            pairs={1}
+            valueWidths={["max-content"]}
             rows={[
-              [
-                { label: avaliacoes ? "Valor inicial anterior" : "Meta anterior", value: v(a?.alvo) },
-                {
-                  label: avaliacoes ? "Saldo anterior" : "Atingido",
-                  value: a ? (
-                    <ComTendencia indicador={indicador} atual={a.realizado} anterior={a.alvo} rotulo="Meta anterior">
-                      {atingidoAntes}
-                    </ComTendencia>
-                  ) : (
-                    "–"
-                  ),
-                },
-                vazio,
-                { label: "Prêmio anterior", value: a ? premioTexto(a, l.tipo.descritivo) : "–" },
-              ],
-              [
-                { label: avaliacoes ? "Valor inicial" : "Meta", value: meta.tipo.semAlvo ? "Sem Alvo" : v(l.alvo) },
-                {
-                  label: avaliacoes ? "Saldo" : "Realizado",
-                  value: comOlho(
-                    olho,
-                    l,
-                    <ComTendencia indicador={indicador} atual={l.realizado} anterior={l.alvo} rotulo="Meta">
-                      {realizado}
-                    </ComTendencia>,
-                  ),
-                },
-                avaliacoes ? vazio : { label: "Projeção", value: <CelulaProjecao linha={l} periodo={periodo} /> },
-                { label: "Prêmio", value: <Text variant="small" weight="medium">{premioTexto(l, l.tipo.descritivo)}</Text> },
-              ],
+              [{ label: rotuloMeta(l).label, value: texto(rotuloMeta(l).value) }],
+              [{ label: rotuloRealizado, value: texto(formatarValor(indicador, l.realizado)) }],
+              [{ label: "Prêmio", value: <Text variant="caption" weight="semibold">{premioTexto(l, l.tipo.descritivo)}</Text> }],
+              ...(a ? [[{ label: "Anterior", value: texto(formatarValor(indicador, a.realizado)) }], [{ label: "Prêmio anterior", value: texto(premioTexto(a, l.tipo.descritivo)) }]] : []),
             ]}
           />
         );
       },
-      cellClassName: "min-w-xl",
     });
   }
   colunas.push(...colunasVendasErp.map((coluna) => ({ ...coluna, divider: true })), {
@@ -563,6 +566,7 @@ export function AcompanhamentoMetas({
           emptyMessage="Nenhum Participante nas Metas deste Período e filtro."
           search={{ placeholder: "Buscar Colaborador" }}
           frozenUntil="colaborador"
+          compact
           striped
           totals={(rows) => ({
             colaborador: "Total",

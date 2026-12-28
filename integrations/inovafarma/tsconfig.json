@@ -16,7 +16,6 @@
     "src/loja-opcao.ts",
     "src/pedidos-limites-comum.ts",
     "src/previous-closing-period.ts",
-    "src/projecao.ts",
     "src/username-sugerido.ts"
   ]
 }

@@ -3,11 +3,11 @@ import { z } from "zod";
 import type { ModuleContext } from "@platform/core/module";
 import { formatarValor } from "./indicadores.js";
 import { NomeDuplicadoError } from "./erros-de-store.js";
-import { ator, META_DESATUALIZADA, recusaDeValidacao, Version, versaoDesatualizada, type AuthContext, type ErpQuery } from "./metas-comum.js";
+import { ator, META_DESATUALIZADA, recusaDeValidacao, Version, versaoDaQuery, versaoDesatualizada, type AuthContext, type ErpQuery } from "./metas-comum.js";
 import type { MetaStore } from "./metas-store.js";
 import { INOVAFARMA_PERMISSIONS } from "./permissions.js";
 import type { PeriodsService } from "./pre-vencidos-routes.js";
-import { DadosTipoMeta, EXIBICAO_LABEL, indicadorDoTipo, descreverEntrada, descreverPremio, ordenarEntradas, problemaDoTipo, type TipoMeta } from "./tipos-meta.js";
+import { AJUSTE_FERIAS_LABEL, DadosTipoMeta, EXIBICAO_LABEL, indicadorDoTipo, descreverEntrada, descreverPremio, ordenarEntradas, problemaDoTipo, type TipoMeta } from "./tipos-meta.js";
 import { META_TARGET, TIPO_META_TARGET, TIPOS_META_ACTIONS, TIPOS_META_PLUGIN, type ValoresTipo } from "./tipos-meta-audit.js";
 import type { TipoMetaStore } from "./tipos-meta-store.js";
 import type { AuditService } from "./vinculo-audit.js";
@@ -34,6 +34,8 @@ const PARTICIPANTE_FORA = "Um dos Colaboradores escolhidos não é Participante 
 const UNIDADE_FIXA = "A Lista deste Tipo de Meta já mede os Alvos das Metas cadastradas: a unidade não muda. Cadastre outro Tipo de Meta.";
 const VERSAO_DESATUALIZADA = versaoDesatualizada("O Tipo de Meta foi alterado por outra pessoa. A lista foi recarregada.");
 
+const EM_PERIODO_FECHADO = "O Tipo de Meta tem Metas em Período fechado e não pode ser removido: desative-o para que saia dos próximos Períodos.";
+
 const Edicao = DadosTipoMeta.extend({ version: Version });
 const Aplicacao = z.object({
   aplicacoes: z
@@ -41,7 +43,8 @@ const Aplicacao = z.object({
     .min(1, "Escolha ao menos um Período."),
 });
 
-const comPremio = (t: TipoMeta, temMetas = false) => ({ ...t, premio: descreverPremio(t), temMetas });
+/** `periodosAbertos`: nomes dos Períodos abertos com Meta deste Tipo, para avisar antes de remover. */
+const comPremio = (t: TipoMeta, temMetas = false, periodosAbertos: string[] = []) => ({ ...t, premio: descreverPremio(t), temMetas, periodosAbertos });
 
 const valores = (t: TipoMeta): ValoresTipo => {
   const indicador = indicadorDoTipo(t);
@@ -53,6 +56,7 @@ const valores = (t: TipoMeta): ValoresTipo => {
     premio: descreverPremio(t),
     alvoPadrao: t.alvoPadrao === null ? null : formatarValor(indicador, t.alvoPadrao),
     lista: t.lista ? `em ${t.lista.unidade === "reais" ? "R$" : "unidades"}: ${ordenarEntradas(t.lista.entradas).map(descreverEntrada).join(", ")}` : null,
+    emFerias: AJUSTE_FERIAS_LABEL[t.emFerias ?? "nenhum"],
     ativo: t.ativo,
   };
 };
@@ -89,8 +93,14 @@ export function registerTiposMetaRoutes({ routes, permissions, auth, erpClient, 
 
   routes.get("/metas/tipos", auth, async (c: AuthContext) => {
     if (!pode(c)) return c.json({ error: manage.deniedMessage }, 403);
-    const comMetas = await tiposComMetas();
-    return c.json((await store.listar()).map((t) => comPremio(t, comMetas.has(t.id))));
+    const periodos = await periods.list();
+    const todas = await metas.listar(periodos.map((p) => p.id));
+    return c.json(
+      (await store.listar()).map((t) => {
+        const doTipo = new Set(todas.filter((m) => m.tipoId === t.id).map((m) => m.periodoId));
+        return comPremio(t, doTipo.size > 0, periodos.filter((p) => p.status === "open" && doTipo.has(p.id)).map((p) => p.name));
+      }),
+    );
   });
 
   routes.post("/metas/tipos", auth, async (c: AuthContext) => {
@@ -129,6 +139,30 @@ export function registerTiposMetaRoutes({ routes, permissions, auth, erpClient, 
     if (!atualizado) return c.json(VERSAO_DESATUALIZADA, 409);
     await registrar(c, TIPOS_META_ACTIONS.editar, atualizado, anterior);
     return c.json(comPremio(atualizado, (await tiposComMetas()).has(atualizado.id)));
+  });
+
+  // Remove o Tipo de Meta e as Metas dele nos Períodos abertos; com Meta em Período fechado, só dá para desativar.
+  routes.delete("/metas/tipos/:id", auth, async (c: AuthContext) => {
+    if (!pode(c)) return c.json({ error: manage.deniedMessage }, 403);
+    const tipo = await store.tipo(c.req.param("id") ?? "");
+    if (!tipo) return c.json({ error: NAO_ENCONTRADO }, 404);
+    const lida = versaoDaQuery(c);
+    if ("recusa" in lida) return lida.recusa;
+    if (tipo.version !== lida.version) return c.json(VERSAO_DESATUALIZADA, 409);
+    const doTipo = (await metas.listar((await periods.list()).map((p) => p.id))).filter((m) => m.tipoId === tipo.id);
+    // Os Períodos são lidos de novo logo antes de remover: um deles pode ter fechado.
+    const periodos = new Map((await periods.list()).map((p) => [p.id, p]));
+    if (doTipo.some((m) => periodos.get(m.periodoId)?.status !== "open")) return c.json({ error: EM_PERIODO_FECHADO }, 409);
+    for (const m of doTipo) if (!(await metas.excluir(m.id, m.version))) return c.json(META_DESATUALIZADA, 409);
+    if (!(await store.excluir(tipo.id, lida.version))) return c.json(VERSAO_DESATUALIZADA, 409);
+    await audit.record({
+      plugin: TIPOS_META_PLUGIN,
+      action: TIPOS_META_ACTIONS.excluir,
+      actor: ator(c),
+      target: { type: TIPO_META_TARGET, id: tipo.id },
+      attributes: { nome: tipo.nome, indicador: indicadorDoTipo(tipo).nome, premio: descreverPremio(tipo), periodos: doTipo.map((m) => periodos.get(m.periodoId)?.name ?? m.periodoId) },
+    });
+    return c.body(null, 204);
   });
 
   registrarBuscaDaLista({ routes, auth, erpClient, base: "/tipos-meta/lista", recusa: (c) => (podeBuscar(c) ? null : c.json({ error: manage.deniedMessage }, 403)) });

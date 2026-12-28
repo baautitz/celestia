@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { descreverPremio, problemaDoTipo, type DadosTipoMeta } from "./tipos-meta";
+import { indicadorPorId } from "./indicadores";
+import { ajustesFeriasPermitidos, descreverPremio, problemaDoTipo, regrasDoIndicador, type DadosTipoMeta } from "./tipos-meta";
 
 const tipo = (dados: Partial<DadosTipoMeta>): DadosTipoMeta => ({
   nome: "CMV",
@@ -43,6 +44,42 @@ describe("prévia do Prêmio", () => {
     expect(descreverPremio(tipo({ indicador: "avaliacoes", regra: { tipo: "saldo" }, alvoPadrao: 20000 }))).toBe(
       "Começa com R$ 200,00, desconta as Avaliações do Período e paga o Saldo",
     );
+  });
+});
+
+describe("opções que fazem sentido para o Indicador", () => {
+  const pontual = (dados: Partial<DadosTipoMeta>) => tipo({ indicador: "pontualidade", ...dados });
+
+  it("Pontualidade aceita Limite zero; os demais, não; e quantidade é um número inteiro", () => {
+    expect(problemaDoTipo(pontual({ alvoPadrao: 0 }))).toBeNull();
+    expect(problemaDoTipo(tipo({ alvoPadrao: 0 }))).toMatch(/maior que zero/);
+    expect(problemaDoTipo(pontual({ alvoPadrao: 2.5 }))).toMatch(/inteiro/);
+    expect(problemaDoTipo(tipo({ alvoPadrao: 130 }))).toMatch(/100%/);
+  });
+
+  it("Faixas pelo valor do Indicador não têm Alvo padrão, e são as únicas na Pontualidade", () => {
+    const faixas = [{ atingimento: 1, valorCentavos: 5000 }, { atingimento: 0, valorCentavos: 10000 }];
+    const ocorrencias = pontual({ regra: { tipo: "faixas", por: "valor", faixas } });
+    expect(problemaDoTipo(ocorrencias)).toBeNull();
+    expect(descreverPremio(ocorrencias)).toBe("Pontualidade (Ocorrências) até 0 paga R$ 100,00 · até 1 paga R$ 50,00");
+    expect(problemaDoTipo({ ...ocorrencias, alvoPadrao: 1 })).toMatch(/não há Alvo padrão/);
+    expect(problemaDoTipo(pontual({ regra: { tipo: "faixas", faixas: [{ atingimento: 100, valorCentavos: 5000 }] } }))).toMatch(/Ocorrências/);
+    expect(problemaDoTipo(tipo({ indicador: "pre-vencidos", regra: { tipo: "faixas", por: "valor", faixas } }))).toMatch(/maior que zero/);
+  });
+
+  it("Meta em unidades não paga Percentual do valor vendido, mas um Tipo antigo assim ainda pode ser desativado", () => {
+    const antigo = tipo({ indicador: "vendas-cadastro-qtd", regra: { tipo: "percentual", percentual: 1, indicadorBase: "venda-liquida", soSeAtingir: true } });
+    expect(problemaDoTipo(antigo)).toMatch(/não se aplica/);
+    expect(problemaDoTipo({ ...antigo, ativo: false })).toBeNull();
+    expect(regrasDoIndicador(indicadorPorId("venda-liquida"), false)).toContain("percentual");
+    expect(regrasDoIndicador(indicadorPorId("pontualidade"), false)).toEqual(["fixo", "faixas", "faixasPercentuais", "descritivo"]);
+  });
+
+  it("em Férias, o Alvo só diminui onde o Realizado acumula, e o Prêmio não diminui no Percentual nem no Descritivo", () => {
+    expect(ajustesFeriasPermitidos(indicadorPorId("venda-liquida"), false, "fixo")).toEqual(["nenhum", "alvo", "premio"]);
+    expect(ajustesFeriasPermitidos(indicadorPorId("cmv"), false, "fixo")).toEqual(["nenhum", "premio"]);
+    expect(ajustesFeriasPermitidos(indicadorPorId("ticket-medio"), false, "descritivo")).toEqual(["nenhum"]);
+    expect(problemaDoTipo(tipo({ emFerias: "alvo" }))).toMatch(/Férias/);
   });
 });
 

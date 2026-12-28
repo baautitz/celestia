@@ -2,6 +2,7 @@ import { diferenca, type ResultadoParticipante } from "./apuracao.js";
 import type { TipoApuracao } from "./apuracao-store.js";
 import type { BaixaPublica } from "./baixas-do-periodo.js";
 import { formatarValor } from "./indicadores.js";
+import { projetar, type PeriodoDaProjecao } from "./projecao.js";
 import { descreverEntrada, indicadorDoTipo, ordenarEntradas, type Exibicao } from "./tipos-meta.js";
 
 /** Uma Meta como o Participante a vê em Minhas Metas: só o que a Exibição e o Tipo de Meta liberam. */
@@ -15,6 +16,8 @@ export interface MinhaMeta {
   realizado?: string;
   alvo?: string;
   falta?: string;
+  /** Progresso, com o Período aberto: onde o Colaborador termina no ritmo atual, se atinge o Alvo e a dica. */
+  projecao?: { valor: string; atinge: boolean | null; dica: string };
   /** Na Lista de Produtos: o que conta, por tipo e depois por nome (ex.: "Grupo Vitaminas", "Laboratório EMS"). */
   lista?: string[];
   /** Só se o Tipo mostra o Prêmio; na Exibição Atingida / Não atingida, só com a Meta atingida. */
@@ -34,7 +37,7 @@ export type MinhaBaixa = Omit<BaixaPublica, "correcao"> & {
 };
 
 /** Corta do resultado do Participante o que o gestor não liberou: o servidor nunca envia o resto. */
-export function minhaMeta(metaId: string, tipo: TipoApuracao, r: ResultadoParticipante): MinhaMeta {
+export function minhaMeta(metaId: string, tipo: TipoApuracao, r: ResultadoParticipante, aberto?: { periodo: PeriodoDaProjecao; hoje: string }): MinhaMeta {
   const meta: MinhaMeta = { metaId, nome: tipo.nome, exibicao: tipo.exibicao, atingida: r.atingida };
   const indicador = indicadorDoTipo(tipo);
   // Na Meta de Avaliações o Saldo e o valor inicial são o próprio Prêmio: só aparecem se o Tipo mostra o Prêmio.
@@ -47,6 +50,8 @@ export function minhaMeta(metaId: string, tipo: TipoApuracao, r: ResultadoPartic
       const falta = indicador.direcao === "menor" ? r.realizado - r.alvo : r.alvo - r.realizado;
       if (falta > 0 && tipo.indicador !== "avaliacoes") meta.falta = diferenca(indicador, falta);
     }
+    const p = aberto && projetar(indicador, r.realizado, r.alvo, aberto.periodo, aberto.hoje);
+    if (p?.dica) meta.projecao = { valor: formatarValor(indicador, p.valor), atinge: p.atinge, dica: p.dica };
   }
   if (tipo.lista) meta.lista = ordenarEntradas(tipo.lista.entradas).map(descreverEntrada);
   if (tipo.mostrarPremio && (tipo.exibicao !== "atingida" || r.atingida === true)) {

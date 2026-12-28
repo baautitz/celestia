@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { MIN_BUSCA_PRODUTO } from "./produtos-erp.js";
-import { INDICADOR_IDS, formatarValor, indicadorPorId, porcentagem, reais, valorNoAtingimento, type Indicador, type IndicadorId } from "./indicadores.js";
+import { INDICADOR_IDS, formatarValor, indicadorPorId, porcentagem, problemaNoValor, reais, valorNoAtingimento, type Indicador, type IndicadorId } from "./indicadores.js";
 
 /** Exibição para o Colaborador; o gestor sempre vê tudo. */
 export const EXIBICOES = ["atingida", "progresso"] as const;
@@ -52,19 +52,33 @@ export const descreverEntrada = (e: Pick<EntradaLista, "tipo" | "nome">) => `${T
 const Centavos = z.number().int().min(1, "Informe o valor do Prêmio.");
 const Pct = z.number().positive();
 
-/** Regra do Prêmio. Valores em R$ em centavos; Gatilho, Teto e Faixas em % Atingido. */
+/** O que marca o ponto de cada Faixa: o % Atingido ou o valor do próprio Indicador (quantidade, R$ ou %). */
+export const FAIXAS_POR = ["atingimento", "valor"] as const;
+export type FaixaPor = (typeof FAIXAS_POR)[number];
+const Por = z.enum(FAIXAS_POR).optional();
+/** Ponto da Faixa: em % Atingido ou, com `por: "valor"`, na unidade do Indicador (R$ em centavos; pode ser zero). */
+const Ponto = z.number().nonnegative();
+
+/** Ajuste da Meta pelos dias de Férias do Colaborador no Período. */
+export const AJUSTES_FERIAS = ["nenhum", "alvo", "premio"] as const;
+export type AjusteFerias = (typeof AJUSTES_FERIAS)[number];
+export const AJUSTE_FERIAS_LABEL: Record<AjusteFerias, string> = { nenhum: "Não ajustar", alvo: "Reduzir Alvo", premio: "Reduzir Prêmio" };
+
+/** Regra do Prêmio. Valores em R$ em centavos; Gatilho e Teto em % Atingido; Faixas conforme `por` (ausente: % Atingido). */
 export const RegraPremio = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("fixo"), valorCentavos: Centavos }),
   z.object({ tipo: z.literal("proporcional"), valorCentavos: Centavos, gatilho: Pct.nullable(), teto: Pct.nullable() }),
   z.object({
     tipo: z.literal("faixas"),
-    faixas: z.array(z.object({ atingimento: Pct, valorCentavos: Centavos })).min(1, "Informe ao menos uma Faixa.").max(20),
+    por: Por,
+    faixas: z.array(z.object({ atingimento: Ponto, valorCentavos: Centavos })).min(1, "Informe ao menos uma Faixa.").max(20),
   }),
   /** Faixas que pagam um % do Prêmio a 100% atingido, em degraus. */
   z.object({
     tipo: z.literal("faixasPercentuais"),
+    por: Por,
     valorCentavos: Centavos,
-    faixas: z.array(z.object({ atingimento: Pct, percentual: Pct })).min(1, "Informe ao menos uma Faixa.").max(20),
+    faixas: z.array(z.object({ atingimento: Ponto, percentual: Pct })).min(1, "Informe ao menos uma Faixa.").max(20),
   }),
   z.object({ tipo: z.literal("percentual"), percentual: Pct.max(100), indicadorBase: z.enum(INDICADOR_IDS), soSeAtingir: z.boolean() }),
   /** Prêmio não monetário (ex.: "Folga no sábado"), ganho se atingir a Meta. */
@@ -96,11 +110,11 @@ export const DadosTipoMeta = z.object({
   semAlvo: z.boolean(),
   regra: RegraPremio,
   /** Na unidade do Indicador (R$ em centavos). Na Meta de Avaliações, é o valor inicial. */
-  alvoPadrao: z.number().positive("O Alvo padrão deve ser maior que zero.").nullable(),
+  alvoPadrao: z.number().nonnegative("O Alvo padrão não pode ser negativo.").nullable(),
   /** Só no Indicador Lista de Produtos, e obrigatória nele. */
   lista: ListaTipo.nullable().default(null),
-  /** Se o Alvo é reduzido proporcionalmente aos dias de férias do Colaborador no Período. */
-  proporcionalFerias: z.boolean().optional(),
+  /** O que diminui na proporção dos dias de Férias do Colaborador no Período; ausente, nada. */
+  emFerias: z.enum(AJUSTES_FERIAS).optional(),
   ativo: z.boolean(),
 });
 export type DadosTipoMeta = z.infer<typeof DadosTipoMeta>;
@@ -124,8 +138,45 @@ export function indicadorDoTipo(t: { indicador: IndicadorId; lista?: Pick<ListaT
 /** Se o Indicador mede uma Lista de Produtos própria do Tipo de Meta. */
 export const temLista = (indicador: IndicadorId) => indicadorPorId(indicador).lista === true;
 
+/** Se as Faixas começam em valores do Indicador: elas já são os Alvos, e o Tipo de Meta não tem Alvo próprio. */
+export const faixasPorValor = (regra: RegraPremio): boolean => (regra.tipo === "faixas" || regra.tipo === "faixasPercentuais") && regra.por === "valor";
+
+/** Regras do Prêmio que fazem sentido para o Indicador (com a unidade de `indicadorDoTipo`). */
+export function regrasDoIndicador(indicador: Indicador, semAlvo: boolean): TipoRegra[] {
+  if (indicador.id === "avaliacoes") return ["saldo"];
+  if (semAlvo) return ["percentual"];
+  const regras: TipoRegra[] = ["fixo", "proporcional", "faixas", "faixasPercentuais", "percentual", "descritivo"];
+  return regras.filter((r) => (r !== "proporcional" || indicador.direcao === "maior") && (r !== "percentual" || indicador.unidade !== "quantidade"));
+}
+
+/** Como as Faixas do Indicador podem ser marcadas: ocorrências não têm % Atingido que faça sentido. */
+export const faixasDoIndicador = (indicador: Indicador): FaixaPor[] => (indicador.aceitaZero ? ["valor"] : ["valor", "atingimento"]);
+
+/** Nome da opção "valor" em "Faixa por", na unidade do Indicador. */
+export const nomeFaixaPorValor = (indicador: Indicador): string =>
+  indicador.id === "pontualidade" ? "Ocorrências" : { quantidade: "Quantidade", reais: "Valor em R$", percentual: indicador.nome }[indicador.unidade];
+
+/** Ajustes de Férias possíveis: o Alvo só diminui se o Realizado acumula; o Prêmio, só se é um valor em R$ que não vem das vendas. */
+export function ajustesFeriasPermitidos(indicador: Indicador, semAlvo: boolean, regra: TipoRegra): AjusteFerias[] {
+  if (semAlvo) return ["nenhum"];
+  return AJUSTES_FERIAS.filter((a) => (a !== "alvo" || indicador.acumula === true) && (a !== "premio" || (regra !== "percentual" && regra !== "descritivo")));
+}
+
+/** O que impede os pontos das Faixas de uma regra; null se são válidos. */
+export function problemaNasFaixas(indicador: Indicador, regra: RegraPremio): string | null {
+  if (regra.tipo !== "faixas" && regra.tipo !== "faixasPercentuais") return null;
+  const porValor = faixasPorValor(regra);
+  for (const [i, f] of regra.faixas.entries()) {
+    const problema = porValor ? problemaNoValor(indicador, f.atingimento, `Faixa ${i + 1}`) : f.atingimento > 0 ? null : `Faixa ${i + 1}: informe o % Atingido.`;
+    if (problema) return problema;
+    if ("percentual" in f && !(f.percentual > 0)) return `Faixa ${i + 1}: informe o % do Prêmio.`;
+  }
+  if (new Set(regra.faixas.map((f) => f.atingimento)).size === regra.faixas.length) return null;
+  return porValor ? "Duas Faixas não podem começar no mesmo valor." : "Duas Faixas não podem ter o mesmo % Atingido.";
+}
+
 /** Campo do formulário a que um problema do Tipo de Meta se refere, para mostrar o erro ao lado dele. */
-export type CampoDoTipo = "semAlvo" | "alvoPadrao" | "lista" | "exibicao" | "regra" | "teto" | "faixas" | "indicadorBase";
+export type CampoDoTipo = "semAlvo" | "alvoPadrao" | "lista" | "exibicao" | "regra" | "teto" | "faixas" | "indicadorBase" | "soSeAtingir" | "emFerias";
 export type ProblemaDoTipo = { campo: CampoDoTipo; mensagem: string };
 
 const problemaEm = (campo: CampoDoTipo, mensagem: string): ProblemaDoTipo => ({ campo, mensagem });
@@ -148,18 +199,40 @@ export function problemaNoCampo(t: DadosTipoMeta): ProblemaDoTipo | null {
     const base = t.regra.indicadorBase === t.indicador ? indicador : temLista(t.regra.indicadorBase) ? null : indicadorPorId(t.regra.indicadorBase);
     if (!base?.valorVendido) return problemaEm("indicadorBase", "O Percentual se aplica a um Indicador de valor vendido em R$.");
   }
-  if ((t.regra.tipo === "faixas" || t.regra.tipo === "faixasPercentuais") && new Set(t.regra.faixas.map((f) => f.atingimento)).size !== t.regra.faixas.length) return problemaEm("faixas", "Duas Faixas não podem ter o mesmo % Atingido.");
+  const faixas = problemaNasFaixas(indicador, t.regra);
+  if (faixas) return problemaEm("faixas", faixas);
   if (t.semAlvo) {
     if (t.regra.tipo !== "percentual" || t.regra.soSeAtingir) return problemaEm("regra", "Um Tipo de Meta sem Alvo só paga o Percentual, sem depender de atingir.");
     if (t.regra.indicadorBase !== t.indicador) return problemaEm("indicadorBase", "Um Tipo de Meta sem Alvo paga o Percentual sobre o próprio Indicador.");
     if (t.exibicao !== "progresso") return problemaEm("exibicao", "Um Tipo de Meta sem Alvo não mostra Atingida / Não atingida: use a Exibição Progresso.");
     if (t.alvoPadrao !== null) return problemaEm("alvoPadrao", "Um Tipo de Meta sem Alvo não tem Alvo padrão.");
   }
+  if (faixasPorValor(t.regra) && t.alvoPadrao !== null) return problemaEm("alvoPadrao", "Com Faixas pelo valor do Indicador, as próprias Faixas são os Alvos: não há Alvo padrão.");
+  const alvo = t.alvoPadrao === null ? null : problemaNoValor(indicador, t.alvoPadrao);
+  if (alvo) return problemaEm("alvoPadrao", alvo);
+  // Um Tipo de Meta antigo, com uma opção que deixou de existir, ainda pode ser desativado sem trocar a regra.
+  return t.ativo ? opcaoSemSentido(t, indicador) : null;
+}
+
+/** Combinações que calculam, mas não fazem sentido para o Indicador. */
+function opcaoSemSentido(t: DadosTipoMeta, indicador: Indicador): ProblemaDoTipo | null {
+  if (!regrasDoIndicador(indicador, t.semAlvo).includes(t.regra.tipo))
+    return problemaEm("regra", `A regra ${REGRA_LABEL[t.regra.tipo]} não se aplica a ${indicador.nome}: escolha outra.`);
+  if ((t.regra.tipo === "faixas" || t.regra.tipo === "faixasPercentuais") && !faixasDoIndicador(indicador).includes(t.regra.por ?? "atingimento"))
+    return problemaEm("faixas", `Em ${indicador.nome}, as Faixas são por ${nomeFaixaPorValor(indicador)}.`);
+  if (t.regra.tipo === "percentual" && !t.semAlvo && !t.regra.soSeAtingir)
+    return problemaEm("soSeAtingir", "Com Alvo, o Percentual só paga se atingir. Para pagar sempre, use um Tipo de Meta Sem Alvo.");
+  const ajuste = t.emFerias ?? "nenhum";
+  if (!ajustesFeriasPermitidos(indicador, t.semAlvo, t.regra.tipo).includes(ajuste))
+    return problemaEm("emFerias", `"${AJUSTE_FERIAS_LABEL[ajuste]}" em Férias não se aplica a este Tipo de Meta.`);
   return null;
 }
 
 /** Regras que dependem de mais de um campo; null se o Tipo de Meta é válido. */
 export const problemaDoTipo = (t: DadosTipoMeta): string | null => problemaNoCampo(t)?.mensagem ?? null;
+
+/** Ponto de uma Faixa pelo valor do Indicador, em palavras (ex.: "a partir de 10", "até 30%"). */
+export const pontoDaFaixa = (indicador: Indicador, ponto: number) => `${indicador.direcao === "menor" ? "até" : "a partir de"} ${formatarValor(indicador, ponto)}`;
 
 /** Ponto da regra: na unidade do Indicador quando há Alvo padrão; senão, em % Atingido. */
 const limiar = (indicador: Indicador, alvo: number | null, pct: number) =>
@@ -172,6 +245,14 @@ export function descreverPremio(t: Pick<DadosTipoMeta, "indicador" | "regra" | "
   const indicador = indicadorDoTipo(t);
   const alvo = t.alvoPadrao;
   const r = t.regra;
+  if ((r.tipo === "faixas" || r.tipo === "faixasPercentuais") && r.por === "valor") {
+    const premios =
+      r.tipo === "faixas"
+        ? r.faixas.map((f) => ({ ponto: f.atingimento, paga: reais(f.valorCentavos) }))
+        : r.faixas.map((f) => ({ ponto: f.atingimento, paga: `${porcentagem(f.percentual)} de ${reais(r.valorCentavos)} (${reais(Math.round((r.valorCentavos * f.percentual) / 100))})` }));
+    const faixas = premios.sort((a, b) => a.ponto - b.ponto).map((f) => `${pontoDaFaixa(indicador, f.ponto)} paga ${f.paga}`);
+    return `${indicador.nome} ${faixas.join(" · ")}`;
+  }
   switch (r.tipo) {
     case "fixo":
       return alvo === null ? `Atingir o Alvo paga ${reais(r.valorCentavos)}` : `${indicador.nome} ${limiar(indicador, alvo, 100)} paga ${reais(r.valorCentavos)}`;

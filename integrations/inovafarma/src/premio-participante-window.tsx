@@ -7,10 +7,11 @@ import { MoneyInput } from "@platform/ui/components/money-input";
 import { useUi } from "@platform/ui/imperative/provider";
 import { WindowActions, WindowCancelButton, useWindow } from "@platform/ui/imperative/use-window";
 import { apiFetch } from "@platform/ui/lib/api";
-import { regraDoParticipante } from "./apuracao";
+import { AlvoInput } from "./alvo-input";
+import { premioProprio, regraDoParticipante } from "./apuracao";
 import { porcentagem, reais } from "./indicadores";
 import type { ParticipanteMeta } from "./metas-store";
-import { descreverPremio, type RegraPremio, type TipoMeta } from "./tipos-meta";
+import { descreverPremio, faixasPorValor, indicadorDoTipo, nomeFaixaPorValor, problemaNasFaixas, type RegraPremio, type TipoMeta } from "./tipos-meta";
 import { API } from "./inovafarma-api";
 
 /** O Prêmio em poucas palavras, para a coluna dos Participantes. */
@@ -66,10 +67,26 @@ interface MetaDoPremio {
 export function PremioParticipanteWindow<M extends MetaDoPremio>({ meta, participante }: { meta: M; participante: ParticipanteMeta }) {
   const { resolve } = useWindow<M>();
   const { feedback } = useUi();
-  const proprio = Boolean(participante.premio && participante.premio.tipo === meta.tipo.regra.tipo);
+  const proprio = premioProprio(meta.tipo.regra, participante) !== null;
+  const indicador = indicadorDoTipo(meta.tipo);
   const [regra, setRegra] = useState<RegraPremio>(() => regraDoParticipante(meta.tipo.regra, participante));
   const [percentual, setPercentual] = useState(regra.tipo === "percentual" ? String(regra.percentual).replace(".", ",") : "");
   const [percentuaisFaixas, setPercentuaisFaixas] = useState(regra.tipo === "faixasPercentuais" ? regra.faixas.map((f) => String(f.percentual).replace(".", ",")) : []);
+  const porValor = faixasPorValor(regra);
+  const problema = problemaNasFaixas(indicador, regra);
+  /** Com Faixas pelo valor do Indicador, o Participante também pode ter os próprios pontos; em branco (-1) não salva. */
+  const mudarPonto = (i: number, ponto: number | null) => {
+    const novo = <F extends { atingimento: number }>(f: F, j: number): F => (j === i ? { ...f, atingimento: ponto ?? -1 } : f);
+    if (regra.tipo === "faixas") setRegra({ ...regra, faixas: regra.faixas.map(novo) });
+    if (regra.tipo === "faixasPercentuais") setRegra({ ...regra, faixas: regra.faixas.map(novo) });
+  };
+  const pontoCampo = (i: number, ponto: number) =>
+    porValor && (
+      <>
+        <Label>{`Faixa ${i + 1}: ${indicador.direcao === "menor" ? "até" : "a partir de"}`}</Label>
+        <AlvoInput indicador={indicador} valor={ponto < 0 ? null : ponto} onChange={(v) => mudarPonto(i, v)} label={`${nomeFaixaPorValor(indicador)} da Faixa ${i + 1}`} />
+      </>
+    );
   const [enviando, setEnviando] = useState(false);
 
   const gravar = async (premio: RegraPremio | null) => {
@@ -95,14 +112,15 @@ export function PremioParticipanteWindow<M extends MetaDoPremio>({ meta, partici
       <Stack gap="section">
         {(regra.tipo === "fixo" || regra.tipo === "proporcional" || regra.tipo === "faixasPercentuais") && (
           <Stack gap="field">
-            <Label>{regra.tipo === "fixo" ? "Prêmio se atingir" : "Prêmio a 100% atingido"}</Label>
+            <Label>{regra.tipo === "fixo" ? "Prêmio se atingir" : porValor ? "Prêmio cheio" : "Prêmio a 100% atingido"}</Label>
             <MoneyInput autoFocus value={regra.valorCentavos / 100} onValueChange={(v) => setRegra({ ...regra, valorCentavos: centavos(v) })} aria-label="Valor do Prêmio" />
           </Stack>
         )}
         {regra.tipo === "faixas" &&
           regra.faixas.map((f, i) => (
             <Stack key={i} gap="field">
-              <Label>{`Faixa ${i + 1}: a partir de ${porcentagem(f.atingimento)} atingido`}</Label>
+              {pontoCampo(i, f.atingimento)}
+              <Label>{porValor ? "Prêmio" : `Faixa ${i + 1}: a partir de ${porcentagem(f.atingimento)} atingido`}</Label>
               <MoneyInput
                 value={f.valorCentavos / 100}
                 onValueChange={(v) => setRegra({ ...regra, faixas: regra.faixas.map((x, j) => (j === i ? { ...x, valorCentavos: centavos(v) } : x)) })}
@@ -113,7 +131,8 @@ export function PremioParticipanteWindow<M extends MetaDoPremio>({ meta, partici
         {regra.tipo === "faixasPercentuais" &&
           regra.faixas.map((f, i) => (
             <Stack key={i} gap="field">
-              <Label>{`Faixa ${i + 1}: a partir de ${porcentagem(f.atingimento)} atingido (% do Prêmio)`}</Label>
+              {pontoCampo(i, f.atingimento)}
+              <Label>{porValor ? "% do Prêmio" : `Faixa ${i + 1}: a partir de ${porcentagem(f.atingimento)} atingido (% do Prêmio)`}</Label>
               <Input
                 inputMode="decimal"
                 value={percentuaisFaixas[i] ?? ""}
@@ -156,7 +175,7 @@ export function PremioParticipanteWindow<M extends MetaDoPremio>({ meta, partici
           </Stack>
         )}
         <Text variant="small" tone="muted">
-          {descreverPremio({ ...meta.tipo, regra })}
+          {problema ?? descreverPremio({ ...meta.tipo, regra })}
         </Text>
       </Stack>
       <WindowActions>
@@ -166,7 +185,7 @@ export function PremioParticipanteWindow<M extends MetaDoPremio>({ meta, partici
           </Button>
         )}
         <WindowCancelButton />
-        <Button type="button" disabled={enviando || (regra.tipo === "descritivo" && regra.descricao.trim().length === 0)} onClick={() => void gravar(regra.tipo === "descritivo" ? { ...regra, descricao: regra.descricao.trim() } : regra)}>
+        <Button type="button" disabled={enviando || problema !== null || (regra.tipo === "descritivo" && regra.descricao.trim().length === 0)} onClick={() => void gravar(regra.tipo === "descritivo" ? { ...regra, descricao: regra.descricao.trim() } : regra)}>
           Salvar
         </Button>
       </WindowActions>

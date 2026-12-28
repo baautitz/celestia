@@ -1059,7 +1059,10 @@ export function DataTable<TRow>({
     if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) control.select();
     return true;
   };
-  /** Teclas num campo de texto da célula: ↑/↓/Enter trocam de linha, ←/→ de célula só na ponta do texto, Esc desfaz. */
+  /**
+   * Teclas num campo da célula: ↑/↓/Enter trocam de linha; ←/→ passam ao campo ao lado, na mesma célula ou na vizinha.
+   * Num campo de número, sempre, como numa planilha; num de texto, só na ponta do texto. Esc desfaz.
+   */
   const handleFieldKey = (e: React.KeyboardEvent<HTMLElement>, field: HTMLInputElement | HTMLTextAreaElement, td: HTMLTableCellElement, tr: Element): void => {
     const root = e.currentTarget;
     const rowId = tr.getAttribute("data-row-id");
@@ -1100,12 +1103,22 @@ export function DataTable<TRow>({
         const left = e.key === "ArrowLeft";
         const { selectionStart: a, selectionEnd: b, value } = field;
         const all = a === 0 && b === value.length;
-        const edge = a === null || b === null || all || (left ? a === 0 && b === 0 : a === value.length && b === value.length);
+        const numeric = /^(numeric|decimal)$/.test(field.getAttribute("inputmode") ?? "");
+        const edge = numeric || a === null || b === null || all || (left ? a === 0 && b === 0 : a === value.length && b === value.length);
         if (!edge) return;
+        const beside = fieldsOf(td)[pos + (left ? -1 : 1)];
+        if (beside) {
+          beside.focus();
+          e.preventDefault();
+          return;
+        }
         const to = cellKeys.indexOf(col ?? "") + (left ? -1 : 1);
         const key = cellKeys[to];
-        if (key === undefined) return;
-        queueFocus(0, `${rowId}|${col}`);
+        if (key === undefined) {
+          if (numeric) e.preventDefault();
+          return;
+        }
+        queueFocus(left ? -1 : 0, `${rowId}|${col}`);
         setActiveCol(key);
         e.preventDefault();
         return;

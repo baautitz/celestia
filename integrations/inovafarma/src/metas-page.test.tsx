@@ -114,6 +114,13 @@ const renderizar = () =>
       </HeaderActionsProvider>
     </UiProvider>, { wrapper: MemoryRouter });
 
+const escolher = async (combobox: HTMLElement, opcao: string | RegExp) => {
+  fireEvent.click(combobox);
+  const item = await screen.findByRole("option", { name: opcao });
+  fireEvent.mouseMove(item);
+  fireEvent.click(item);
+};
+
 describe("Metas: Tipos de Meta", () => {
   it("lista os Tipos de Meta com a prévia do Prêmio", async () => {
     renderizar();
@@ -124,7 +131,7 @@ describe("Metas: Tipos de Meta", () => {
   it("ao mudar o Alvo padrão, aplica aos Participantes escolhidos", async () => {
     renderizar();
     fireEvent.click(await screen.findByRole("button", { name: "Alterar Tipo de Meta CMV" }));
-    const alvo = (await screen.findByLabelText(/Alvo padrão/)) as HTMLInputElement;
+    const alvo = (await screen.findByLabelText("Limite padrão")) as HTMLInputElement;
     expect(alvo.value).toBe("30");
     fireEvent.change(alvo, { target: { value: "28" } });
     await screen.findByText("CMV % até 28% paga R$ 100,00");
@@ -170,12 +177,6 @@ describe("Metas: construtor de Tipo de Meta", () => {
     });
   };
   /** O Select só aceita o clique num item destacado, e o destaque vem do movimento do mouse. */
-  const escolher = async (combobox: HTMLElement, opcao: string) => {
-    fireEvent.click(combobox);
-    const item = await screen.findByRole("option", { name: opcao });
-    fireEvent.mouseMove(item);
-    fireEvent.click(item);
-  };
   const alterar = async (nome: string) => {
     comTipos();
     renderizar();
@@ -188,7 +189,7 @@ describe("Metas: construtor de Tipo de Meta", () => {
     within(modal).getByText("O que mede");
     within(modal).getByText("Como paga");
     within(modal).getByText("Prévia do Prêmio");
-    expect((within(modal).getByLabelText("Alvo padrão (opcional)") as HTMLInputElement).value).toBe("30");
+    expect((within(modal).getByLabelText("Limite padrão") as HTMLInputElement).value).toBe("30");
   });
 
   it("mostra embaixo do Gatilho o valor equivalente com o Alvo padrão", async () => {
@@ -288,8 +289,8 @@ describe("Metas: construtor de Tipo de Meta", () => {
 
   it("mostra o problema que impede salvar ao lado do campo, e a ordem de O que mede", async () => {
     const modal = await alterar("Venda");
-    const rotulos = within(modal).getAllByText(/^(Nome|Indicador|Sem Alvo \(comissão pura\)|Alvo padrão \(opcional\)|Exibição para o Colaborador|Mostrar o Prêmio ao Colaborador)$/);
-    expect(rotulos.map((r) => r.textContent)).toEqual(["Nome", "Indicador", "Sem Alvo (comissão pura)", "Alvo padrão (opcional)", "Exibição para o Colaborador", "Mostrar o Prêmio ao Colaborador"]);
+    const rotulos = within(modal).getAllByText(/^(Nome|Indicador|Sem Alvo \(comissão pura\)|Limite padrão|Alvo padrão|Exibição para o Colaborador|Mostrar o Prêmio ao Colaborador)$/);
+    expect(rotulos.map((r) => r.textContent)).toEqual(["Nome", "Indicador", "Sem Alvo (comissão pura)", "Alvo padrão", "Exibição para o Colaborador", "Mostrar o Prêmio ao Colaborador"]);
     await escolher(within(modal).getByRole("combobox", { name: "Regra do Prêmio" }), "Faixas em R$");
     fireEvent.click(within(modal).getByRole("button", { name: "Adicionar Faixa" }));
     fireEvent.change(within(modal).getByLabelText("% Atingido da Faixa 2"), { target: { value: "100" } });
@@ -428,12 +429,37 @@ describe("Metas: Montar Metas", () => {
   it("define o mesmo Alvo para os Participantes marcados", async () => {
     await abrir();
     fireEvent.click(screen.getByRole("button", { name: "Definir Alvo" }));
-    fireEvent.change(await screen.findByLabelText("Alvo (em %)"), { target: { value: "27,5" } });
+    fireEvent.change(await screen.findByLabelText("Limite (em %)"), { target: { value: "27,5" } });
     fireEvent.click(screen.getByRole("switch", { name: "ANA" }));
     fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
     await waitFor(() => expect(apiFetch).toHaveBeenCalledWith("/api/m/inovafarma/metas/met_1/definir-alvo", expect.anything()));
     const [, init] = defined(apiFetch.mock.calls.find(([url]) => String(url).endsWith("/definir-alvo")), "the call to /definir-alvo");
     expect(JSON.parse(String(init.body))).toEqual({ version: 1, codigos: [2], alvo: 27.5 });
+  });
+});
+
+describe("Metas: opções por Indicador", () => {
+  it("Pontualidade aceita Limite zero e só oferece as opções que fazem sentido", async () => {
+    renderizar();
+    fireEvent.click((await screen.findAllByRole("button", { name: "Novo Tipo de Meta" }))[0] as HTMLElement);
+    const modal = await screen.findByRole("dialog");
+    fireEvent.change(within(modal).getByLabelText("Nome"), { target: { value: "Pontual" } });
+    await escolher(within(modal).getByRole("combobox", { name: "Indicador" }), /Pontualidade/);
+    fireEvent.change(within(modal).getByLabelText("Limite padrão"), { target: { value: "0" } });
+    await within(modal).findByText("Pontualidade (Ocorrências) até 0 paga R$ 0,00");
+    await escolher(within(modal).getByRole("combobox", { name: "Regra do Prêmio" }), "Faixas em R$");
+    // As Faixas são por ocorrência, sem escolha de "Faixa por" nem Limite padrão.
+    expect(within(modal).queryByRole("combobox", { name: "Faixa por" })).toBeNull();
+    expect(within(modal).queryByLabelText("Limite padrão")).toBeNull();
+    fireEvent.change(within(modal).getByLabelText("Ocorrências da Faixa 1"), { target: { value: "0" } });
+    await within(modal).findByText("até 0 ocorrências");
+  });
+
+  it("remove um Tipo de Meta depois de confirmar", async () => {
+    renderizar();
+    fireEvent.click((await screen.findAllByRole("button", { name: "Remover Tipo de Meta CMV" }))[0] as HTMLElement);
+    fireEvent.click(await screen.findByRole("button", { name: "Remover" }));
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledWith(expect.stringMatching(/metas\/tipos\/tme_1\?version=/), { method: "DELETE" }));
   });
 });
 
