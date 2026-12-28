@@ -135,6 +135,9 @@ export const MoneyInput = React.forwardRef<HTMLInputElement, MoneyInputProps>(
         }}
         onKeyUp={(e) => {
           onKeyUp?.(e);
+          // Quem chegou pelas setas está com o valor todo selecionado, para digitar por cima: a seleção fica.
+          const { selectionStart, selectionEnd, value: text } = e.currentTarget;
+          if (text !== "" && selectionStart === 0 && selectionEnd === text.length) return;
           if (e.key.startsWith("Arrow") || e.key === "Home") moveCaretToEnd();
         }}
         {...props}

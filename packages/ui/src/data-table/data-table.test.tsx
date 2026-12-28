@@ -4,6 +4,7 @@ import { useState } from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DataTable } from "./data-table";
+import { MoneyInput } from "../components/money-input";
 import { defined } from "../test/defined";
 
 type Row = { id: string; name: string };
@@ -894,6 +895,45 @@ describe("DataTable arrowNavigation", () => {
     fireEvent.keyDown(a1, { key: "ArrowRight" });
     fireEvent.keyDown(defined(document.activeElement, "the focused element"), { key: "Enter" });
     expect(document.activeElement).toBe(screen.getByLabelText("B Bia"));
+  });
+
+  it("em campos de número, ← e → sempre saem do campo e passam por todos os campos da célula", () => {
+    setViewport(1280);
+    const colunas = [
+      { key: "nome", label: "Nome", value: (r: Linha) => r.nome },
+      {
+        key: "m1",
+        label: "M1",
+        render: (r: Linha) => (
+          <>
+            <input inputMode="decimal" aria-label={`Meta ${r.nome}`} defaultValue="30" />
+            <MoneyInput aria-label={`Prêmio ${r.nome}`} defaultValue={50} />
+          </>
+        ),
+      },
+      { key: "m2", label: "M2", render: (r: Linha) => <MoneyInput aria-label={`Outra ${r.nome}`} defaultValue={70} /> },
+    ];
+    render(<DataTable columns={colunas} rows={linhas} getRowId={(r) => r.id} />);
+    const meta = screen.getByLabelText("Meta Ana") as HTMLInputElement;
+    const premio = screen.getByLabelText("Prêmio Ana") as HTMLInputElement;
+    const outra = screen.getByLabelText("Outra Ana") as HTMLInputElement;
+    const seta = (key: string) => {
+      fireEvent.keyDown(defined(document.activeElement, "the focused element"), { key });
+      fireEvent.keyUp(defined(document.activeElement, "the focused element"), { key });
+    };
+    meta.focus();
+    seta("ArrowRight");
+    expect(document.activeElement).toBe(premio);
+    // O valor continua selecionado depois de soltar a seta: digitar substitui.
+    expect([premio.selectionStart, premio.selectionEnd]).toEqual([0, premio.value.length]);
+    seta("ArrowRight");
+    expect(document.activeElement).toBe(outra);
+    // Com o cursor no fim do valor, ← também sai, e volta ao último campo da célula anterior.
+    outra.setSelectionRange(outra.value.length, outra.value.length);
+    seta("ArrowLeft");
+    expect(document.activeElement).toBe(premio);
+    seta("ArrowLeft");
+    expect(document.activeElement).toBe(meta);
   });
 
   it("Esc desfaz o texto digitado e devolve o foco ao contêiner; Enter segue para a linha de baixo", () => {
