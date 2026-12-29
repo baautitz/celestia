@@ -3,6 +3,7 @@ import { mesmoNome, NomeDuplicadoError } from "./erros-de-store.js";
 import type { DadosTipoMeta, TipoMeta } from "./tipos-meta.js";
 
 export interface TipoMetaStore {
+  /** Todos, inclusive os removidos que têm Metas em Período fechado (`excluido`). */
   listar(): Promise<TipoMeta[]>;
   tipo(id: string): Promise<TipoMeta | null>;
   /** Lança `NomeDuplicadoError` se já há um Tipo de Meta com o nome (sem diferenciar maiúsculas). */
@@ -11,6 +12,8 @@ export interface TipoMetaStore {
   atualizar(id: string, dados: DadosTipoMeta, expectedVersion: number): Promise<TipoMeta | null>;
   /** Compare-and-set pela `version`; false se o Tipo de Meta mudou, sumiu ou ainda tem Metas. */
   excluir(id: string, expectedVersion: number): Promise<boolean>;
+  /** Tira do cadastro sem apagar: marca como `excluido` e inativo. Compare-and-set pela `version`; false se mudou ou sumiu. */
+  arquivar(id: string, expectedVersion: number): Promise<boolean>;
 }
 
 export const novoIdTipoMeta = (): string => `tme_${randomUUID()}`;
@@ -47,7 +50,14 @@ export class MemoryTipoMetaStore implements TipoMetaStore {
     return this.tipos.get(id)?.version === expectedVersion && this.tipos.delete(id);
   }
 
+  async arquivar(id: string, expectedVersion: number): Promise<boolean> {
+    const atual = this.tipos.get(id);
+    if (!atual || atual.version !== expectedVersion) return false;
+    this.tipos.set(id, { ...atual, ativo: false, excluido: true, version: atual.version + 1, atualizadoEm: new Date().toISOString() });
+    return true;
+  }
+
   private garantirNomeUnico(nome: string, id?: string): void {
-    if ([...this.tipos.values()].some((t) => t.id !== id && mesmoNome(t.nome, nome))) throw new NomeDuplicadoError();
+    if ([...this.tipos.values()].some((t) => !t.excluido && t.id !== id && mesmoNome(t.nome, nome))) throw new NomeDuplicadoError();
   }
 }

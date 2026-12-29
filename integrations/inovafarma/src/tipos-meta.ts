@@ -121,6 +121,8 @@ export type DadosTipoMeta = z.infer<typeof DadosTipoMeta>;
 
 export interface TipoMeta extends DadosTipoMeta {
   id: string;
+  /** Removido, mas guardado (sempre inativo) porque tem Metas em Período fechado. Não aparece no cadastro nem reserva o nome. */
+  excluido?: boolean;
   version: number;
   criadoEm: string;
   atualizadoEm: string;

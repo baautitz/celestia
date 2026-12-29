@@ -53,6 +53,15 @@ export class PostgresTipoMetaStore implements TipoMetaStore {
     }
   }
 
+  async arquivar(id: string, expectedVersion: number): Promise<boolean> {
+    const rows = await this.db
+      .update(tiposMeta)
+      .set({ ativo: false, excluido: true, version: expectedVersion + 1, atualizadoEm: new Date() })
+      .where(and(eq(tiposMeta.id, id), eq(tiposMeta.version, expectedVersion)))
+      .returning({ id: tiposMeta.id });
+    return rows.length > 0;
+  }
+
   async excluir(id: string, expectedVersion: number): Promise<boolean> {
     try {
       const rows = await this.db

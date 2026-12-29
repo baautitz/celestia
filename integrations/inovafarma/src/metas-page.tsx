@@ -66,9 +66,10 @@ function TiposDeMeta() {
 
   const remover = async (tipo: TipoMetaComPremio) => {
     const abertos = tipo.periodosAbertos ?? [];
+    const fechados = tipo.periodosFechados ?? [];
     const ok = await windows.confirm({
       title: "Remover Tipo de Meta",
-      description: `Remover o Tipo de Meta "${tipo.nome}"?${abertos.length > 0 ? ` As Metas dele em ${abertos.join(", ")} também saem, com os Participantes e os Alvos.` : ""}`,
+      description: `Remover o Tipo de Meta "${tipo.nome}"?${abertos.length > 0 ? ` As Metas dele em ${abertos.join(", ")} também saem, com os Participantes e os Alvos.` : ""}${fechados.length > 0 ? ` O resultado dos Períodos fechados continua no Acompanhamento: ${fechados.join(", ")}.` : ""}`,
       confirmLabel: "Remover",
       destructive: true,
     });

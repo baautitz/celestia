@@ -171,12 +171,14 @@ export const tiposMeta = inovafarmaSchema.table(
     lista: jsonb("lista").$type<ListaTipo>(),
     /** O que diminui na proporção dos dias de Férias do Colaborador no Período: nada, o Alvo ou o Prêmio. */
     emFerias: text("em_ferias").$type<AjusteFerias>().notNull().default("nenhum"),
+    /** Removido do cadastro, mas guardado por ter Metas em Período fechado. */
+    excluido: boolean("excluido").notNull().default(false),
     ativo: boolean("ativo").notNull().default(true),
     version: integer("version").notNull().default(1),
     criadoEm: timestamp("criado_em").notNull().defaultNow(),
     atualizadoEm: timestamp("atualizado_em").notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("tipos_meta_nome_unique").on(sql`lower(${t.nome})`)],
+  (t) => [uniqueIndex("tipos_meta_nome_unique").on(sql`lower(${t.nome})`).where(sql`NOT ${t.excluido}`)],
 );
 
 /** Colunas do Desempenho de Vendas que o cliente monta: o que soma (entradas e/ou união de outras colunas), sem contar um produto duas vezes. */

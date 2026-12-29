@@ -520,6 +520,16 @@ describe.skipIf(!dbTestsEnabled)("stores contra Postgres real", () => {
         expect(await tipos.excluir(tipo.id, tipo.version)).toBe(true);
         expect(await tipos.tipo(tipo.id)).toBeNull();
       });
+
+      it("arquivado, sai do cadastro, fica inativo e libera o nome", async () => {
+        const tipos = new PostgresTipoMetaStore(db);
+        const dados = { nome: "CMV", indicador: "cmv", exibicao: "atingida", mostrarPremio: true, semAlvo: false, regra: { tipo: "fixo", valorCentavos: 100 }, alvoPadrao: 30, lista: null, ativo: true } as const;
+        const tipo = await tipos.criar(dados);
+        await expect(tipos.criar({ ...dados, nome: "cmv" })).rejects.toThrow();
+        expect(await tipos.arquivar(tipo.id, tipo.version)).toBe(true);
+        expect(await tipos.tipo(tipo.id)).toMatchObject({ ativo: false, excluido: true, version: 2 });
+        expect((await tipos.criar({ ...dados, nome: "cmv" })).excluido).toBe(false);
+      });
     });
 
     describe("Furo de Estoque", () => {

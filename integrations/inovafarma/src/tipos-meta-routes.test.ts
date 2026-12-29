@@ -183,7 +183,7 @@ describe("Tipos de Meta", () => {
 });
 
 describe("remover Tipo de Meta", () => {
-  it("remove com as Metas dos Períodos abertos; com Meta em Período fechado, recusa", async () => {
+  it("remove com as Metas dos Períodos abertos; as de Período fechado ficam, e o nome é liberado", async () => {
     const { req, metas, log } = boot();
     const criar = async (nome: string) => (await (await req("gil", "POST", "/metas/tipos", { ...cmv, nome })).json()) as { id: string };
     const usado = await criar("Usado");
@@ -195,12 +195,19 @@ describe("remover Tipo de Meta", () => {
 
     expect((await req("ana", "DELETE", `/metas/tipos/${usado.id}?version=1`)).status).toBe(403);
     expect((await req("gil", "DELETE", `/metas/tipos/${usado.id}?version=9`)).status).toBe(409);
-    expect((await req("gil", "DELETE", `/metas/tipos/${antigo.id}?version=1`)).status).toBe(409);
     expect((await metas.listar(["abril", "marco"])).length).toBe(3);
 
     expect((await req("gil", "DELETE", `/metas/tipos/${usado.id}?version=1`)).status).toBe(204);
     expect((await metas.listar(["abril", "marco"])).every((m) => m.tipoId === antigo.id)).toBe(true);
     expect(log.at(-1)).toBe('Removeu o Tipo de Meta "Usado" (CMV %) e as Metas dele em: Abril.');
+
+    expect((await req("gil", "DELETE", `/metas/tipos/${antigo.id}?version=1`)).status).toBe(204);
+    expect((await metas.listar(["abril", "marco"])).map((m) => m.periodoId)).toEqual(["marco"]);
+    expect(await (await req("gil", "GET", "/metas/tipos")).json()).toEqual([]);
+    // Removido, não se altera nem se remove de novo; outro Tipo pode usar o nome.
+    expect((await req("gil", "PUT", `/metas/tipos/${antigo.id}`, { ...cmv, nome: "Antigo", version: 2 })).status).toBe(404);
+    expect((await req("gil", "DELETE", `/metas/tipos/${antigo.id}?version=2`)).status).toBe(404);
+    expect((await req("gil", "POST", "/metas/tipos", { ...cmv, nome: "Antigo" })).status).toBe(201);
   });
 });
 

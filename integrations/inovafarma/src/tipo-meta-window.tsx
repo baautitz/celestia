@@ -48,7 +48,7 @@ import { API, json } from "./inovafarma-api";
 export const BASE = `${API}/metas/tipos`;
 
 /** Como a API devolve o Tipo de Meta: com a prévia do Prêmio e se já tem Metas em algum Período. */
-export type TipoMetaComPremio = TipoMeta & { premio: string; temMetas?: boolean; periodosAbertos?: string[] };
+export type TipoMetaComPremio = TipoMeta & { premio: string; temMetas?: boolean; periodosAbertos?: string[]; periodosFechados?: string[] };
 
 
 /** Indicadores de valor vendido em R$, base do Percentual. */
