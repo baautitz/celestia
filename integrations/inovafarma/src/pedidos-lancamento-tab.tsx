@@ -323,7 +323,7 @@ function CampoDistribuidoras({ produtoId, codigoLoja, nomeLoja, quantidade, valo
   const abrir = async () => {
     const resultado = await windows.open<Fornecimento & { quantidade: number }>({
       surface: "dialog",
-      size: "large",
+      size: "full",
       title: "Fornecedor",
       description: `Loja ${nomeLoja}. Começa com as distribuidoras que já deram entrada neste produto.`,
       content: () => <DistribuidorasLinhaWindow produtoId={produtoId} codigoLoja={codigoLoja} quantidade={quantidade} inicial={valor} lista={lista} lojas={lojas} />,

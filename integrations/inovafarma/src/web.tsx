@@ -653,7 +653,7 @@ export function VendasComissoesPage() {
   const gerenciarColunas = async () => {
     await ui.windows.open<true>({
       surface: "dialog",
-      size: "large",
+      size: "full",
       title: "Colunas do Desempenho de Vendas",
       description: "O que cada coluna soma. Um produto que está em mais de uma entrada conta uma vez.",
       content: () => <ColunasDesempenhoWindow />,
