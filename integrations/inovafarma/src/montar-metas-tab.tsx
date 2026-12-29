@@ -276,15 +276,16 @@ function SalvarAlteracoesWindow({ alteracoes }: { alteracoes: Alteracao[] }) {
     resolve(true);
   };
   const colunas: DataTableColumn<Alteracao>[] = [
-    { key: "meta", label: "Meta", value: (a) => a.meta.tipo.nome },
+    { key: "meta", label: "Meta", value: (a) => a.meta.tipo.nome, cellClassName: "whitespace-normal" },
     {
       key: "colaborador",
       label: "Colaborador",
       value: (a) => a.nome,
       mobileRole: "primary",
+      cellClassName: "whitespace-normal",
     },
-    { key: "antes", label: "Antes", value: (a) => a.antes },
-    { key: "depois", label: "Depois", value: (a) => a.depois },
+    { key: "antes", label: "Antes", value: (a) => a.antes, cellClassName: "whitespace-normal" },
+    { key: "depois", label: "Depois", value: (a) => a.depois, cellClassName: "whitespace-normal" },
   ];
   return (
     <>
@@ -292,7 +293,7 @@ function SalvarAlteracoesWindow({ alteracoes }: { alteracoes: Alteracao[] }) {
         scroll="page"
         columns={colunas}
         rows={alteracoes}
-        getRowId={(a) => `${a.meta.id}-${a.codigoColaborador}`}
+        getRowId={(a) => `${a.meta.id}-${a.codigoColaborador}-${a.edicao ? "participacao" : "premio"}`}
       />
       <WindowActions>
         <WindowCancelButton>Voltar</WindowCancelButton>
@@ -1316,7 +1317,7 @@ export function MontarMetas({
   const salvarAlteracoes = async () => {
     const r = await windows.open<true>({
       surface: "dialog",
-      size: "large",
+      size: "full",
       title: "Salvar alterações",
       description: `${alteracoes.length} alteraç${alteracoes.length === 1 ? "ão" : "ões"} nas Metas de ${periodo?.name ?? "o Período"}.`,
       content: () => <SalvarAlteracoesWindow alteracoes={alteracoes} />,
