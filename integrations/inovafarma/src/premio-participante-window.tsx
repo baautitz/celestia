@@ -14,13 +14,13 @@ import type { ParticipanteMeta } from "./metas-store";
 import { faixasPorValor, indicadorDoTipo, nomeFaixaPorValor, problemaNasFaixas, type RegraPremio, type TipoMeta } from "./tipos-meta";
 import { API } from "./inovafarma-api";
 
-/** Cada Faixa em poucas palavras, com o ponto em que começa (ex.: "50 → R$ 50,00", "até 1 → R$ 20,00", "100% → R$ 100,00"); vazio nas outras regras. */
-export function resumoFaixas(regra: RegraPremio, indicador: Indicador): string[] {
+/** Onde cada Faixa começa (ex.: "50", "até 1", "100%") e o que paga; vazio nas outras regras. */
+export function resumoFaixas(regra: RegraPremio, indicador: Indicador): { ponto: string; paga: string }[] {
   if (regra.tipo !== "faixas" && regra.tipo !== "faixasPercentuais") return [];
   const ponto = (v: number) => (faixasPorValor(regra) ? `${indicador.direcao === "menor" ? "até " : ""}${formatarValor(indicador, v)}` : porcentagem(v));
   return regra.tipo === "faixas"
-    ? regra.faixas.map((f) => `${ponto(f.atingimento)} → ${reais(f.valorCentavos)}`)
-    : regra.faixas.map((f) => `${ponto(f.atingimento)} → ${reais(Math.round((regra.valorCentavos * f.percentual) / 100))}`);
+    ? regra.faixas.map((f) => ({ ponto: ponto(f.atingimento), paga: reais(f.valorCentavos) }))
+    : regra.faixas.map((f) => ({ ponto: ponto(f.atingimento), paga: reais(Math.round((regra.valorCentavos * f.percentual) / 100)) }));
 }
 
 /** O Prêmio em poucas palavras, para a coluna dos Participantes. */
@@ -32,7 +32,7 @@ export function resumoPremio(regra: RegraPremio, indicador: Indicador): string {
       return `${reais(regra.valorCentavos)} a 100%`;
     case "faixas":
     case "faixasPercentuais":
-      return resumoFaixas(regra, indicador).join(" · ");
+      return resumoFaixas(regra, indicador).map((f) => `${f.ponto}: ${f.paga}`).join(" · ");
     case "percentual":
       return porcentagem(regra.percentual);
     case "descritivo":

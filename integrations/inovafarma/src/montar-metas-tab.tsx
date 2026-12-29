@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pencil, Plus, Save, Target, Trash2, MoreHorizontal } from "lucide-react";
+import { ArrowRight, Pencil, Plus, Save, Target, Trash2, MoreHorizontal } from "lucide-react";
 import {
   Alert,
   AlertDescription,
@@ -763,9 +763,11 @@ function CelulaPremio({
         {faixas.length > 0 ? (
           <Stack gap="none">
             {faixas.map((f) => (
-              <Text key={f} variant="small">
-                {f}
-              </Text>
+              <Stack key={f.ponto} direction="row" gap="tight" align="center">
+                <Text variant="small">{f.ponto}</Text>
+                <ArrowRight size={14} aria-label="paga" />
+                <Text variant="small">{f.paga}</Text>
+              </Stack>
             ))}
           </Stack>
         ) : (
