@@ -25,6 +25,9 @@ export interface Avaliacao {
   codigoColaborador: number;
   nomeColaborador: string;
   codigoLoja: number;
+  tipoAvaliacaoId: string;
+  /** Nome do Tipo de Avaliação. */
+  tipo: string;
   descricao: string;
   /** Valor descontado em reais. */
   valor: number;
@@ -32,6 +35,12 @@ export interface Avaliacao {
   criadoEm: string;
   /** Nome de quem lançou; só na lista de quem gerencia. */
   lancadoPor?: string;
+}
+
+/** Tipo de Avaliação que recebe lançamento. */
+export interface TipoAvaliacaoOpcao {
+  id: string;
+  nome: string;
 }
 
 export interface LojaOpcao {
@@ -53,6 +62,7 @@ export const rotuloColaborador = (c: ColaboradorOpcao) => `${c.codigoColaborador
 const schema = z.object({
   codigoColaborador: z.string().min(1, "Selecione o Colaborador."),
   codigoLoja: z.string().min(1, "Selecione a Loja."),
+  tipoAvaliacaoId: z.string().min(1, "Selecione o Tipo de Avaliação."),
   descricao: z.string().trim().min(1, "Informe a descrição.").max(MAX_DESCRICAO, `A descrição deve ter no máximo ${MAX_DESCRICAO} caracteres.`),
   valor: z.number({ error: "Informe o valor descontado." }).min(0),
 });
@@ -61,12 +71,13 @@ type Valores = z.input<typeof schema>;
 interface Props {
   periodoId: string;
   lojas: LojaOpcao[];
-  /** Presente na edição: só descrição e valor mudam. */
+  tipos: TipoAvaliacaoOpcao[];
+  /** Presente na edição: só o Tipo, a descrição e o valor mudam. */
   avaliacao?: Avaliacao;
 }
 
 /** Janela de Avaliação do Colaborador (lançar ou editar); resolve com a Avaliação salva. */
-export function AvaliacaoWindow({ periodoId, lojas, avaliacao }: Props) {
+export function AvaliacaoWindow({ periodoId, lojas, tipos, avaliacao }: Props) {
   const { resolve } = useWindow<Avaliacao>();
   const { feedback } = useUi();
   const [colaboradores, setColaboradores] = useState<ColaboradorOpcao[]>([]);
@@ -76,6 +87,8 @@ export function AvaliacaoWindow({ periodoId, lojas, avaliacao }: Props) {
     defaultValues: {
       codigoColaborador: avaliacao ? String(avaliacao.codigoColaborador) : "",
       codigoLoja: avaliacao ? String(avaliacao.codigoLoja) : "",
+      // Com um só Tipo, ele já fica escolhido.
+      tipoAvaliacaoId: avaliacao?.tipoAvaliacaoId ?? (tipos.length === 1 ? (tipos[0]?.id ?? "") : ""),
       descricao: avaliacao?.descricao ?? "",
       valor: avaliacao?.valor,
     },
@@ -100,8 +113,11 @@ export function AvaliacaoWindow({ periodoId, lojas, avaliacao }: Props) {
     form.setValue("codigoLoja", colaborador?.lojas.length === 1 ? String(colaborador.lojas[0]) : "", validar);
   };
 
+  // O Tipo da Avaliação continua valendo mesmo excluído do cadastro.
+  const opcoesTipo = avaliacao && !tipos.some((t) => t.id === avaliacao.tipoAvaliacaoId) ? [...tipos, { id: avaliacao.tipoAvaliacaoId, nome: avaliacao.tipo }] : tipos;
+
   const onSubmit = async (valores: Valores) => {
-    const corpo = { descricao: valores.descricao.trim(), valor: valores.valor };
+    const corpo = { tipoAvaliacaoId: valores.tipoAvaliacaoId, descricao: valores.descricao.trim(), valor: valores.valor };
     try {
       const salva = avaliacao
         ? await apiFetch<Avaliacao>(`${BASE}/${avaliacao.id}`, {
@@ -190,6 +206,30 @@ export function AvaliacaoWindow({ periodoId, lojas, avaliacao }: Props) {
                 />
               </>
             )}
+            <FormField
+              control={form.control}
+              name="tipoAvaliacaoId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Tipo de Avaliação</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger aria-label="Tipo de Avaliação">
+                        <SelectValue>{(id: string) => opcoesTipo.find((t) => t.id === id)?.nome ?? "Selecione"}</SelectValue>
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {opcoesTipo.map((t) => (
+                        <SelectItem key={t.id} value={t.id}>
+                          {t.nome}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <FormField
               control={form.control}
               name="descricao"

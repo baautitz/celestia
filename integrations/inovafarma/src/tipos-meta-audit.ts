@@ -23,6 +23,8 @@ const Valores = z.object({
   lista: z.string().nullable().optional(),
   /** Ajuste em Férias, em texto; ausente nas entradas anteriores a ele. */
   emFerias: z.string().optional(),
+  /** Nome do Tipo de Avaliação; ausente fora da Meta de Avaliações e nas entradas anteriores a ele. */
+  tipoAvaliacao: z.string().nullable().optional(),
   ativo: z.boolean(),
 });
 const AtributosTipo = Valores.extend({ anterior: Valores.nullable() });
@@ -48,6 +50,7 @@ function mudancas(a: AtributosTipo): string {
   if (antes.alvoPadrao !== a.alvoPadrao) partes.push(`Alvo padrão de ${antes.alvoPadrao ?? "nenhum"} para ${a.alvoPadrao ?? "nenhum"}`);
   if ((antes.lista ?? null) !== (a.lista ?? null)) partes.push(`Lista de Produtos para ${a.lista ?? "nenhuma"}`);
   if (antes.emFerias !== a.emFerias) partes.push(`Em Férias para "${a.emFerias ?? "Não ajustar"}"`);
+  if ((antes.tipoAvaliacao ?? null) !== (a.tipoAvaliacao ?? null)) partes.push(`Tipo de Avaliação de "${antes.tipoAvaliacao ?? "nenhum"}" para "${a.tipoAvaliacao ?? "nenhum"}"`);
   if (antes.ativo !== a.ativo) partes.push(a.ativo ? "reativou" : "desativou");
   return partes.length ? partes.join("; ") : "sem mudanças";
 }

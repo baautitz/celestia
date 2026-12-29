@@ -9,6 +9,7 @@ import { INOVAFARMA_PERMISSIONS } from "./permissions.js";
 import type { PeriodsService } from "./pre-vencidos-routes.js";
 import { AJUSTE_FERIAS_LABEL, DadosTipoMeta, EXIBICAO_LABEL, indicadorDoTipo, descreverEntrada, descreverPremio, ordenarEntradas, problemaDoTipo, type TipoMeta } from "./tipos-meta.js";
 import { META_TARGET, TIPO_META_TARGET, TIPOS_META_ACTIONS, TIPOS_META_PLUGIN, type ValoresTipo } from "./tipos-meta-audit.js";
+import type { TipoAvaliacaoStore } from "./tipos-avaliacao-store.js";
 import type { TipoMetaStore } from "./tipos-meta-store.js";
 import type { AuditService } from "./vinculo-audit.js";
 import { registrarBuscaDaLista } from "./lista-busca-routes.js";
@@ -19,6 +20,7 @@ export interface TiposMetaRoutesDeps {
   auth: MiddlewareHandler;
   erpClient: () => ErpQuery | undefined;
   store: TipoMetaStore;
+  tiposAvaliacao: TipoAvaliacaoStore;
   metas: MetaStore;
   periods: PeriodsService;
   audit: AuditService;
@@ -31,6 +33,7 @@ const SEM_ALVO_PADRAO = "O Tipo de Meta não tem Alvo padrão para aplicar.";
 const META_NAO_ENCONTRADA = "Meta não encontrada para este Tipo de Meta.";
 const PERIODO_FECHADO = "O Período de Fechamento da Meta está fechado: a Meta não pode ser alterada.";
 const PARTICIPANTE_FORA = "Um dos Colaboradores escolhidos não é Participante da Meta.";
+const TIPO_AVALIACAO_INVALIDO = "Escolha um Tipo de Avaliação do cadastro.";
 const UNIDADE_FIXA = "A Lista deste Tipo de Meta já mede os Alvos das Metas cadastradas: a unidade não muda. Cadastre outro Tipo de Meta.";
 const VERSAO_DESATUALIZADA = versaoDesatualizada("O Tipo de Meta foi alterado por outra pessoa. A lista foi recarregada.");
 
@@ -44,7 +47,7 @@ const Aplicacao = z.object({
 /** `periodosAbertos` e `periodosFechados`: nomes dos Períodos com Meta deste Tipo, para avisar antes de remover. */
 const comPremio = (t: TipoMeta, temMetas = false, periodosAbertos: string[] = [], periodosFechados: string[] = []) => ({ ...t, premio: descreverPremio(t), temMetas, periodosAbertos, periodosFechados });
 
-const valores = (t: TipoMeta): ValoresTipo => {
+const valores = (t: TipoMeta, nomes: Map<string, string>): ValoresTipo => {
   const indicador = indicadorDoTipo(t);
   return {
     nome: t.nome,
@@ -55,11 +58,12 @@ const valores = (t: TipoMeta): ValoresTipo => {
     alvoPadrao: t.alvoPadrao === null ? null : formatarValor(indicador, t.alvoPadrao),
     lista: t.lista ? `em ${t.lista.unidade === "reais" ? "R$" : "unidades"}: ${ordenarEntradas(t.lista.entradas).map(descreverEntrada).join(", ")}` : null,
     emFerias: AJUSTE_FERIAS_LABEL[t.emFerias ?? "nenhum"],
+    ...(t.tipoAvaliacaoId ? { tipoAvaliacao: nomes.get(t.tipoAvaliacaoId) ?? null } : {}),
     ativo: t.ativo,
   };
 };
 
-export function registerTiposMetaRoutes({ routes, permissions, auth, erpClient, store, metas, periods, audit }: TiposMetaRoutesDeps): void {
+export function registerTiposMetaRoutes({ routes, permissions, auth, erpClient, store, tiposAvaliacao, metas, periods, audit }: TiposMetaRoutesDeps): void {
   const manage = INOVAFARMA_PERMISSIONS.ref("tipos-meta:manage");
   const pode = (c: AuthContext) => permissions.has(c.get("user")?.permissions, manage.key);
   // A busca e a conferência das entradas também servem às colunas do Desempenho de Vendas e ao Filtro de produtos de Pedidos.
@@ -68,14 +72,20 @@ export function registerTiposMetaRoutes({ routes, permissions, auth, erpClient, 
   const lancamento = INOVAFARMA_PERMISSIONS.ref("pedidos-lancamento:ver");
   const podeBuscar = (c: AuthContext) => [colunas, lancamento].some((p) => permissions.has(c.get("user")?.permissions, p.key)) || pode(c);
 
-  const registrar = (c: AuthContext, action: string, tipo: TipoMeta, anterior: TipoMeta | null = null) =>
-    audit.record({
+  const registrar = async (c: AuthContext, action: string, tipo: TipoMeta, anterior: TipoMeta | null = null) => {
+    const nomes = new Map((await tiposAvaliacao.listar()).map((t) => [t.id, t.nome]));
+    return audit.record({
       plugin: TIPOS_META_PLUGIN,
       action,
       actor: ator(c),
       target: { type: TIPO_META_TARGET, id: tipo.id },
-      attributes: { ...valores(tipo), anterior: anterior && valores(anterior) },
+      attributes: { ...valores(tipo, nomes), anterior: anterior && valores(anterior, nomes) },
     });
+  };
+
+  /** O Tipo de Avaliação escolhido está no cadastro (ou é o que o Tipo de Meta já tinha, mesmo excluído). */
+  const tipoAvaliacaoValido = async (id: string | null | undefined, atual?: string | null) =>
+    !id || id === atual || (await tiposAvaliacao.listar()).some((t) => t.id === id && !t.excluido);
 
   /** Lê e valida o corpo; devolve os dados ou a resposta de recusa. */
   const ler = async <S extends typeof DadosTipoMeta | typeof Edicao>(c: AuthContext, schema: S) => {
@@ -112,6 +122,7 @@ export function registerTiposMetaRoutes({ routes, permissions, auth, erpClient, 
     if (!pode(c)) return c.json({ error: manage.deniedMessage }, 403);
     const lido = await ler(c, DadosTipoMeta);
     if ("recusa" in lido) return lido.recusa;
+    if (!(await tipoAvaliacaoValido(lido.dados.tipoAvaliacaoId))) return c.json({ error: TIPO_AVALIACAO_INVALIDO }, 400);
     let criado: TipoMeta;
     try {
       criado = await store.criar(lido.dados);
@@ -131,6 +142,7 @@ export function registerTiposMetaRoutes({ routes, permissions, auth, erpClient, 
     if ("recusa" in lido) return lido.recusa;
     const { version, ...dados } = lido.dados;
     if (dados.indicador !== anterior.indicador) return c.json({ error: INDICADOR_FIXO }, 400);
+    if (!(await tipoAvaliacaoValido(dados.tipoAvaliacaoId, anterior.tipoAvaliacaoId))) return c.json({ error: TIPO_AVALIACAO_INVALIDO }, 400);
     // Os Alvos gravados nas Metas estão na unidade da Lista: em outra unidade, seriam lidos errado.
     if (anterior.lista && dados.lista && anterior.lista.unidade !== dados.lista.unidade && (await tiposComMetas()).has(anterior.id))
       return c.json({ error: UNIDADE_FIXA }, 400);

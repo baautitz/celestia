@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { UiProvider } from "@platform/ui/imperative/provider";
 import { HeaderActionsProvider, useHeaderActions } from "@platform/ui/context/header-actions";
 import { AvaliacoesPage } from "./avaliacoes-page";
@@ -16,11 +16,11 @@ const ana = { codigoColaborador: 7, nome: "ANA SOUZA", usuario: "ana.souza", loj
 const bia = { codigoColaborador: 8, nome: "BIA LIMA", usuario: null, lojas: [1] };
 let contexto: Record<string, unknown>;
 let avaliacoes: Record<string, unknown>[] = [];
-const avaliacao = (extra: Record<string, unknown> = {}) => ({ id: "av_1", periodoId: periodo.id, codigoColaborador: 7, nomeColaborador: "ANA SOUZA", codigoLoja: 1, descricao: "Atraso no caixa", valor: 12.5, version: 1, criadoEm: "2027-04-10T12:00:00.000Z", ...extra });
+const avaliacao = (extra: Record<string, unknown> = {}) => ({ id: "av_1", periodoId: periodo.id, codigoColaborador: 7, nomeColaborador: "ANA SOUZA", codigoLoja: 1, tipoAvaliacaoId: "tav_padrao", tipo: "Padrão", descricao: "Atraso no caixa", valor: 12.5, version: 1, criadoEm: "2027-04-10T12:00:00.000Z", ...extra });
 
 beforeEach(() => {
   avaliacoes = [];
-  contexto = { podeVer: true, podeGerenciar: true, todasAsLojas: false, vinculado: true, periodos: [periodo], lojas, lojasGerenciadas: lojas };
+  contexto = { podeVer: true, podeGerenciar: true, todasAsLojas: false, vinculado: true, periodos: [periodo], lojas, lojasGerenciadas: lojas, tipos: [{ id: "tav_padrao", nome: "Padrão" }] };
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     value: (query: string) => ({
@@ -31,6 +31,7 @@ beforeEach(() => {
   apiFetch.mockReset();
   apiFetch.mockImplementation(async (url: string, init?: RequestInit) => {
     if (url.endsWith("/contexto")) return contexto;
+    if (url.endsWith("/avaliacoes/tipos")) return [{ id: "tav_padrao", nome: "Padrão", excluido: false, version: 1, tiposMeta: ["Conduta"] }];
     if (url.endsWith("/colaboradores")) return [ana, bia];
     if (init?.method === "POST") {
       const nova = avaliacao(JSON.parse(String(init.body)));
@@ -79,6 +80,37 @@ describe("Avaliações", () => {
     expect(screen.getAllByText("R$ 20,00").length).toBeGreaterThan(0);
   });
 
+  it("filtra por Tipo de Avaliação e soma só as daquele Tipo", async () => {
+    contexto = { ...contexto, tipos: [{ id: "tav_padrao", nome: "Padrão" }, { id: "tav_b", nome: "Organização" }] };
+    avaliacoes = [avaliacao(), avaliacao({ id: "av_2", valor: 7.5, descricao: "Uniforme", tipoAvaliacaoId: "tav_b", tipo: "Organização" })];
+    renderizar();
+    await screen.findByRole("cell", { name: "Uniforme" });
+    fireEvent.click(screen.getByRole("combobox", { name: "Tipo de Avaliação" }));
+    const opcao = await screen.findByRole("option", { name: "Organização" });
+    fireEvent.mouseMove(opcao);
+    fireEvent.click(opcao);
+    await waitFor(() => expect(screen.queryByRole("cell", { name: "Atraso no caixa" })).toBeNull());
+    expect(screen.getByRole("cell", { name: "Uniforme" })).toBeTruthy();
+    expect(screen.queryByText("R$ 20,00")).toBeNull();
+  });
+
+  it("só quem gerencia todas as Lojas cadastra os Tipos de Avaliação", async () => {
+    const { unmount } = renderizar();
+    await screen.findByRole("tab", { name: "Avaliações da Loja" });
+    expect(screen.queryByRole("tab", { name: "Tipos de Avaliação" })).toBeNull();
+    unmount();
+    contexto = { ...contexto, todasAsLojas: true };
+    renderizar();
+    fireEvent.click(await screen.findByRole("tab", { name: "Tipos de Avaliação" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Renomear o Tipo de Avaliação Padrão" }));
+    fireEvent.change(await screen.findByLabelText("Nome"), { target: { value: "Atendimento" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(apiFetch.mock.calls.find(([, init]) => init?.method === "PUT")).toBeDefined());
+    const put = apiFetch.mock.calls.find(([, init]) => init?.method === "PUT");
+    expect(String(put?.[0])).toMatch(/avaliacoes\/tipos\/tav_padrao$/);
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ nome: "Atendimento", version: 1 });
+  });
+
   it("o gestor busca o Colaborador pelo usuário do sistema e lança a Avaliação", async () => {
     contexto = { ...contexto, podeVer: false };
     renderizar();
@@ -92,6 +124,6 @@ describe("Avaliações", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lançar" }));
     expect(await screen.findByRole("cell", { name: "ANA SOUZA" })).toBeTruthy();
     const post = apiFetch.mock.calls.find(([, init]) => init?.method === "POST");
-    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ descricao: "Atraso no caixa", valor: 12.5, periodoId: periodo.id, codigoColaborador: 7, codigoLoja: 1 });
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ tipoAvaliacaoId: "tav_padrao", descricao: "Atraso no caixa", valor: 12.5, periodoId: periodo.id, codigoColaborador: 7, codigoLoja: 1 });
   });
 });

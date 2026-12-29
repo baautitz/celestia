@@ -68,7 +68,7 @@ async function boot() {
   const res = await req("adm", "POST", "/api/closing-periods", { name: "Abril", startDate: "2027-04-01", endDate: "2027-04-30" });
   const abril = (await res.json()) as { id: string };
   const lancar = (who: keyof typeof h, body: Record<string, unknown> = {}) =>
-    req(who, "POST", "/api/m/inovafarma/avaliacoes", { periodoId: abril.id, codigoColaborador: 7, codigoLoja: 1, descricao: "Atraso no caixa", valor: 12.5, ...body });
+    req(who, "POST", "/api/m/inovafarma/avaliacoes", { periodoId: abril.id, codigoColaborador: 7, codigoLoja: 1, tipoAvaliacaoId: "tav_padrao", descricao: "Atraso no caixa", valor: 12.5, ...body });
   return { req, lancar, abril };
 }
 
@@ -166,8 +166,8 @@ describe("Avaliações do Colaborador", () => {
   it("edita descrição e valor com controle de version e não altera em período fechado", async () => {
     const { req, lancar, abril } = await boot();
     const criada = (await (await lancar("gil")).json()) as Avaliacao;
-    const editar = (version: number) => req("gil", "PUT", `/api/m/inovafarma/avaliacoes/${criada.id}`, { descricao: "Atraso", valor: 20, version });
-    expect(await (await editar(1)).json()).toMatchObject({ descricao: "Atraso", valor: 20, version: 2 });
+    const editar = (version: number) => req("gil", "PUT", `/api/m/inovafarma/avaliacoes/${criada.id}`, { tipoAvaliacaoId: "tav_padrao", descricao: "Atraso", valor: 20, version });
+    expect(await (await editar(1)).json()).toMatchObject({ tipoAvaliacaoId: "tav_padrao", descricao: "Atraso", valor: 20, version: 2 });
     expect((await editar(1)).status).toBe(409);
 
     await req("adm", "POST", `/api/closing-periods/${abril.id}/close`);
@@ -178,10 +178,33 @@ describe("Avaliações do Colaborador", () => {
   it("registra lançar, editar e excluir no Audit Log", async () => {
     const { req, lancar } = await boot();
     const criada = (await (await lancar("gil")).json()) as Avaliacao;
-    await req("gil", "PUT", `/api/m/inovafarma/avaliacoes/${criada.id}`, { descricao: "Atraso", valor: 20, version: 1 });
+    await req("gil", "PUT", `/api/m/inovafarma/avaliacoes/${criada.id}`, { tipoAvaliacaoId: "tav_padrao", descricao: "Atraso", valor: 20, version: 1 });
     expect((await req("gil", "DELETE", `/api/m/inovafarma/avaliacoes/${criada.id}?version=2`)).status).toBe(200);
     const log = await (await req("auditor", "GET", "/api/audit?plugin=inovafarma")).text();
     for (const action of ["avaliacao_create", "avaliacao_update", "avaliacao_delete"]) expect(log).toContain(action);
+  });
+
+  it("cadastra, renomeia e exclui Tipos de Avaliação; o excluído não recebe Avaliação, mas as dele ficam", async () => {
+    const { req, lancar, abril } = await boot();
+    const T = "/api/m/inovafarma/avaliacoes/tipos";
+    expect((await req("gil", "POST", T, { nome: "Atendimento" })).status).toBe(403);
+    // O único Tipo não pode ser excluído.
+    expect((await req("rh", "DELETE", `${T}/tav_padrao?version=1`)).status).toBe(409);
+    const criado = (await (await req("rh", "POST", T, { nome: "Atendimento" })).json()) as { id: string };
+    expect((await req("rh", "POST", T, { nome: "atendimento" })).status).toBe(409);
+    expect(await (await req("rh", "PUT", `${T}/tav_padrao`, { nome: "Conduta", version: 1 })).json()).toMatchObject({ nome: "Conduta", version: 2 });
+
+    expect((await lancar("gil", { tipoAvaliacaoId: "nenhum" })).status).toBe(400);
+    const lancada = (await (await lancar("gil", { tipoAvaliacaoId: criado.id })).json()) as Avaliacao;
+    expect(lancada).toMatchObject({ tipo: "Atendimento" });
+    await lancar("gil");
+    const doTipo = (await (await req("ana", "GET", `/api/m/inovafarma/avaliacoes/minhas?periodoId=${abril.id}&tipoAvaliacaoId=${criado.id}`)).json()) as Avaliacao[];
+    expect(doTipo.map((a) => a.id)).toEqual([lancada.id]);
+
+    expect((await req("rh", "DELETE", `${T}/${criado.id}?version=1`)).status).toBe(204);
+    expect((await lancar("gil", { tipoAvaliacaoId: criado.id })).status).toBe(400);
+    // A Avaliação do Tipo excluído continua lá e pode ser editada sem trocar de Tipo.
+    expect((await req("gil", "PUT", `/api/m/inovafarma/avaliacoes/${lancada.id}`, { tipoAvaliacaoId: criado.id, descricao: "Outra", valor: 1, version: 1 })).status).toBe(200);
   });
 
   it("sem Permission nenhuma, recusa o contexto", async () => {

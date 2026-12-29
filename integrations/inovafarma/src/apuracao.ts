@@ -8,7 +8,7 @@ import { faixasPorValor, indicadorDoTipo, reduzAlvoEmFerias, reduzPremioEmFerias
 export interface DadosColaborador {
   /** Realizado de cada Indicador de vendas, na unidade do Indicador (R$ em centavos); a Lista de Produtos é a do Tipo de Meta apurado. */
   indicadores: Partial<Record<IndicadorId, number>>;
-  /** Descontos das Avaliações do Período, de qualquer Loja. */
+  /** Descontos das Avaliações do Período, de qualquer Loja, do Tipo de Avaliação da Meta. */
   descontosCentavos: number;
 }
 

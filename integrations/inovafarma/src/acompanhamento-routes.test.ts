@@ -31,7 +31,7 @@ const cmv: DadosTipoMeta = {
   lista: null,
   ativo: true,
 };
-const avaliacoes: DadosTipoMeta = { ...cmv, nome: "Avaliações", indicador: "avaliacoes", regra: { tipo: "saldo" }, alvoPadrao: 20000 };
+const avaliacoes: DadosTipoMeta = { ...cmv, nome: "Avaliações", indicador: "avaliacoes", regra: { tipo: "saldo" }, alvoPadrao: 20000, tipoAvaliacaoId: "tav_padrao" };
 
 interface Linha {
   tipo: { nome: string };
@@ -214,12 +214,26 @@ describe("Acompanhamento das Metas", () => {
     const { ver, tipos, metas, avaliacoesStore, participantes } = await boot();
     const tipo = await tipos.criar(avaliacoes);
     await metas.criar({ periodoId: "maio", tipoId: tipo.id, participantes: participantes.map((p) => ({ ...p, alvo: 20000 })), excluidos: [] });
-    await avaliacoesStore.criar({ periodoId: "maio", codigoColaborador: 2, nomeColaborador: "BIA", codigoLoja: 20, descricao: "Atraso", valorCentavos: 5000, criadoPor: "x" });
+    await avaliacoesStore.criar({ periodoId: "maio", codigoColaborador: 2, nomeColaborador: "BIA", codigoLoja: 20, tipoAvaliacaoId: "tav_padrao", descricao: "Atraso", valorCentavos: 5000, criadoPor: "x" });
     const { linhas } = await ver("gil");
     expect(linhas.filter((l) => l.tipo.nome === "Avaliações").map((l) => [l.nome, l.premioCentavos])).toEqual([
       ["ANA", 20000],
       ["BIA", 15000],
     ]);
+  });
+
+  it("cada Meta de Avaliações desconta só as Avaliações do seu Tipo", async () => {
+    const { ver, tipos, metas, avaliacoesStore } = await boot();
+    const ana = { codigoColaborador: 1, nome: "ANA", alvo: 20000 };
+    for (const [nome, tipoAvaliacaoId] of [["Atendimento", "tav_a"], ["Organização", "tav_b"]] as const) {
+      const tipo = await tipos.criar({ ...avaliacoes, nome, tipoAvaliacaoId });
+      await metas.criar({ periodoId: "maio", tipoId: tipo.id, participantes: [ana], excluidos: [] });
+    }
+    const nova = { periodoId: "maio", codigoColaborador: 1, nomeColaborador: "ANA", codigoLoja: 10, descricao: "x", criadoPor: "x" };
+    await avaliacoesStore.criar({ ...nova, tipoAvaliacaoId: "tav_a", valorCentavos: 5000 });
+    await avaliacoesStore.criar({ ...nova, tipoAvaliacaoId: "tav_b", valorCentavos: 1000 });
+    const { linhas } = await ver("gil");
+    expect(Object.fromEntries(linhas.map((l) => [l.tipo.nome, l.premioCentavos]))).toMatchObject({ Atendimento: 15000, Organização: 19000 });
   });
 
   it("filtra pelas Lojas confirmadas no Vínculo: na Visualização Loja, só as do Usuário", async () => {
@@ -505,9 +519,9 @@ describe("Minhas Metas", () => {
     const { minhas, tipos, metas, avaliacoesStore } = await boot();
     const tipo = await tipos.criar({ ...avaliacoes, exibicao: "progresso" });
     await metas.criar({ periodoId: "maio", tipoId: tipo.id, participantes: [{ codigoColaborador: 1, nome: "ANA", alvo: 20000 }], excluidos: [] });
-    await avaliacoesStore.criar({ periodoId: "maio", codigoColaborador: 1, nomeColaborador: "ANA", codigoLoja: 10, descricao: "Atraso", valorCentavos: 5000, criadoPor: "x" });
+    await avaliacoesStore.criar({ periodoId: "maio", codigoColaborador: 1, nomeColaborador: "ANA", codigoLoja: 10, tipoAvaliacaoId: "tav_padrao", descricao: "Atraso", valorCentavos: 5000, criadoPor: "x" });
     const saldo = (await minhasDe(await minhas("ana"))).find((m) => m.nome === "Avaliações");
-    expect(saldo).toEqual({ metaId: expect.any(String), nome: "Avaliações", indicador: "avaliacoes", exibicao: "progresso", atingida: true, realizado: "R$ 150,00", alvo: "R$ 200,00", premioCentavos: 15000 });
+    expect(saldo).toEqual({ metaId: expect.any(String), nome: "Avaliações", indicador: "avaliacoes", tipoAvaliacaoId: "tav_padrao", exibicao: "progresso", atingida: true, realizado: "R$ 150,00", alvo: "R$ 200,00", premioCentavos: 15000 });
   });
 
   it("esconde o Saldo da Meta de Avaliações quando o Tipo não mostra o Prêmio", async () => {
@@ -515,7 +529,7 @@ describe("Minhas Metas", () => {
     const tipo = await tipos.criar({ ...avaliacoes, exibicao: "progresso", mostrarPremio: false });
     await metas.criar({ periodoId: "maio", tipoId: tipo.id, participantes: [{ codigoColaborador: 1, nome: "ANA", alvo: 20000 }], excluidos: [] });
     const saldo = (await minhasDe(await minhas("ana"))).find((m) => m.nome === "Avaliações");
-    expect(saldo).toEqual({ metaId: expect.any(String), nome: "Avaliações", indicador: "avaliacoes", exibicao: "progresso", atingida: true });
+    expect(saldo).toEqual({ metaId: expect.any(String), nome: "Avaliações", indicador: "avaliacoes", tipoAvaliacaoId: "tav_padrao", exibicao: "progresso", atingida: true });
   });
 
   it("só libera ao Usuário com a Permission e um Colaborador vinculado, e só as Metas de que ele é Participante", async () => {

@@ -25,7 +25,7 @@ import type { TipoApuracao } from "./apuracao-store";
 import type { LojaMetas } from "./montar-metas-tab";
 import { OlhoAvaliacoes } from "./avaliacoes-do-colaborador";
 import { formatarValor, reais, type Indicador } from "./indicadores";
-import { TrendTooltip } from "@platform/ui/components/trend";
+import { DetailTooltip, TrendTooltip } from "@platform/ui/components/trend";
 import { useVisaoMetas, VisaoSelect } from "./metas-visualizacao";
 import { indicadorDoTipo } from "./tipos-meta";
 import { hojeLocal, projetar, type PeriodoDaProjecao } from "./projecao";
@@ -154,12 +154,16 @@ function CelulaPremio({ linha }: { linha: LinhaAcompanhamento }) {
   const premio = <Text variant="small" weight="semibold">{premioTexto(linha, linha.tipo.descritivo)}</Text>;
   if (!a) return premio;
   return (
-    <Tooltip>
-      <TooltipTrigger render={premio} />
-      <TooltipContent>
-        {`Período anterior: ${formatarValor(indicador, a.realizado)}${a.alvo === null ? "" : ` de ${formatarValor(indicador, a.alvo)}`} · Prêmio ${premioTexto(a, linha.tipo.descritivo)}`}
-      </TooltipContent>
-    </Tooltip>
+    <DetailTooltip
+      title="Período anterior"
+      rows={[
+        { label: "Realizado", value: formatarValor(indicador, a.realizado) },
+        ...(a.alvo === null ? [] : [{ label: "Meta", value: formatarValor(indicador, a.alvo) }]),
+        { label: "Prêmio", value: premioTexto(a, linha.tipo.descritivo) },
+      ]}
+    >
+      {premio}
+    </DetailTooltip>
   );
 }
 
@@ -201,10 +205,15 @@ interface LinhaColaborador extends TotalColaborador {
 function CelulaVendasErp({ centavos, atual }: { centavos: number; atual: number | undefined }) {
   if (atual === undefined) return reais(centavos);
   return (
-    <Tooltip>
-      <TooltipTrigger render={<Text variant="small" />}>{reais(centavos)}</TooltipTrigger>
-      <TooltipContent>{`Gravado no fechamento. Agora no InovaFarma: ${reais(atual)}`}</TooltipContent>
-    </Tooltip>
+    <DetailTooltip
+      title="Valor do InovaFarma"
+      rows={[
+        { label: "No fechamento", value: reais(centavos) },
+        { label: "Agora", value: reais(atual) },
+      ]}
+    >
+      <Text variant="small">{reais(centavos)}</Text>
+    </DetailTooltip>
   );
 }
 
@@ -216,7 +225,7 @@ const colunaVendasErp = (key: "comissaoCentavos" | "incentivoCentavos", label: s
   format: "currency",
   sortable: true,
   render: (c) => <CelulaVendasErp centavos={c[key]} atual={c.atual?.[key]} />,
-  printValue: (c) => reais(c[key]),
+  printValue: (c) => <Text variant="small">{reais(c[key])}</Text>,
 });
 
 /** Comissão e Incentivo do relatório Comissão de Vendedores do InovaFarma, antes do Total de Prêmios. */
@@ -255,7 +264,12 @@ const colunasColaborador: DataTableColumn<LinhaColaborador>[] = [
     format: "currency",
     sortable: true,
     render: (c) => formatarTotalPremios(c.premioCentavos, c.premiosDescritivos),
-    printValue: (c) => formatarTotalPremios(c.premioCentavos, c.premiosDescritivos),
+    // No papel, do mesmo tamanho das Metas.
+    printValue: (c) => (
+      <Text variant="small" weight="semibold">
+        {formatarTotalPremios(c.premioCentavos, c.premiosDescritivos)}
+      </Text>
+    ),
   },
 ];
 
@@ -329,7 +343,7 @@ function ComTendencia({ indicador, atual, anterior, rotulo, children }: { indica
  */
 function colunasTabela(metas: LinhaMeta[], olho: Olho | null, periodo: PeriodoDaProjecao | null, papel = false): DataTableColumn<LinhaColaborador>[] {
   const colunas: DataTableColumn<LinhaColaborador>[] = [
-    { key: "colaborador", label: "Colaborador", value: (c) => c.nome, searchable: true, sortable: true, mobileRole: "primary", nowrap: true },
+    { key: "colaborador", label: "Colaborador", value: (c) => c.nome, printValue: (c) => <Text variant="small">{c.nome}</Text>, searchable: true, sortable: true, mobileRole: "primary", nowrap: true },
   ];
   for (const meta of metas) {
     const linha = (c: LinhaColaborador) => c.metas.find((l) => l.metaId === meta.metaId);
@@ -401,7 +415,12 @@ function colunasTabela(metas: LinhaMeta[], olho: Olho | null, periodo: PeriodoDa
     sortable: true,
     divider: true,
     render: (c) => formatarTotalPremios(c.premioCentavos, c.premiosDescritivos),
-    printValue: (c) => formatarTotalPremios(c.premioCentavos, c.premiosDescritivos),
+    // No papel, do mesmo tamanho das Metas.
+    printValue: (c) => (
+      <Text variant="small" weight="semibold">
+        {formatarTotalPremios(c.premioCentavos, c.premiosDescritivos)}
+      </Text>
+    ),
   });
   return colunas;
 }
@@ -475,7 +494,7 @@ export function AcompanhamentoMetas({
         : "Minhas Lojas"
       : lojas.find((l) => String(l.codigo) === loja)?.nome || `Loja ${loja}`;
   const olho: Olho | null = lerAvaliacoes
-    ? (l) => <OlhoAvaliacoes periodoId={periodoId} codigoColaborador={l.codigoColaborador} nome={l.nome} acesso="gerenciar" />
+    ? (l) => <OlhoAvaliacoes periodoId={periodoId} codigoColaborador={l.codigoColaborador} tipoAvaliacaoId={l.tipo.tipoAvaliacaoId} nome={l.nome} acesso="gerenciar" />
     : null;
   const linhas = dados?.linhas ?? [];
   const colunasExpandidas = colunasDe(linhas, "meta", { olho, periodo });

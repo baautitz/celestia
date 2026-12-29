@@ -7,6 +7,8 @@ export interface Avaliacao {
   codigoColaborador: number;
   nomeColaborador: string;
   codigoLoja: number;
+  /** Grupo da Avaliação: só a Meta de Avaliações deste Tipo a desconta. */
+  tipoAvaliacaoId: string;
   descricao: string;
   valorCentavos: number;
   criadoPor: string;
@@ -16,11 +18,12 @@ export interface Avaliacao {
 }
 
 export type NovaAvaliacao = Omit<Avaliacao, "id" | "version" | "criadoEm" | "atualizadoEm">;
-export type EdicaoAvaliacao = Pick<Avaliacao, "descricao" | "valorCentavos">;
+export type EdicaoAvaliacao = Pick<Avaliacao, "tipoAvaliacaoId" | "descricao" | "valorCentavos">;
 
 export interface FiltroAvaliacoes {
   periodoId: string;
   codigoColaborador?: number;
+  tipoAvaliacaoId?: string;
   /** Só as Avaliações destas Lojas; ausente, todas. */
   lojas?: number[];
 }
@@ -47,9 +50,9 @@ export class MemoryAvaliacaoStore implements AvaliacaoStore {
     return avaliacao;
   }
 
-  async listar({ periodoId, codigoColaborador, lojas }: FiltroAvaliacoes): Promise<Avaliacao[]> {
+  async listar({ periodoId, codigoColaborador, tipoAvaliacaoId, lojas }: FiltroAvaliacoes): Promise<Avaliacao[]> {
     return [...this.avaliacoes.values()]
-      .filter((a) => a.periodoId === periodoId && (codigoColaborador === undefined || a.codigoColaborador === codigoColaborador) && (lojas === undefined || lojas.includes(a.codigoLoja)))
+      .filter((a) => a.periodoId === periodoId && (codigoColaborador === undefined || a.codigoColaborador === codigoColaborador) && (tipoAvaliacaoId === undefined || a.tipoAvaliacaoId === tipoAvaliacaoId) && (lojas === undefined || lojas.includes(a.codigoLoja)))
       .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
   }
 

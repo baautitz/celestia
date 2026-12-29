@@ -20,21 +20,22 @@ interface AvaliacaoLida {
 }
 
 /** As Avaliações do Colaborador no Período, só para leitura: o atalho das Metas de Avaliações. */
-function AvaliacoesDoColaboradorWindow({ periodoId, codigoColaborador, acesso }: { periodoId: string; codigoColaborador: number; acesso: AcessoAvaliacoes }) {
+function AvaliacoesDoColaboradorWindow({ periodoId, codigoColaborador, tipoAvaliacaoId, acesso }: { periodoId: string; codigoColaborador: number; tipoAvaliacaoId?: string; acesso: AcessoAvaliacoes }) {
   const { feedback } = useUi();
   const [linhas, setLinhas] = useState<AvaliacaoLida[] | null>(null);
   useEffect(() => {
+    const doTipo = tipoAvaliacaoId ? `&tipoAvaliacaoId=${encodeURIComponent(tipoAvaliacaoId)}` : "";
     const url =
       acesso === "minhas"
-        ? `${API}/avaliacoes/minhas?periodoId=${encodeURIComponent(periodoId)}`
-        : `${API}/avaliacoes?periodoId=${encodeURIComponent(periodoId)}&codigoColaborador=${codigoColaborador}`;
+        ? `${API}/avaliacoes/minhas?periodoId=${encodeURIComponent(periodoId)}${doTipo}`
+        : `${API}/avaliacoes?periodoId=${encodeURIComponent(periodoId)}&codigoColaborador=${codigoColaborador}${doTipo}`;
     apiFetch<AvaliacaoLida[]>(url)
       .then(setLinhas)
       .catch((err: unknown) => {
         setLinhas([]);
         feedback.notifyError(err instanceof Error ? err : new Error("Erro ao carregar as Avaliações."));
       });
-  }, [periodoId, codigoColaborador, acesso, feedback]);
+  }, [periodoId, codigoColaborador, tipoAvaliacaoId, acesso, feedback]);
 
   const colunas: DataTableColumn<AvaliacaoLida>[] = [
     { key: "data", label: "Data", value: (a) => a.criadoEm, format: "date", sortable: true },
@@ -62,7 +63,7 @@ function AvaliacoesDoColaboradorWindow({ periodoId, codigoColaborador, acesso }:
 }
 
 /** Olho que abre as Avaliações do Colaborador; só aparece para quem já pode lê-las. */
-export function OlhoAvaliacoes({ periodoId, codigoColaborador, nome, acesso }: { periodoId: string; codigoColaborador: number; nome: string; acesso: AcessoAvaliacoes | null }) {
+export function OlhoAvaliacoes({ periodoId, codigoColaborador, tipoAvaliacaoId, nome, acesso }: { periodoId: string; codigoColaborador: number; /** O da Meta; ausente, todas (Apurações anteriores aos Tipos). */ tipoAvaliacaoId?: string; nome: string; acesso: AcessoAvaliacoes | null }) {
   const { windows } = useUi();
   if (!acesso) return null;
   const abrir = (e: { stopPropagation: () => void }) => {
@@ -72,7 +73,7 @@ export function OlhoAvaliacoes({ periodoId, codigoColaborador, nome, acesso }: {
       size: "large",
       title: "Avaliações",
       description: `${nome} · descontadas do valor inicial da Meta de Avaliações.`,
-      content: () => <AvaliacoesDoColaboradorWindow periodoId={periodoId} codigoColaborador={codigoColaborador} acesso={acesso} />,
+      content: () => <AvaliacoesDoColaboradorWindow periodoId={periodoId} codigoColaborador={codigoColaborador} tipoAvaliacaoId={tipoAvaliacaoId} acesso={acesso} />,
     });
   };
   const aria = `Ver as Avaliações de ${nome}`;

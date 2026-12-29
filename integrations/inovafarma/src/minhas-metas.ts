@@ -26,6 +26,8 @@ export interface MinhaMeta {
   premioDescricao?: string;
   /** Indicador do Tipo de Meta: na Meta de Avaliações, a tela oferece o atalho para ler as Avaliações. */
   indicador?: string;
+  /** Na Meta de Avaliações, o Tipo de Avaliação que ela desconta: o atalho mostra só essas. */
+  tipoAvaliacaoId?: string;
   /** A mesma Meta (Tipo de Meta) no Período anterior, cortada pela mesma Exibição. */
   anterior?: Pick<MinhaMeta, "alvo" | "realizado" | "atingida">;
 }

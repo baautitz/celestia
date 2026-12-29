@@ -132,7 +132,9 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
     periodo: PeriodoResumo,
     indicadores: Set<IndicadorId>,
     tiposLista: TipoMeta[],
-  ): Promise<{ dados: Map<number, DadosColaborador>; listas: Map<string, Map<number, number>> }> {
+  ): Promise<{ dados: Map<number, DadosColaborador>; listas: Map<string, Map<number, number>>; descontos: Map<string, Map<number, number>> }> {
+    /** Descontos em centavos, por Tipo de Avaliação e por Colaborador. */
+    const descontos = new Map<string, Map<number, number>>();
     const dados = new Map<number, DadosColaborador>();
     const listas = new Map<string, Map<number, number>>();
     const de = (codigo: number) => {
@@ -175,7 +177,10 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
       }
     }
     if (indicadores.has("avaliacoes")) {
-      for (const a of await avaliacoes.listar({ periodoId: periodo.id })) de(a.codigoColaborador).descontosCentavos += a.valorCentavos;
+      for (const a of await avaliacoes.listar({ periodoId: periodo.id })) {
+        const doTipo = descontos.get(a.tipoAvaliacaoId) ?? new Map<number, number>();
+        descontos.set(a.tipoAvaliacaoId, doTipo.set(a.codigoColaborador, (doTipo.get(a.codigoColaborador) ?? 0) + a.valorCentavos));
+      }
     }
     if (indicadores.has("pontualidade") && pontualidade) {
       for (const p of await pontualidade.listar({ periodoId: periodo.id })) {
@@ -183,7 +188,7 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
         d.indicadores.pontualidade = (d.indicadores.pontualidade ?? 0) + 1;
       }
     }
-    return { dados, listas };
+    return { dados, listas, descontos };
   }
 
   /**
@@ -209,7 +214,7 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
     const doPeriodo = metasVisiveis(await metas.listar([periodo.id]), await tipos.listar(), { status: "open" });
     const indicadores = new Set<IndicadorId>(doPeriodo.flatMap(({ tipo }) => (tipo.regra.tipo === "percentual" ? [tipo.indicador, tipo.regra.indicadorBase] : [tipo.indicador])));
     const tiposLista = doPeriodo.flatMap(({ tipo }) => (temLista(tipo.indicador) ? [tipo] : []));
-    const { dados, listas } = await dadosDoPeriodo(periodo, indicadores, tiposLista);
+    const { dados, listas, descontos } = await dadosDoPeriodo(periodo, indicadores, tiposLista);
     const usaFerias = Boolean(ferias && doPeriodo.some(({ tipo }) => (tipo.emFerias ?? "nenhum") !== "nenhum" && !tipo.semAlvo));
     const feriasPorColaborador = new Map<number, Ferias[]>();
     if (usaFerias && ferias) {
@@ -224,9 +229,10 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
     const ativos = await montagem.ativosDoErp();
     const ativo = ativos ? new Set(ativos.map((a) => a.codigoColaborador)) : null;
     const vazio: DadosColaborador = { indicadores: {}, descontosCentavos: 0 };
-    /** O vendido da Lista entra como o Realizado comum do Indicador Lista de Produtos daquele Tipo de Meta. */
+    /** Cada Meta de Avaliações desconta só as do seu Tipo de Avaliação. O vendido da Lista entra como o Realizado comum do Indicador Lista de Produtos daquele Tipo de Meta. */
     const dadosDe = (tipo: TipoMeta, codigo: number): DadosColaborador => {
       const d = dados.get(codigo) ?? vazio;
+      if (tipo.tipoAvaliacaoId) return { ...d, descontosCentavos: descontos.get(tipo.tipoAvaliacaoId)?.get(codigo) ?? 0 };
       return temLista(tipo.indicador) ? { ...d, indicadores: { ...d.indicadores, "lista-produtos": listas.get(tipo.id)?.get(codigo) ?? 0 } } : d;
     };
     const feriasDe = (codigo: number) => ({ dias: diasFeriasNoPeriodo(feriasPorColaborador.get(codigo) ?? [], periodo.startDate, periodo.endDate), diasPeriodo });
@@ -243,6 +249,7 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
         semAlvo: m.tipo.semAlvo,
         lista: m.tipo.lista,
         premio: descreverPremio(m.tipo),
+        ...(m.tipo.tipoAvaliacaoId ? { tipoAvaliacaoId: m.tipo.tipoAvaliacaoId } : {}),
         ...(m.tipo.regra.tipo === "descritivo" ? { descritivo: true } : {}),
       },
       participantes: m.participantes
@@ -465,7 +472,7 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
       const antes = anterior.metas.find((m) => m.tipo.id === tipo.id);
       const meuAntes = antes?.participantes.find((p) => p.codigoColaborador === codigo);
       const cortado = meuAntes && antes ? minhaMeta(antes.metaId, tipo, meuAntes) : undefined;
-      const minha = { ...minhaMeta(metaId, tipo, meu, aberto), indicador: tipo.indicador, ...(cortado ? { anterior: { alvo: cortado.alvo, realizado: cortado.realizado, atingida: cortado.atingida } } : {}) };
+      const minha = { ...minhaMeta(metaId, tipo, meu, aberto), indicador: tipo.indicador, ...(tipo.tipoAvaliacaoId ? { tipoAvaliacaoId: tipo.tipoAvaliacaoId } : {}), ...(cortado ? { anterior: { alvo: cortado.alvo, realizado: cortado.realizado, atingida: cortado.atingida } } : {}) };
       return [{ minha, indicador: tipo.indicador }];
     });
     // Quem tem Meta de Pré-vencidos vê as Baixas que formam o Realizado: venda, produto e quantidade.

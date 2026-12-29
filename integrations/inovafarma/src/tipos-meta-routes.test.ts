@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Hono, type MiddlewareHandler } from "hono";
 import { registerTiposMetaRoutes } from "./tipos-meta-routes";
 import { MemoryTipoMetaStore } from "./tipos-meta-store";
+import { MemoryTipoAvaliacaoStore } from "./tipos-avaliacao-store";
 import { MemoryMetaStore } from "./metas-store";
 import { declareTiposMetaAudit } from "./tipos-meta-audit";
 import type { PeriodoResumo } from "./pre-vencidos-routes";
@@ -92,7 +93,7 @@ function boot() {
     await next();
   };
   const metas = new MemoryMetaStore();
-  registerTiposMetaRoutes({
+  registerTiposMetaRoutes({ tiposAvaliacao: new MemoryTipoAvaliacaoStore(),
     routes: app,
     permissions: { has: (p, k) => Boolean(p?.includes(k)) },
     auth,

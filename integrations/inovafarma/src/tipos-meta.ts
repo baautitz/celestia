@@ -117,6 +117,8 @@ export const DadosTipoMeta = z.object({
   alvoPadrao: z.number().nonnegative("O Alvo padrão não pode ser negativo.").nullable(),
   /** Só no Indicador Lista de Produtos, e obrigatória nele. */
   lista: ListaTipo.nullable().default(null),
+  /** Tipo de Avaliação que a Meta desconta: só na Meta de Avaliações, e obrigatório nela. */
+  tipoAvaliacaoId: z.string().min(1).nullable().optional(),
   /** O que diminui na proporção dos dias de Férias do Colaborador no Período; ausente, nada. */
   emFerias: z.enum(AJUSTES_FERIAS).optional(),
   ativo: z.boolean(),
@@ -182,7 +184,7 @@ export function problemaNasFaixas(indicador: Indicador, regra: RegraPremio): str
 }
 
 /** Campo do formulário a que um problema do Tipo de Meta se refere, para mostrar o erro ao lado dele. */
-export type CampoDoTipo = "semAlvo" | "alvoPadrao" | "lista" | "exibicao" | "regra" | "teto" | "faixas" | "indicadorBase" | "soSeAtingir" | "emFerias";
+export type CampoDoTipo = "semAlvo" | "alvoPadrao" | "lista" | "exibicao" | "regra" | "teto" | "faixas" | "indicadorBase" | "soSeAtingir" | "emFerias" | "tipoAvaliacaoId";
 export type ProblemaDoTipo = { campo: CampoDoTipo; mensagem: string };
 
 const problemaEm = (campo: CampoDoTipo, mensagem: string): ProblemaDoTipo => ({ campo, mensagem });
@@ -193,6 +195,8 @@ export function problemaNoCampo(t: DadosTipoMeta): ProblemaDoTipo | null {
   const avaliacoes = t.indicador === "avaliacoes";
   if (avaliacoes !== (t.regra.tipo === "saldo")) return problemaEm("regra", "A Meta de Avaliações paga o Saldo, e só ela paga o Saldo.");
   if (avaliacoes && t.semAlvo) return problemaEm("semAlvo", "A Meta de Avaliações precisa do valor inicial.");
+  if (avaliacoes && !t.tipoAvaliacaoId) return problemaEm("tipoAvaliacaoId", "Escolha o Tipo de Avaliação que a Meta desconta.");
+  if (!avaliacoes && t.tipoAvaliacaoId) return problemaEm("tipoAvaliacaoId", "Só a Meta de Avaliações tem Tipo de Avaliação.");
   if (temLista(t.indicador) && !t.lista) return problemaEm("lista", "Adicione pelo menos uma entrada à Lista.");
   if (!temLista(t.indicador) && t.lista) return problemaEm("lista", "Só o Indicador Lista de Produtos tem Lista.");
   if (t.lista && !t.lista.entradas.every(idValido)) return problemaEm("lista", "Uma entrada da Lista tem um identificador inválido.");

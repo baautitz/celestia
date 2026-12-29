@@ -98,7 +98,8 @@ describe("regras do Tipo de Meta", () => {
   it("a Meta de Avaliações paga o Saldo, e só ela", () => {
     expect(problemaDoTipo(tipo({ indicador: "avaliacoes" }))).toMatch(/Saldo/);
     expect(problemaDoTipo(tipo({ regra: { tipo: "saldo" } }))).toMatch(/Saldo/);
-    expect(problemaDoTipo(tipo({ indicador: "avaliacoes", regra: { tipo: "saldo" }, alvoPadrao: 20000 }))).toBeNull();
+    expect(problemaDoTipo(tipo({ indicador: "avaliacoes", regra: { tipo: "saldo" }, alvoPadrao: 20000 }))).toMatch(/Tipo de Avaliação/);
+    expect(problemaDoTipo(tipo({ indicador: "avaliacoes", regra: { tipo: "saldo" }, alvoPadrao: 20000, tipoAvaliacaoId: "tav_padrao" }))).toBeNull();
   });
 
   it("o Percentual se aplica a um Indicador em R$", () => {

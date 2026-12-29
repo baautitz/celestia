@@ -19,6 +19,7 @@ import { WindowActions, WindowCancelButton, useWindow } from "@platform/ui/imper
 import { apiFetch } from "@platform/ui/lib/api";
 import { AlvoInput } from "./alvo-input";
 import { INDICADORES, comUnidade, formatarValor, indicadorPorId, nomeDoAlvo, valorNoAtingimento, type Indicador, type IndicadorId } from "./indicadores";
+import { TIPOS_AVALIACAO_URL, type TipoAvaliacaoVista } from "./tipos-avaliacao-tab";
 import { ListaProdutosCampo } from "./lista-produtos-campo";
 import {
   ajusteFerias,
@@ -98,6 +99,8 @@ const schema = z.object({
   /** Entradas da Lista de Produtos (só no Indicador Lista de Produtos). */
   entradas: z.array(EntradaLista),
   unidadeLista: z.enum(UNIDADES_LISTA),
+  /** Só na Meta de Avaliações; vazio enquanto não escolhido. */
+  tipoAvaliacaoId: z.string(),
   emFerias: z.string() as z.ZodType<AjusteFerias, AjusteFerias>,
   ativo: z.boolean(),
 });
@@ -155,6 +158,7 @@ export function dadosDe(v: Valores): DadosTipoMeta {
     regra: regraDe(v),
     alvoPadrao: alvo === null ? null : emReais ? centavos(alvo) : alvo,
     lista: temLista(v.indicador) && v.entradas.length > 0 ? { entradas: v.entradas, unidade: v.unidadeLista } : null,
+    ...(v.indicador === "avaliacoes" ? { tipoAvaliacaoId: v.tipoAvaliacaoId || null } : {}),
     emFerias: v.semAlvo ? "nenhum" : v.emFerias,
     ativo: v.ativo,
   };
@@ -200,6 +204,7 @@ function iniciais(tipo?: TipoMeta): Valores {
     alvoPadrao: tipo?.alvoPadrao == null ? "" : emReais ? tipo.alvoPadrao / 100 : String(tipo.alvoPadrao),
     entradas: tipo?.lista?.entradas ?? [],
     unidadeLista,
+    tipoAvaliacaoId: tipo?.tipoAvaliacaoId ?? "",
     emFerias: tipo ? (tipo.emFerias ?? "nenhum") : padraoEmFerias(indicadorDe(indicador, unidadeLista)),
     ativo: tipo?.ativo ?? true,
   };
@@ -229,6 +234,18 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
   const porValor = v.faixaPor === "valor";
   const ajustesFerias = ajustesFeriasPermitidos(indicador, v.semAlvo, v.regraTipo);
   const exibicoes = exibicoesPermitidas(v.semAlvo);
+  const [tiposAvaliacao, setTiposAvaliacao] = useState<TipoAvaliacaoVista[]>([]);
+  useEffect(() => {
+    if (!avaliacoes) return;
+    apiFetch<TipoAvaliacaoVista[]>(TIPOS_AVALIACAO_URL)
+      .then((lista) => {
+        setTiposAvaliacao(lista);
+        // Com um só Tipo de Avaliação, ele já fica escolhido.
+        const ativos = lista.filter((t) => !t.excluido);
+        if (ativos.length === 1 && ativos[0] && !form.getValues("tipoAvaliacaoId")) form.setValue("tipoAvaliacaoId", ativos[0].id);
+      })
+      .catch((err: unknown) => feedback.notifyError(err instanceof Error ? err : new Error("Erro ao carregar os Tipos de Avaliação.")));
+  }, [avaliacoes, form, feedback]);
   const [tentouSalvar, setTentouSalvar] = useState(false);
   const dados = dadosDe(v);
   const problema = problemaDoFormulario(v, dados);
@@ -417,6 +434,42 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
           </Select>
           {tipo && <FormDescription>O Indicador não muda depois de cadastrado.</FormDescription>}
           <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+
+  const nomeTipoAvaliacao = (t: TipoAvaliacaoVista) => (t.excluido ? `${t.nome} · excluído` : t.nome);
+  const tipoAvaliacaoCampo = avaliacoes && (
+    <FormField
+      control={form.control}
+      name="tipoAvaliacaoId"
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>Tipo de Avaliação</FormLabel>
+          <Select value={field.value} onValueChange={(id) => id && field.onChange(id)}>
+            <FormControl>
+              <SelectTrigger aria-label="Tipo de Avaliação">
+                <SelectValue>
+                  {(id: string) => {
+                    const escolhido = tiposAvaliacao.find((t) => t.id === id);
+                    return escolhido ? nomeTipoAvaliacao(escolhido) : "Selecione";
+                  }}
+                </SelectValue>
+              </SelectTrigger>
+            </FormControl>
+            <SelectContent>
+              {tiposAvaliacao
+                .filter((t) => !t.excluido || t.id === inicial.current.tipoAvaliacaoId)
+                .map((t) => (
+                  <SelectItem key={t.id} value={t.id}>
+                    {nomeTipoAvaliacao(t)}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+          <FormDescription>A Meta desconta só as Avaliações deste Tipo.</FormDescription>
+          {erroEm("tipoAvaliacaoId")}
         </FormItem>
       )}
     />
@@ -852,6 +905,7 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
                 <FieldGroup>
                   {nomeCampo}
                   {indicadorCampo}
+                  {tipoAvaliacaoCampo}
                   {semAlvoCampo}
                   {alvoCampo}
                   {feriasCampo("alvo")}

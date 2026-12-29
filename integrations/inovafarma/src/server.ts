@@ -42,6 +42,10 @@ import { PostgresVinculoStore } from "./postgres-vinculo-store.js";
 import { declareAvaliacaoAudit } from "./avaliacoes-audit.js";
 import { registerAvaliacoesRoutes } from "./avaliacoes-routes.js";
 import { MemoryAvaliacaoStore } from "./avaliacoes-store.js";
+import { declareTiposAvaliacaoAudit } from "./tipos-avaliacao-audit.js";
+import { registerTiposAvaliacaoRoutes } from "./tipos-avaliacao-routes.js";
+import { MemoryTipoAvaliacaoStore } from "./tipos-avaliacao-store.js";
+import { PostgresTipoAvaliacaoStore } from "./postgres-tipos-avaliacao-store.js";
 import { PostgresAvaliacaoStore } from "./postgres-avaliacao-store.js";
 import { declareFeriasAudit } from "./ferias-audit.js";
 import { registerFeriasRoutes } from "./ferias-routes.js";
@@ -119,6 +123,7 @@ export function createInovafarmaPlugin({ auth, erpClients = {}, erpId = "inovafa
       declareCorrecaoBaixaAudit(audit);
       declareBaixasCongeladasAudit(audit);
       declareAvaliacaoAudit(audit);
+      declareTiposAvaliacaoAudit(audit);
       declareFeriasAudit(audit);
       declarePontualidadeAudit(audit);
       declareFuroEstoqueAudit(audit);
@@ -131,6 +136,7 @@ export function createInovafarmaPlugin({ auth, erpClients = {}, erpId = "inovafa
       declareConfirmacaoAudit(audit);
       const store = db ? new PostgresVinculoStore(db) : new MemoryVinculoStore();
       const avaliacoes = db ? new PostgresAvaliacaoStore(db) : new MemoryAvaliacaoStore();
+      const tiposAvaliacao = db ? new PostgresTipoAvaliacaoStore(db) : new MemoryTipoAvaliacaoStore();
       const ferias = db ? new PostgresFeriasStore(db) : new MemoryFeriasStore();
       const pontualidade = db ? new PostgresPontualidadeStore(db) : new MemoryPontualidadeStore();
       const users = services.use<UsersService>("iam", "users");
@@ -165,6 +171,7 @@ export function createInovafarmaPlugin({ auth, erpClients = {}, erpId = "inovafa
         auth,
         erpClient: () => erpClients[erpId],
         store: avaliacoes,
+        tipos: tiposAvaliacao,
         vinculos: store,
         users,
         periods,
@@ -222,7 +229,8 @@ export function createInovafarmaPlugin({ auth, erpClients = {}, erpId = "inovafa
       registerPedidosLimitesRoutes({ routes, permissions, auth, erpClient: () => erpClients[erpId], limites, pedidos, cotacoes, minimos, audit });
       const tiposMeta = db ? new PostgresTipoMetaStore(db) : new MemoryTipoMetaStore();
       const metas = db ? new PostgresMetaStore(db) : new MemoryMetaStore();
-      registerTiposMetaRoutes({ routes, permissions, auth, erpClient: () => erpClients[erpId], store: tiposMeta, metas, periods, audit });
+      registerTiposMetaRoutes({ routes, permissions, auth, erpClient: () => erpClients[erpId], store: tiposMeta, tiposAvaliacao, metas, periods, audit });
+      registerTiposAvaliacaoRoutes({ routes, permissions, auth, store: tiposAvaliacao, tiposMeta, audit });
       registerMetasRoutes({ routes, permissions, auth, erpClient: () => erpClients[erpId], tipos: tiposMeta, metas, vinculos: store, periods, audit });
       registerAcompanhamentoRoutes({
         routes,

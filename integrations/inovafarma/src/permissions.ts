@@ -69,7 +69,7 @@ export const INOVAFARMA_PERMISSIONS = definePermissions("inovafarma", {
   },
   "avaliacoes-geral:manage": {
     label: "Avaliações: Gerenciar todas",
-    description: "Permite lançar, editar, excluir e ver as Avaliações dos Colaboradores de todas as Lojas.",
+    description: "Permite lançar, editar, excluir e ver as Avaliações dos Colaboradores de todas as Lojas, e cadastrar os Tipos de Avaliação.",
     deniedMessage: "Acesso negado: o usuário não possui permissão para gerenciar as Avaliações de todas as Lojas.",
   },
   "ferias-individual:view": {

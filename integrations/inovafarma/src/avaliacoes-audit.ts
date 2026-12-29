@@ -10,14 +10,16 @@ const Atributos = z.object({
   codigoColaborador: z.number().int(),
   nomeColaborador: z.string(),
   codigoLoja: z.number().int(),
+  /** Nome do Tipo de Avaliação; ausente nas entradas anteriores aos Tipos. */
+  tipo: z.string().optional(),
   descricao: z.string(),
   valorCentavos: z.number().int(),
-  anterior: z.object({ descricao: z.string(), valorCentavos: z.number().int() }).nullable(),
+  anterior: z.object({ descricao: z.string(), valorCentavos: z.number().int(), tipo: z.string().optional() }).nullable(),
 });
 export type AtributosAvaliacao = z.infer<typeof Atributos>;
 
 const reais = (centavos: number) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const descricao = (a: AtributosAvaliacao) => `Avaliação de ${a.nomeColaborador} no período "${a.periodo}" (${reais(a.valorCentavos)}): "${a.descricao}"`;
+const descricao = (a: AtributosAvaliacao) => `Avaliação de ${a.nomeColaborador} no período "${a.periodo}" (${a.tipo ? `${a.tipo}, ` : ""}${reais(a.valorCentavos)}): "${a.descricao}"`;
 
 export function declareAvaliacaoAudit(audit: AuditService): void {
   const base = { plugin: AVALIACAO_PLUGIN, schemaVersion: 1, schema: Atributos };
@@ -25,7 +27,7 @@ export function declareAvaliacaoAudit(audit: AuditService): void {
   audit.declareAction({
     ...base,
     action: AVALIACAO_ACTIONS.editar,
-    summary: (a) => `Alterou a Avaliação de ${a.nomeColaborador} no período "${a.periodo}" de ${reais(a.anterior?.valorCentavos ?? 0)} ("${a.anterior?.descricao}") para ${reais(a.valorCentavos)} ("${a.descricao}").`,
+    summary: (a) => `Alterou a Avaliação de ${a.nomeColaborador} no período "${a.periodo}" de ${reais(a.anterior?.valorCentavos ?? 0)} ("${a.anterior?.descricao}") para ${reais(a.valorCentavos)} ("${a.descricao}")${a.anterior?.tipo !== a.tipo ? `; Tipo de "${a.anterior?.tipo}" para "${a.tipo}"` : ""}.`,
   });
   audit.declareAction({ ...base, action: AVALIACAO_ACTIONS.excluir, summary: (a) => `Excluiu a ${descricao(a)}.` });
 }

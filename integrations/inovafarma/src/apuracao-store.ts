@@ -9,6 +9,8 @@ export type TipoApuracao = Pick<TipoMeta, "id" | "nome" | "indicador" | "exibica
   premio: string;
   descritivo?: boolean;
   lista?: TipoMeta["lista"];
+  /** Tipo de Avaliação descontado; ausente fora da Meta de Avaliações e nas Apurações gravadas antes dos Tipos, que descontaram todas. */
+  tipoAvaliacaoId?: string;
 };
 
 export interface MetaApurada {

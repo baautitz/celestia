@@ -78,6 +78,10 @@ _Avoid_: Venda de Pré-vencido, Lançamento, Ajuste
 A change by a manager, with a reason, to how much of a sale was really Pré-vencido, from zero up to what that sale had and the Estoque had left for it. What is taken off goes back to the Restante and can be used up by later sales. Only in the open Closing Period. The Colaborador sees the correction and its reason.
 _Avoid_: Ajuste, Estorno
 
+**Tipo de Avaliação** (en: Assessment Type):
+A named group of Avaliações. Every Avaliação belongs to exactly one, and a Meta de Avaliações discounts only those of its own. A removed one takes no new Avaliações, but the ones it has keep counting. The first is "Padrão", which can be renamed.
+_Avoid_: Grupo de Avaliação, Categoria
+
 **Avaliação do Colaborador** (en: Collaborator Assessment):
 A record made by a manager about a Colaborador of one of their Lojas, within a Closing Period, with a description and an amount to discount from the Colaborador, which may be zero. It keeps the Loja it was made in, even if the Colaborador later changes Loja. A Colaborador can be assessed without a Vínculo or a User. Their Lojas are only those confirmed in their Vínculo; a Colaborador with no Loja confirmed appears only under all Lojas, never under the Loja the ERP gives them. The Colaborador sees their own Avaliações only through their linked User.
 _Avoid_: Advertência, Desconto, Ocorrência
@@ -189,7 +193,7 @@ The calculation of the Realizado, % Atingido and Prêmio of every Participante o
 _Avoid_: Cálculo, Fechamento
 
 **Meta de Avaliações** (en: Assessment Goal):
-A Meta in which each Participante starts the Closing Period with an amount of money and the discounts of their Avaliações in that Closing Period are taken from it, whatever Loja they were made in. Its Prêmio is the Saldo, and it is Atingida while the Saldo is above zero.
+A Meta in which each Participante starts the Closing Period with an amount of money and the discounts of their Avaliações of one Tipo de Avaliação in that Closing Period are taken from it, whatever Loja they were made in. Its Prêmio is the Saldo, and it is Atingida while the Saldo is above zero.
 _Avoid_: Meta de conduta
 
 **Saldo** (en: Balance):

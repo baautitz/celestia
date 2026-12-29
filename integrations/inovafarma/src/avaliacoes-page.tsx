@@ -12,15 +12,17 @@ import { HeaderActions } from "@platform/ui/context/header-actions";
 import { DataTable, type DataTableColumn } from "@platform/ui/data-table/data-table";
 import { useUi } from "@platform/ui/imperative/provider";
 import { apiFetch } from "@platform/ui/lib/api";
-import { AvaliacaoWindow, type Avaliacao, type LojaOpcao } from "./avaliacao-window";
+import { AvaliacaoWindow, type Avaliacao, type LojaOpcao, type TipoAvaliacaoOpcao } from "./avaliacao-window";
 import { API } from "./inovafarma-api";
 import type { Periodo, } from "./periodos";
 import { usePeriodoSelecionado, SeletorPeriodo } from "./periodo-selecionado";
+import { TiposDeAvaliacao } from "./tipos-avaliacao-tab";
 import { useLatestFetch } from "./use-latest-fetch";
 import { FalhaAoCarregar, useContexto } from "./contexto";
 
 const BASE = `${API}/avaliacoes`;
 const TODAS = "todas";
+const TODOS = "todos";
 
 interface Contexto {
   podeVer: boolean;
@@ -31,6 +33,8 @@ interface Contexto {
   periodos: Periodo[];
   lojas: LojaOpcao[];
   lojasGerenciadas: LojaOpcao[];
+  /** Tipos de Avaliação do cadastro. */
+  tipos: TipoAvaliacaoOpcao[];
 }
 
 interface LinhaColaborador {
@@ -68,6 +72,36 @@ function useAvaliacoes(url: string | null) {
   return { avaliacoes, carregando, carregar };
 }
 
+/**
+ * Filtro por Tipo de Avaliação: os do cadastro e os excluídos que ainda têm Avaliações na lista. Só aparece com mais de um.
+ * Se o Tipo escolhido sai das opções, volta a mostrar todos.
+ */
+function useFiltroTipo(avaliacoes: Avaliacao[], cadastro: TipoAvaliacaoOpcao[]) {
+  const [escolhido, setEscolhido] = useState(TODOS);
+  const opcoes = new Map([...cadastro.map((t) => [t.id, t.nome] as const), ...avaliacoes.map((a) => [a.tipoAvaliacaoId, a.tipo] as const)]);
+  const tipo = opcoes.has(escolhido) ? escolhido : TODOS;
+  const filtradas = useMemo(() => (tipo === TODOS ? avaliacoes : avaliacoes.filter((a) => a.tipoAvaliacaoId === tipo)), [avaliacoes, tipo]);
+  const campo = opcoes.size > 1 && (
+    <Stack gap="field">
+      <Label>Tipo de Avaliação</Label>
+      <Select value={tipo} onValueChange={(v) => v && setEscolhido(v)}>
+        <SelectTrigger aria-label="Tipo de Avaliação">
+          <SelectValue>{(v: string) => opcoes.get(v) ?? "Todos os Tipos"}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={TODOS}>Todos os Tipos</SelectItem>
+          {[...opcoes].map(([id, nome]) => (
+            <SelectItem key={id} value={id}>
+              {nome}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Stack>
+  );
+  return { filtradas, campo };
+}
+
 function SemPeriodo() {
   return (
     <Alert>
@@ -80,6 +114,7 @@ function SemPeriodo() {
 function MinhasAvaliacoes({ contexto }: { contexto: Contexto }) {
   const [periodoId, setPeriodoId] = usePeriodoSelecionado(contexto.periodos);
   const { avaliacoes, carregando } = useAvaliacoes(contexto.vinculado && periodoId ? `${BASE}/minhas?periodoId=${encodeURIComponent(periodoId)}` : null);
+  const { filtradas, campo } = useFiltroTipo(avaliacoes, contexto.tipos);
 
   if (!contexto.vinculado) {
     return (
@@ -95,17 +130,21 @@ function MinhasAvaliacoes({ contexto }: { contexto: Contexto }) {
   const colunas: DataTableColumn<Avaliacao>[] = [
     { key: "data", label: "Data", value: (a) => a.criadoEm, format: "date", sortable: true },
     { key: "loja", label: "Loja", value: (a) => nomeLoja(a.codigoLoja), sortable: true },
+    { key: "tipo", label: "Tipo", value: (a) => a.tipo, sortable: true },
     { key: "descricao", label: "Descrição", value: (a) => a.descricao, searchable: true },
     { key: "valor", label: "Valor descontado (R$)", value: (a) => a.valor, format: "currency", sortable: true },
   ];
 
   return (
     <Stack gap="section">
-      <SeletorPeriodo periodos={contexto.periodos} valor={periodoId} onChange={setPeriodoId} />
+      <Stack direction="row" align="end" gap="section" wrap>
+        <SeletorPeriodo periodos={contexto.periodos} valor={periodoId} onChange={setPeriodoId} />
+        {campo}
+      </Stack>
       <DataTable
         scroll="page"
         columns={colunas}
-        rows={avaliacoes}
+        rows={filtradas}
         getRowId={(a) => a.id}
         loading={carregando}
         title="Minhas Avaliações"
@@ -123,10 +162,11 @@ function AvaliacoesDaLoja({ contexto }: { contexto: Contexto }) {
   const consulta = new URLSearchParams({ periodoId });
   if (loja !== TODAS) consulta.set("codigoLoja", loja);
   const { avaliacoes, carregando, carregar } = useAvaliacoes(periodoId ? `${BASE}?${consulta}` : null);
+  const { filtradas, campo } = useFiltroTipo(avaliacoes, contexto.tipos);
 
   const linhas = useMemo<LinhaColaborador[]>(() => {
     const porColaborador = new Map<number, Avaliacao[]>();
-    for (const a of avaliacoes) porColaborador.set(a.codigoColaborador, [...(porColaborador.get(a.codigoColaborador) ?? []), a]);
+    for (const a of filtradas) porColaborador.set(a.codigoColaborador, [...(porColaborador.get(a.codigoColaborador) ?? []), a]);
     return [...porColaborador.values()].flatMap((lista) => {
       const primeira = lista[0];
       if (!primeira) return [];
@@ -140,7 +180,7 @@ function AvaliacoesDaLoja({ contexto }: { contexto: Contexto }) {
         },
       ];
     });
-  }, [avaliacoes]);
+  }, [filtradas]);
 
   if (!contexto.todasAsLojas && contexto.lojasGerenciadas.length === 0) {
     return (
@@ -159,7 +199,7 @@ function AvaliacoesDaLoja({ contexto }: { contexto: Contexto }) {
       size: "small",
       title: avaliacao ? "Editar Avaliação" : "Nova Avaliação",
       description: avaliacao ? avaliacao.nomeColaborador : "Avalie um Colaborador da sua Loja.",
-      content: () => <AvaliacaoWindow periodoId={periodoId} lojas={contexto.lojasGerenciadas} avaliacao={avaliacao} />,
+      content: () => <AvaliacaoWindow periodoId={periodoId} lojas={contexto.lojasGerenciadas} tipos={contexto.tipos} avaliacao={avaliacao} />,
     });
     if (resultado.status === "confirmed") void carregar();
   };
@@ -190,6 +230,7 @@ function AvaliacoesDaLoja({ contexto }: { contexto: Contexto }) {
   const colunasDetalhe: DataTableColumn<Avaliacao>[] = [
     { key: "data", label: "Data", value: (a) => a.criadoEm, format: "date" },
     { key: "loja", label: "Loja", value: (a) => nomeLoja(a.codigoLoja) },
+    { key: "tipo", label: "Tipo", value: (a) => a.tipo },
     { key: "descricao", label: "Descrição", value: (a) => a.descricao },
     { key: "lancadoPor", label: "Lançado por", value: (a) => a.lancadoPor ?? "" },
     { key: "valor", label: "Valor (R$)", value: (a) => a.valor, format: "currency" },
@@ -237,6 +278,7 @@ function AvaliacoesDaLoja({ contexto }: { contexto: Contexto }) {
               </SelectContent>
             </Select>
           </Stack>
+          {campo}
         </Stack>
       </Stack>
       {!aberto && (
@@ -285,7 +327,7 @@ function AvaliacoesDaLoja({ contexto }: { contexto: Contexto }) {
 /** Tela Avaliações: o Colaborador vê as que recebeu; o gestor lança e gerencia as da sua Loja. */
 export function AvaliacoesPage() {
   const { contexto, falha, carregar } = useContexto<Contexto>(`${BASE}/contexto`, "Erro ao carregar as Avaliações.");
-  const [aba, setAba] = useTabParam<"minhas" | "loja">(contexto ? [contexto.podeVer && "minhas", contexto.podeGerenciar && "loja"] : []);
+  const [aba, setAba] = useTabParam<"minhas" | "loja" | "tipos">(contexto ? [contexto.podeVer && "minhas", contexto.podeGerenciar && "loja", contexto.todasAsLojas && "tipos"] : []);
 
   if (!contexto) return falha ? <FalhaAoCarregar titulo="Não foi possível carregar as Avaliações" descricao={falha} onTentarNovamente={carregar} /> : null;
   if (!aba) return null;
@@ -295,9 +337,12 @@ export function AvaliacoesPage() {
         <TabsList>
           {contexto.podeVer && <TabsTrigger value="minhas">Minhas Avaliações</TabsTrigger>}
           {contexto.podeGerenciar && <TabsTrigger value="loja">Avaliações da Loja</TabsTrigger>}
+          {contexto.todasAsLojas && <TabsTrigger value="tipos">Tipos de Avaliação</TabsTrigger>}
         </TabsList>
       </Tabs>
-      {aba === "minhas" ? <MinhasAvaliacoes contexto={contexto} /> : <AvaliacoesDaLoja contexto={contexto} />}
+      {aba === "minhas" && <MinhasAvaliacoes contexto={contexto} />}
+      {aba === "loja" && <AvaliacoesDaLoja contexto={contexto} />}
+      {aba === "tipos" && <TiposDeAvaliacao onMudou={() => void carregar()} />}
     </Stack>
   );
 }

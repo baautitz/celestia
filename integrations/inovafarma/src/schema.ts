@@ -50,6 +50,21 @@ export const preVencidosItens = inovafarmaSchema.table(
   (t) => [index("pre_vencidos_itens_loja_idx").on(t.codigoLoja, t.abrangenciaEm)],
 );
 
+/** Grupo de Avaliações: cada Meta de Avaliações desconta só as do seu Tipo. A migration cria o "Padrão". */
+export const tiposAvaliacao = inovafarmaSchema.table(
+  "tipos_avaliacao",
+  {
+    id: text("id").primaryKey(),
+    nome: text("nome").notNull(),
+    /** Excluído do cadastro, mas guardado: as Avaliações dele continuam valendo. */
+    excluido: boolean("excluido").notNull().default(false),
+    version: integer("version").notNull().default(1),
+    criadoEm: timestamp("criado_em").notNull().defaultNow(),
+    atualizadoEm: timestamp("atualizado_em").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("tipos_avaliacao_nome_unique").on(sql`lower(${t.nome})`).where(sql`NOT ${t.excluido}`)],
+);
+
 export const avaliacoes = inovafarmaSchema.table(
   "avaliacoes",
   {
@@ -60,6 +75,9 @@ export const avaliacoes = inovafarmaSchema.table(
     nomeColaborador: text("nome_colaborador").notNull(),
     /** Loja do lançamento: a Avaliação não muda de Loja quando o Colaborador muda. */
     codigoLoja: integer("codigo_loja").notNull(),
+    tipoAvaliacaoId: text("tipo_avaliacao_id")
+      .notNull()
+      .references(() => tiposAvaliacao.id),
     descricao: text("descricao").notNull(),
     /** Valor descontado em centavos, zero ou mais. */
     valorCentavos: integer("valor_centavos").notNull(),
@@ -169,6 +187,8 @@ export const tiposMeta = inovafarmaSchema.table(
     alvoPadrao: doublePrecision("alvo_padrao"),
     /** Lista de Produtos validada por `ListaTipo` (só no Indicador Lista de Produtos). */
     lista: jsonb("lista").$type<ListaTipo>(),
+    /** Tipo de Avaliação que a Meta desconta (só no Indicador Avaliações, e obrigatório nele). */
+    tipoAvaliacaoId: text("tipo_avaliacao_id").references(() => tiposAvaliacao.id),
     /** O que diminui na proporção dos dias de Férias do Colaborador no Período: nada, o Alvo ou o Prêmio. */
     emFerias: text("em_ferias").$type<AjusteFerias>().notNull().default("nenhum"),
     /** Removido do cadastro, mas guardado por ter Metas em Período fechado. */

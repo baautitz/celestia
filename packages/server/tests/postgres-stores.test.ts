@@ -16,6 +16,7 @@ import { PostgresEstoquePreVencidoStore } from "../../../integrations/inovafarma
 import { PostgresBaixasCongeladasStore } from "../../../integrations/inovafarma/src/postgres-baixas-congeladas-store.js";
 import { PostgresCorrecaoBaixaStore } from "../../../integrations/inovafarma/src/postgres-correcoes-baixa-store.js";
 import { CorrecaoDuplicadaError } from "../../../integrations/inovafarma/src/correcoes-baixa-store.js";
+import { PostgresTipoAvaliacaoStore } from "../../../integrations/inovafarma/src/postgres-tipos-avaliacao-store.js";
 import { PostgresAvaliacaoStore } from "../../../integrations/inovafarma/src/postgres-avaliacao-store.js";
 import { PostgresFeriasStore } from "../../../integrations/inovafarma/src/postgres-ferias-store.js";
 import { PostgresPontualidadeStore } from "../../../integrations/inovafarma/src/postgres-pontualidade-store.js";
@@ -103,6 +104,7 @@ describe.skipIf(!dbTestsEnabled)("stores contra Postgres real", () => {
         { schema: "inovafarma", name: "pre_vencidos_baixas_congeladas" },
         { schema: "inovafarma", name: "pre_vencidos_correcoes_baixa" },
         { schema: "inovafarma", name: "pre_vencidos_itens" },
+        { schema: "inovafarma", name: "tipos_avaliacao" },
         { schema: "inovafarma", name: "tipos_meta" },
         { schema: "inovafarma", name: "vinculos_colaborador" },
       ]);
@@ -442,7 +444,7 @@ describe.skipIf(!dbTestsEnabled)("stores contra Postgres real", () => {
     });
 
     describe("Avaliações do Colaborador", () => {
-      const nova = { periodoId: "p1", codigoColaborador: 7, nomeColaborador: "ANA", codigoLoja: 1, descricao: "Atraso", valorCentavos: 1250, criadoPor: "gil" };
+      const nova = { periodoId: "p1", codigoColaborador: 7, nomeColaborador: "ANA", codigoLoja: 1, tipoAvaliacaoId: "tav_padrao", descricao: "Atraso", valorCentavos: 1250, criadoPor: "gil" };
 
       it("cria, lista pelo período e pelas Lojas, edita e exclui com a version", async () => {
         const store = new PostgresAvaliacaoStore(db);
@@ -454,11 +456,24 @@ describe.skipIf(!dbTestsEnabled)("stores contra Postgres real", () => {
         expect(await store.listar({ periodoId: "p1" })).toHaveLength(2);
         expect(await store.listar({ periodoId: "p1", codigoColaborador: 8 })).toHaveLength(0);
 
-        expect(await store.atualizar(criada.id, { descricao: "Falta", valorCentavos: 0 }, 99)).toBeNull();
-        expect(await store.atualizar(criada.id, { descricao: "Falta", valorCentavos: 0 }, 1)).toMatchObject({ descricao: "Falta", valorCentavos: 0, version: 2 });
+        expect(await store.atualizar(criada.id, { tipoAvaliacaoId: "tav_padrao", descricao: "Falta", valorCentavos: 0 }, 99)).toBeNull();
+        expect(await store.atualizar(criada.id, { tipoAvaliacaoId: "tav_padrao", descricao: "Falta", valorCentavos: 0 }, 1)).toMatchObject({ descricao: "Falta", valorCentavos: 0, version: 2 });
         expect(await store.excluir(criada.id, 1)).toBe(false);
         expect(await store.excluir(criada.id, 2)).toBe(true);
         expect(await store.get(criada.id)).toBeNull();
+      });
+    });
+
+    describe("Tipos de Avaliação", () => {
+      it("a migration cria o Padrão; cadastra, renomeia e arquiva com a version, liberando o nome", async () => {
+        const store = new PostgresTipoAvaliacaoStore(db);
+        expect((await store.listar()).find((t) => t.id === "tav_padrao")).toMatchObject({ nome: "Padrão", excluido: false });
+        const tipo = await store.criar("Atendimento");
+        await expect(store.criar("ATENDIMENTO")).rejects.toThrow();
+        expect(await store.renomear(tipo.id, "Balcão", 99)).toBeNull();
+        expect(await store.renomear(tipo.id, "Balcão", 1)).toMatchObject({ nome: "Balcão", version: 2 });
+        expect(await store.arquivar(tipo.id, 2)).toBe(true);
+        expect((await store.criar("balcão")).excluido).toBe(false);
       });
     });
 

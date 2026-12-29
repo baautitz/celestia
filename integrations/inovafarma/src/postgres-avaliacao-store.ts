@@ -16,11 +16,12 @@ export class PostgresAvaliacaoStore implements AvaliacaoStore {
     return toRecord(returned(row));
   }
 
-  async listar({ periodoId, codigoColaborador, lojas }: FiltroAvaliacoes): Promise<Avaliacao[]> {
+  async listar({ periodoId, codigoColaborador, tipoAvaliacaoId, lojas }: FiltroAvaliacoes): Promise<Avaliacao[]> {
     if (lojas?.length === 0) return [];
     const t = avaliacoes;
     const filtros = [eq(t.periodoId, periodoId)];
     if (codigoColaborador !== undefined) filtros.push(eq(t.codigoColaborador, codigoColaborador));
+    if (tipoAvaliacaoId !== undefined) filtros.push(eq(t.tipoAvaliacaoId, tipoAvaliacaoId));
     if (lojas !== undefined) filtros.push(inArray(t.codigoLoja, lojas));
     return (await this.db.select().from(t).where(and(...filtros)).orderBy(desc(t.criadoEm))).map(toRecord);
   }
