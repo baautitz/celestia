@@ -798,7 +798,7 @@ function useLinhas(metas: MetaVista[], colaboradores: Colaborador[], estado: Vis
 }
 
 /**
- * Visualização Tabela: uma linha por Colaborador; cada Meta mostra a Meta anterior, o Atingido, a Meta e o Prêmio.
+ * Visualização Tabela: uma linha por Colaborador; cada Meta mostra a Meta anterior, o Atingido anterior, a Meta e o Prêmio.
  * Setas navegam pelas Novas metas. Colunas e linhas são estáveis: digitar redesenha só a linha editada.
  */
 function TabelaMontarMetas({
@@ -911,7 +911,7 @@ function TabelaMontarMetas({
               ? [{ label: `${nomeMeta} anterior`, value: a?.alvo === null || a?.alvo === undefined ? "–" : formatarValor(indicador, a.alvo) }]
               : []),
             {
-              label: avaliacoes ? "Saldo anterior" : "Atingido",
+              label: avaliacoes ? "Saldo anterior" : "Atingido anterior",
               // Como no Desempenho de Vendas: o tooltip compara o Atingido com a Meta anterior, em %.
               value:
                 a && a.alvo !== null && atingidoTexto ? (
@@ -974,7 +974,7 @@ function TabelaMontarMetas({
             ...(usaAlvo(meta.tipo)
               ? [{ label: `${nomeMeta} anterior`, value: campo(a?.alvo === null || a?.alvo === undefined ? "–" : formatarValor(indicador, a.alvo)) }]
               : []),
-            { label: avaliacoes ? "Saldo anterior" : "Atingido", value: campo(a ? formatarValor(indicador, a.realizado) : "–") },
+            { label: avaliacoes ? "Saldo anterior" : "Atingido anterior", value: campo(a ? formatarValor(indicador, a.realizado) : "–") },
           ];
           // Na impressão, o Prêmio de um Tipo que não o mostra ao Colaborador sai só se o gestor pediu.
           const imprimePremio = temPremio && e.participa && (!soPremioVisivel || meta.tipo.mostrarPremio);
