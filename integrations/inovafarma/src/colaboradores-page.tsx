@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, UserPlus } from "lucide-react";
 import { avisarVinculoAlterado } from "./colaboradores-badge";
 import { sugerirUsername } from "./username-sugerido";
+import { WithTooltip } from "@platform/ui/components/tooltip";
 import { Alert, AlertDescription, AlertTitle } from "@platform/ui/components/alert";
 import { Badge } from "@platform/ui/components/badge";
 import { Button } from "@platform/ui/components/button";
@@ -447,9 +448,9 @@ export function ColaboradoresPage() {
               </Button>
             )}
             {r.falha && (
-              <Badge variant="destructive" title={r.falha}>
-                Não salvo
-              </Badge>
+              <WithTooltip text={r.falha}>
+                <Badge variant="destructive">Não salvo</Badge>
+              </WithTooltip>
             )}
             {r.avisos.map((a) => (
               <Badge key={a.mensagem} variant="destructive">

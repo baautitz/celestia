@@ -23,6 +23,7 @@ import {
   Printer,
   Search,
 } from "lucide-react";
+import { ClippedTextTooltip, TABLE_ROOT_ATTRIBUTE } from "./clipped-text-tooltip";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/card";
 import { Button } from "../components/button";
 import {
@@ -537,24 +538,6 @@ function VirtualSpacer({ height, span }: { height: number; span: number }) {
   );
 }
 
-/**
- * Célula (ou cabeçalho) cortada pela largura: o texto inteiro vai no `title`. Só ao passar o mouse ou ao ativar a célula,
- * então não custa nada na renderização e vale para as linhas virtualizadas.
- */
-function titleWhenClipped(cell: Element | null): void {
-  if (!(cell instanceof HTMLElement) || !cell.matches("td, th")) return;
-  const clipped = cell.scrollWidth > cell.clientWidth || Array.from(cell.querySelectorAll<HTMLElement>("*")).some((el) => el.scrollWidth > el.clientWidth && el.clientWidth > 0);
-  if (clipped) {
-    if (cell.title === "" || cell.dataset.autoTitle !== undefined) {
-      cell.title = (cell.textContent ?? "").trim();
-      cell.dataset.autoTitle = "";
-    }
-  } else if (cell.dataset.autoTitle !== undefined) {
-    cell.removeAttribute("title");
-    delete cell.dataset.autoTitle;
-  }
-}
-
 const MemoRow = React.memo(
   function MemoRow({ render }: { render: () => React.ReactNode; deps: readonly unknown[] }) {
     return <>{render()}</>;
@@ -722,11 +705,22 @@ export function DataTable<TRow>({
     if (containerRef.current) observer.observe(containerRef.current);
     return () => observer.disconnect();
   }, [isWide, columns]);
+  // Posição que o código deu a cada elemento: o evento de rolagem que ela dispara é eco e não volta para quem rolou,
+  // senão uma posição já antiga puxaria a tabela para trás no meio da rolagem.
+  const echoes = useRef(new WeakMap<Element, number>());
+  const scrollTo = (el: HTMLElement, left: number) => {
+    const before = el.scrollLeft;
+    el.scrollLeft = left;
+    if (el.scrollLeft !== before) echoes.current.set(el, el.scrollLeft);
+  };
   const syncScroll = (e: React.UIEvent<HTMLElement>) => {
     const left = e.currentTarget.scrollLeft;
+    const echo = echoes.current.get(e.currentTarget);
+    echoes.current.delete(e.currentTarget);
+    if (echo !== undefined && Math.abs(echo - left) < 1) return;
     for (const el of [containerRef.current, stickyHeadRef.current, scrollbarRef.current]) {
       if (el === stickyHeadRef.current && HEAD_FOLLOWS_SCROLL) continue;
-      if (el && el !== e.currentTarget && el.scrollLeft !== left) el.scrollLeft = left;
+      if (el && el !== e.currentTarget && Math.abs(el.scrollLeft - left) >= 1) scrollTo(el, left);
     }
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: `wide` não é lido no efeito, mas a cópia do cabeçalho nova precisa partir da rolagem atual.
@@ -734,7 +728,7 @@ export function DataTable<TRow>({
     // Ao montar a cópia (ou trocar as larguras), ela parte da posição lateral atual da tabela.
     const left = containerRef.current?.scrollLeft ?? 0;
     if (stickyHeadRef.current && !HEAD_FOLLOWS_SCROLL) stickyHeadRef.current.scrollLeft = left;
-    if (scrollbarRef.current) scrollbarRef.current.scrollLeft = left;
+    if (scrollbarRef.current) scrollTo(scrollbarRef.current, left);
   }, [wide]);
   const trendTooltip = useTrendTooltipHandle();
   const endPrinting = useCallback(() => setPrinting(false), []);
@@ -1018,7 +1012,6 @@ export function DataTable<TRow>({
     const box = containerRef.current;
     const td = cursorRootRef.current?.querySelector(`tr[data-row-id="${CSS.escape(selectedId)}"] > td[data-col="${CSS.escape(curCol)}"]`);
     if (!box || !td) return;
-    titleWhenClipped(td);
     const idx = cellKeys.indexOf(curCol);
     if (idx < frozenCount) return;
     const boxRect = box.getBoundingClientRect();
@@ -1421,7 +1414,6 @@ export function DataTable<TRow>({
       <span
         aria-hidden
         data-resize-handle={col.key}
-        title="Arraste para redimensionar"
         className="absolute inset-y-1 right-0 z-10 w-1.5 cursor-col-resize touch-none select-none border-r border-border hover:border-r-2 hover:border-primary hover:bg-primary/20"
         onPointerDown={(e) => startResize(e, col)}
         onClick={(e) => e.stopPropagation()}
@@ -1865,6 +1857,7 @@ export function DataTable<TRow>({
             {/* biome-ignore lint/a11y/noStaticElementInteractions: keyboard/focus delegation container for arrow navigation across the real inputs inside the rows. */}
             <div className={cn(bordered && "border border-border", rowCursor && "group/cur outline-none focus:outline-none focus-visible:outline-none", scroll === "fill" && "@4xl:flex @4xl:min-h-0 @4xl:flex-1 @4xl:flex-col")} style={wide && HEAD_FOLLOWS_SCROLL ? ({ timelineScope: HEAD_TIMELINE } as React.CSSProperties) : undefined} data-arrow-root={arrowNavigation ? "" : undefined}
               data-row-cursor={rowCursor ? "" : undefined}
+              {...{ [TABLE_ROOT_ATTRIBUTE]: "" }}
               ref={cursorRootRef}
               tabIndex={rowCursor ? 0 : undefined}
               onKeyUp={rowCursor && onRowToggle ? (e) => e.key === " " && !(e.target as Element).closest("input, textarea, select") && e.preventDefault() : undefined}
@@ -1896,6 +1889,7 @@ export function DataTable<TRow>({
                     }
                   : undefined
               }>
+              <ClippedTextTooltip rootRef={cursorRootRef} />
               {wide && HEAD_FOLLOWS_SCROLL && <style>{HEAD_SCROLL_KEYFRAMES}</style>}
               {wide && (
                 <div
@@ -1941,7 +1935,6 @@ export function DataTable<TRow>({
               )}
               <Table
                 className={lockedW ? "table-fixed" : undefined}
-                onMouseOver={(e) => titleWhenClipped((e.target as Element).closest("td, th"))}
                 containerRef={containerRef}
                 onContainerScroll={
                   wide || virtualOn
@@ -2088,7 +2081,6 @@ export function DataTable<TRow>({
                                     <span
                                       className="block truncate"
                                       style={{ maxWidth: `${col.truncateAt}ch` }}
-                                      title={String(col.value?.(row) ?? "") || undefined}
                                     >
                                       {cellContent(col, row)}
                                     </span>

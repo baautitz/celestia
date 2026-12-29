@@ -96,7 +96,10 @@ describe("Cotação por fornecedor", () => {
     expect(JSON.parse(String(previa[1].body))).toEqual({ arquivo: "AQID" });
     const importar = chamadas("POST").find(([u]) => String(u).endsWith("/cotacao/7/importar")) as [string, RequestInit];
     expect(JSON.parse(String(importar[1].body))).toEqual({ arquivo: "AQID", version: 1 });
-    expect((await screen.findByTitle("Menor preço")).textContent).toBe("11,00");
+    const menor = await screen.findByText("11,00");
+    fireEvent.mouseEnter(menor);
+    fireEvent.mouseMove(menor);
+    expect(await screen.findByText("Menor preço")).toBeDefined();
     expect(screen.getByText("12,50")).toBeDefined();
   });
 
@@ -152,7 +155,7 @@ describe("Escolha do fornecedor e confirmação", () => {
     situacao = "cotado";
     corpoCotacao = cotadoParaConfirmar(false);
     await abrir();
-    await screen.findByTitle("Menor preço");
+    await screen.findByText("11,00");
     expect(screen.queryByRole("button", { name: "Confirmar Pedido" })).toBeNull();
     expect(screen.queryByRole("checkbox", { name: "Escolher BETA para DIPIRONA" })).toBeNull();
   });

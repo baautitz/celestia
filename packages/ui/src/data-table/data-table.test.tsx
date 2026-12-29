@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { DataTable } from "./data-table";
+import { DataTable, type DataTableColumn } from "./data-table";
 import { MoneyInput } from "../components/money-input";
 import { defined } from "../test/defined";
 
@@ -1051,26 +1051,6 @@ describe("DataTable arrowNavigation", () => {
     expect(ativa()).toBe("acoes");
   });
 
-  it("célula cortada mostra o texto inteiro no title ao passar o mouse; sem corte, não", () => {
-    setViewport(1280);
-    render(<DataTable columns={[{ key: "n", label: "Nome completo", value: (r: Linha) => r.nome }]} rows={linhas} getRowId={(r) => r.id} />);
-    const td = defined(document.querySelector("td[data-col=n]") as HTMLElement | null, "td");
-    const th = defined(document.querySelector("th") as HTMLElement | null, "th");
-    fireEvent.mouseOver(td);
-    expect(td.title).toBe("");
-    Object.defineProperty(td, "scrollWidth", { configurable: true, value: 120 });
-    Object.defineProperty(td, "clientWidth", { configurable: true, value: 60 });
-    fireEvent.mouseOver(td);
-    expect(td.title).toBe("Ana");
-    Object.defineProperty(th, "scrollWidth", { configurable: true, value: 120 });
-    Object.defineProperty(th, "clientWidth", { configurable: true, value: 60 });
-    fireEvent.mouseOver(th);
-    expect(th.title).toBe("Nome completo");
-    Object.defineProperty(td, "scrollWidth", { configurable: true, value: 50 });
-    fireEvent.mouseOver(td);
-    expect(td.hasAttribute("title")).toBe(false);
-  });
-
   it("checkbox sozinho na célula fica centralizado, com padding simétrico", () => {
     setViewport(1280);
     // biome-ignore lint/a11y/useSemanticElements: imita o Checkbox do base-ui (botão com role=checkbox).
@@ -1289,12 +1269,36 @@ describe("DataTable cursor de linhas", () => {
 });
 
 describe("DataTable truncateAt", () => {
-  it("limita a largura da célula e expõe o valor completo em title", () => {
+  it("limita a largura da célula e mostra o valor completo no tooltip do app, sem o do navegador", async () => {
     const nome = "ABS SEMPRE LIVRE ADAPT PLUS SUAVE SEM ABAS 16UNID";
     const rows = [{ id: "1", nome }];
     render(<DataTable columns={[{ key: "nome", label: "Produto", value: (r: { nome: string }) => r.nome, truncateAt: 20 }]} rows={rows} getRowId={(r) => r.id} />);
-    const cell = screen.getByTitle(nome);
+    const cell = screen.getByText(nome);
     expect(cell.style.maxWidth).toBe("20ch");
+    // O jsdom não calcula largura: simula o corte só neste elemento.
+    Object.defineProperties(cell, { clientWidth: { value: 100 }, scrollWidth: { value: 300 } });
+    cell.style.overflowX = "hidden";
+    await userEvent.hover(cell);
+    await waitFor(() => expect(screen.getAllByText(nome)).toHaveLength(2), { timeout: 2000 });
+    expect(document.querySelector("[title]")).toBeNull();
+  });
+
+  it("a linha expandida não vira um tooltip com o texto da tabela de dentro", async () => {
+    render(
+      <DataTable
+        columns={[{ key: "nome", label: "Pai", value: (r: { id: string }) => `Pai ${r.id}` }]}
+        rows={[{ id: "1" }]}
+        getRowId={(r) => r.id}
+        defaultExpanded
+        renderExpanded={() => <DataTable columns={[{ key: "x", label: "Filho", value: (r: { id: string }) => `Filho ${r.id}` }]} rows={[{ id: "a" }]} getRowId={(r) => r.id} />}
+      />,
+    );
+    const detalhe = defined(screen.getByText("Filho a").closest("table")?.closest("td"), "the expanded cell");
+    Object.defineProperties(detalhe, { clientWidth: { value: 100 }, scrollWidth: { value: 300 } });
+    detalhe.style.overflowX = "hidden";
+    await userEvent.hover(detalhe);
+    await new Promise((r) => setTimeout(r, 700));
+    expect(document.querySelector('[data-slot="tooltip-content"], [title]')).toBeNull();
   });
 });
 

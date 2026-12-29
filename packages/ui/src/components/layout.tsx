@@ -161,6 +161,34 @@ function Grid({ columns, gap = "section", ...props }: GridProps) {
   )
 }
 
+/** Linhas com grades `skipOffscreen`: `data-far` marca as que estão longe da tela na vertical. */
+const watchedRows = new Map<Element, number>()
+let rowObserver: IntersectionObserver | null = null
+
+/** Observa a linha (não a grade, que também sai da tela na rolagem lateral) enquanto a grade existir. */
+function watchRow(grid: HTMLElement | null) {
+  const row = grid?.closest("tr")
+  if (!row || typeof IntersectionObserver === "undefined") return
+  rowObserver ??= new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) entry.target.toggleAttribute("data-far", !entry.isIntersecting)
+    },
+    { rootMargin: "800px 0px" },
+  )
+  const count = watchedRows.get(row) ?? 0
+  watchedRows.set(row, count + 1)
+  if (count === 0) rowObserver.observe(row)
+  return () => {
+    const left = (watchedRows.get(row) ?? 1) - 1
+    if (left > 0) {
+      watchedRows.set(row, left)
+      return
+    }
+    watchedRows.delete(row)
+    rowObserver?.unobserve(row)
+  }
+}
+
 /**
  * Pares rótulo/valor em linhas, com os rótulos e os valores alinhados em colunas (ex.: numa célula de tabela,
  * "Meta anterior 50 · Atingido 45" em cima e "Nova meta [ ] · Prêmio [ ]" embaixo). Cada par é um `label` e um `value`.
@@ -177,6 +205,8 @@ function PairGrid({
   valueWidths?: string[]
   /**
    * Em tabela longa com campos: o navegador não desenha as grades fora da tela, senão cada tecla refaz as camadas de todas.
+   * A pintura isolada (`contain`) evita remontar as camadas de todos os campos a cada quadro da rolagem.
+   * Vale só para linhas longe da tela na vertical: na rolagem lateral, a grade já está pronta e não pisca ao aparecer.
    * A primeira linha é sempre desenhada, para a largura das colunas não mudar ao rolar. Não use na impressão.
    */
   skipOffscreen?: boolean
@@ -185,10 +215,11 @@ function PairGrid({
   return (
     // Rótulos na largura do texto (iguais em todas as linhas) e valores em largura fixa: a grade não entorta entre linhas.
     <div
+      ref={skipOffscreen ? watchRow : undefined}
       className={cn(
         "mx-auto grid w-max items-center gap-x-2 gap-y-1 text-left",
         // A folga de 4px (compensada na altura) deixa o anel de foco dos campos inteiro: o conteúdo é cortado na borda da grade.
-        skipOffscreen && "-my-1 p-1 [tr:not(:first-child)_&]:[contain-intrinsic-size:auto_28rem_auto_3.75rem] [tr:not(:first-child)_&]:[content-visibility:auto]",
+        skipOffscreen && "-my-1 p-1 [contain:paint_layout_style] [tr[data-far]:not(:first-child)_&]:[contain-intrinsic-size:auto_28rem_auto_3.75rem] [tr[data-far]:not(:first-child)_&]:[content-visibility:hidden]",
       )}
       style={{ gridTemplateColumns: template }}
     >
@@ -238,7 +269,7 @@ const tones = {
   ...toneText,
 } as const
 
-interface TextProps extends Omit<React.HTMLAttributes<HTMLElement>, "className" | "style"> {
+interface TextProps extends Omit<React.HTMLAttributes<HTMLElement>, "className" | "style" | "title"> {
   as?: "span" | "p" | "h1" | "h2" | "strong"
   variant?: keyof typeof textVariants
   tone?: keyof typeof tones

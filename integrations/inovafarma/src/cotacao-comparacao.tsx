@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Building2, Package } from "lucide-react";
+import { WithTooltip } from "@platform/ui/components/tooltip";
 import { Tabs, TabsList, TabsTrigger } from "@platform/ui/components/tabs";
 import { usePreference } from "@platform/ui/hooks/use-preference";
 import { Checkbox } from "@platform/ui/components/checkbox";
@@ -145,7 +146,7 @@ export function CotacaoComparacao({ produtos, fornecedores, marcados, editavel, 
       render: (p) => {
         const total = escolhidaDe(marcadosDe(p));
         const difere = total !== p.quantidade;
-        return <Text tone={difere ? "warning" : "default"} weight={difere ? "semibold" : undefined} title={difere ? "Diferente do pedido" : undefined}>{numero(total)}</Text>;
+        return <WithTooltip text={difere ? "Diferente do pedido" : null}><Text tone={difere ? "warning" : "default"} weight={difere ? "semibold" : undefined}>{numero(total)}</Text></WithTooltip>;
       },
     },
   ];
@@ -198,9 +199,11 @@ export function CotacaoComparacao({ produtos, fornecedores, marcados, editavel, 
       format: "currency",
       value: (o) => o.preco,
       render: (o) => (
-        <Text title={o.preco === menor ? "Menor preço" : undefined} weight={o.preco === menor ? "bold" : undefined} tone={o.preco === menor ? "success" : undefined}>
-          {numero(o.preco)}
-        </Text>
+        <WithTooltip text={o.preco === menor ? "Menor preço" : null}>
+          <Text weight={o.preco === menor ? "bold" : undefined} tone={o.preco === menor ? "success" : undefined}>
+            {numero(o.preco)}
+          </Text>
+        </WithTooltip>
       ),
     },
     { key: "ultima", label: "Últ. compra", tooltip: "Preço por unidade da última compra deste fornecedor", format: "currency", value: (o) => ultimaDe(o)?.preco ?? null },
@@ -270,7 +273,7 @@ export function CotacaoComparacao({ produtos, fornecedores, marcados, editavel, 
       value: precoDo,
       render: (p) => {
         const ehMenor = precoDo(p) === Math.min(...Object.values(p.precos).filter((x): x is number => x !== null));
-        return <Text title={ehMenor ? "Menor preço" : undefined} weight={ehMenor ? "bold" : undefined} tone={ehMenor ? "success" : undefined}>{numero(precoDo(p))}</Text>;
+        return <WithTooltip text={ehMenor ? "Menor preço" : null}><Text weight={ehMenor ? "bold" : undefined} tone={ehMenor ? "success" : undefined}>{numero(precoDo(p))}</Text></WithTooltip>;
       },
     },
     { key: "ultima", label: "Últ. compra", tooltip: "Preço por unidade da última compra deste fornecedor", format: "currency", value: (p) => ultimaDo(p)?.preco ?? null },

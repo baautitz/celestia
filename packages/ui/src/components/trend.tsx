@@ -149,7 +149,7 @@ function TrendTooltipTrigger({
 }: TrendDetailProps & { handle: TrendTooltipHandle; children: React.ReactElement }) {
   if (!describeTrend(trend)) return children
   // `closeOnClick={false}`: clicar na célula (selecionar/expandir a linha) não fecha o detalhe.
-  return <TooltipTrigger handle={handle} payload={{ trend, title }} closeOnClick={false} render={children} />
+  return <TooltipTrigger data-own-tooltip="" handle={handle} payload={{ trend, title }} closeOnClick={false} render={children} />
 }
 
 /**

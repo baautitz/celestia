@@ -1,5 +1,7 @@
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
 
+import type * as React from "react"
+
 import { cn } from "../lib/utils"
 
 function TooltipProvider({
@@ -29,16 +31,18 @@ function TooltipContent({
   sideOffset = 4,
   align = "center",
   alignOffset = 0,
+  anchor,
   children,
   ...props
 }: TooltipPrimitive.Popup.Props &
   Pick<
     TooltipPrimitive.Positioner.Props,
-    "align" | "alignOffset" | "side" | "sideOffset"
+    "align" | "alignOffset" | "anchor" | "side" | "sideOffset"
   >) {
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Positioner
+        anchor={anchor}
         align={align}
         alignOffset={alignOffset}
         side={side}
@@ -61,4 +65,15 @@ function TooltipContent({
   )
 }
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
+/** Liga o tooltip do app a um elemento. Use no lugar do `title` do navegador; sem texto, devolve o elemento como está. */
+function WithTooltip({ text, children }: { text: React.ReactNode; children: React.ReactElement }) {
+  if (!text) return children
+  return (
+    <Tooltip>
+      <TooltipTrigger render={children} />
+      <TooltipContent>{text}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+export { WithTooltip, Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
