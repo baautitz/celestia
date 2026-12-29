@@ -127,4 +127,28 @@ describe("sessão encerrada pelo servidor", () => {
     expect(api.getAccessToken()).toBe("sessao-nova");
     expect(expired).not.toHaveBeenCalled();
   });
+
+  it("o login que termina enquanto a recusa ainda está sendo lida também não é desfeito", async () => {
+    const expired = vi.fn();
+    api.onSessionExpired(expired);
+    api.setAccessToken(null);
+    const refused = json(401, { error: "Refresh token não fornecido." });
+    const clone = refused.clone.bind(refused);
+    // O login termina exatamente durante a leitura do corpo da recusa.
+    refused.clone = () => {
+      const copy = clone();
+      const read = copy.json.bind(copy);
+      copy.json = async () => {
+        api.setAccessToken("sessao-nova");
+        return read();
+      };
+      return copy;
+    };
+    fetchMock.mockImplementation(async (path) => (path === "/api/auth/refresh" ? refused : json(401, { error: "Não autorizado" })));
+
+    await api.iam.listDevices().catch(() => undefined);
+
+    expect(api.getAccessToken()).toBe("sessao-nova");
+    expect(expired).not.toHaveBeenCalled();
+  });
 });

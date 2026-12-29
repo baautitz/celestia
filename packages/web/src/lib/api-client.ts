@@ -206,11 +206,12 @@ export class ApiClient {
         });
 
         if (!res.ok) {
+          const refused = res.status === 401 ? ((await res.clone().json().catch(() => null)) as { code?: string; user?: { fullname: string; username: string } } | null) : null;
           // Uma renovação recusada que chega depois de um login (ex.: a restauração da sessão ao abrir a página, sem
           // cookie ou com cookie antigo) não pode apagar ou bloquear a sessão nova nem avisar que ela acabou.
+          // A conferência vem depois de ler o corpo: o login também pode terminar durante essa leitura.
           if (this.accessToken !== tokenAtStart) return this.accessToken;
           // Sessão ociosa: pede a senha em vez de encerrar, e a requisição espera o desbloqueio.
-          const refused = res.status === 401 ? ((await res.clone().json().catch(() => null)) as { code?: string; user?: { fullname: string; username: string } } | null) : null;
           if (refused?.code === "session_locked") {
             if (refused.user) this.knownUser = refused.user;
             this.enterLock(true, false);
