@@ -1125,7 +1125,7 @@ export function MontarMetas({
   const [periodoId, setPeriodoId] = usePeriodoSelecionado(periodos);
   const [loja, setLoja] = useState(TODAS);
   const [montagem, setMontagem] = useState<Montagem | null>(null);
-  const { visao, salvar: salvarVisao, disponiveis } = useVisaoMetas("montar-metas", ["table", "by-meta", "by-colaborador"], "by-meta");
+  const { visao, salvar: salvarVisao, disponiveis } = useVisaoMetas("montar-metas", ["table", "by-colaborador", "by-meta"], "by-meta");
   const [anterior, setAnterior] = useState<Anterior | null>(null);
   const [edicoes, setEdicoes] = useState<Edicoes>({});
   /** Valor do Prêmio editado na Tabela, por Meta e por Colaborador. */

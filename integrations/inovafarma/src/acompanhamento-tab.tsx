@@ -172,26 +172,29 @@ const situacao = (l: LinhaAcompanhamento) => (l.atingida === null ? "" : l.ating
 
 /** As Metas de um Colaborador (ou os Participantes de uma Meta), na linha expandida. `papel`: a cor vira a coluna Situação e os valores saem em texto. */
 function colunasDe(linhas: LinhaAcompanhamento[], primeira: "meta" | "colaborador", { olho = null, periodo = null, papel = false }: { olho?: Olho | null; periodo?: PeriodoDaProjecao | null; papel?: boolean }): DataTableColumn<LinhaAcompanhamento>[] {
+  // Números à direita, como na linha de cima: alinhados pelas casas, dá para comparar descendo a coluna.
+  const aDireita = { alignEnd: true, nowrap: true } as const;
+  // A altura da linha com o botão das Avaliações vale para todas: nenhuma fica mais baixa que a outra.
+  const alturaDaLinha = papel ? undefined : "h-9.25";
   const colunas: DataTableColumn<LinhaAcompanhamento>[] = [
     primeira === "meta"
-      ? { key: "meta", label: "Meta", value: (l) => l.tipo.nome, sortable: true, nowrap: true, mobileRole: "primary" }
-      : { key: "colaborador", label: "Colaborador", value: (l) => l.nome, searchable: true, sortable: true, nowrap: true, mobileRole: "primary" },
+      ? { key: "meta", label: "Meta", value: (l) => l.tipo.nome, sortable: true, nowrap: true, mobileRole: "primary", cellClassName: alturaDaLinha }
+      : { key: "colaborador", label: "Colaborador", value: (l) => l.nome, searchable: true, sortable: true, nowrap: true, mobileRole: "primary", cellClassName: alturaDaLinha },
   ];
-  if (linhas.some((l) => !l.tipo.semAlvo)) colunas.push({ key: "alvo", label: "Alvo", centered: true, nowrap: true, value: alvoTexto, render: (l) => <CelulaAlvo linha={l} /> });
-  colunas.push({ key: "realizado", label: "Realizado", centered: true, nowrap: true, value: (l) => numero(indicadorDoTipo(l.tipo), l.realizado), render: (l) => <CelulaRealizado linha={l} /> });
+  if (linhas.some((l) => !l.tipo.semAlvo)) colunas.push({ key: "alvo", label: "Alvo", ...aDireita, value: alvoTexto, render: (l) => <CelulaAlvo linha={l} /> });
+  colunas.push({ key: "realizado", label: "Realizado", ...aDireita, value: (l) => numero(indicadorDoTipo(l.tipo), l.realizado), render: (l) => <CelulaRealizado linha={l} /> });
   if (!papel && temProjecao(linhas, periodo))
-    colunas.push({ key: "projecao", label: "Projeção", tooltip: DICA_PROJECAO, centered: true, nowrap: true, render: (l) => <CelulaProjecao linha={l} periodo={periodo} /> });
+    colunas.push({ key: "projecao", label: "Projeção", tooltip: DICA_PROJECAO, ...aDireita, render: (l) => <CelulaProjecao linha={l} periodo={periodo} /> });
   colunas.push({
     key: "atingimento",
     label: "% Atingido",
-    centered: true,
     // Com Alvo zero (ex.: nenhuma ocorrência) não há percentual que faça sentido.
     value: (l) => (l.atingimento === null || l.alvo === 0 || !Number.isFinite(l.atingimento) ? null : l.atingimento),
     format: "percent",
     sortable: true,
   });
   if (papel) colunas.push({ key: "situacao", label: "Situação", centered: true, nowrap: true, value: situacao });
-  colunas.push({ key: "premio", label: "Prêmio", centered: true, nowrap: true, value: (l) => (papel ? premioTexto(l, l.tipo.descritivo) : l.premioCentavos / 100), sortable: true, render: (l) => <CelulaPremio linha={l} /> });
+  colunas.push({ key: "premio", label: "Prêmio", ...aDireita, value: (l) => (papel ? premioTexto(l, l.tipo.descritivo) : l.premioCentavos / 100), sortable: true, render: (l) => <CelulaPremio linha={l} /> });
   if (olho && !papel && linhas.some((l) => l.tipo.indicador === "avaliacoes"))
     colunas.push({ key: "ver", label: "", mobileLabel: "Avaliações", centered: true, render: (l) => (l.tipo.indicador === "avaliacoes" ? olho(l) : null) });
   return colunas;
