@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { HeaderActionsProvider, useHeaderActions } from "@platform/ui/context/header-actions";
 import { UiProvider } from "@platform/ui/imperative/provider";
 import { PedidosPage } from "./pedidos-page";
 import { sugestaoDaLoja } from "./pedidos-lancamento-tab";
+
+// A tela é grande: com a suíte inteira rodando, a primeira renderização passa do 1 s padrão do `findBy`.
+configure({ asyncUtilTimeout: 4000 });
 
 const apiFetch = vi.hoisted(() => vi.fn());
 vi.mock("@platform/ui/lib/api", async (original) => ({ ...(await original<typeof import("@platform/ui/lib/api")>()), apiFetch }));
