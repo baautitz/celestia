@@ -25,6 +25,7 @@ import type { EstoquePreVencidoStore } from "./estoque-pre-vencidos-store.js";
 import type { BaixasCongeladasStore } from "./baixas-congeladas-store.js";
 import type { CorrecaoBaixaStore } from "./correcoes-baixa-store.js";
 import { descreverPremio, temLista, type TipoMeta } from "./tipos-meta.js";
+import type { TipoAvaliacaoStore } from "./tipos-avaliacao-store.js";
 import type { TipoMetaStore } from "./tipos-meta-store.js";
 import { atorDoEvento, pendentesDoFechamento, periodoDoPayload } from "./pendentes-do-fechamento.js";
 import { vinculoDesfeito, type VinculoStore } from "./vinculo-store.js";
@@ -40,6 +41,7 @@ export interface AcompanhamentoRoutesDeps {
   metas: MetaStore;
   vinculos: VinculoStore;
   avaliacoes: AvaliacaoStore;
+  tiposAvaliacao: TipoAvaliacaoStore;
   ferias?: FeriasStore;
   pontualidade?: PontualidadeStore;
   /** Estoque de Pré-vencidos: as Baixas dão o Indicador "Pré-vencidos vendidos". */
@@ -116,7 +118,7 @@ const INDICADORES_DE_VENDAS: Partial<Record<IndicadorId, (r: LinhaDesempenho) =>
 })();
 
 export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): void {
-  const { routes, permissions, auth, events, erpClient, tipos, metas, vinculos, avaliacoes, ferias, pontualidade, estoque, congeladas, correcoes, apuracoes, periods, audit, users } = deps;
+  const { routes, permissions, auth, events, erpClient, tipos, metas, vinculos, avaliacoes, tiposAvaliacao, ferias, pontualidade, estoque, congeladas, correcoes, apuracoes, periods, audit, users } = deps;
   const montagem = metasDoPeriodo({ erpClient, tipos, metas, audit });
   const baixasDeps: BaixasDoPeriodoDeps = { erpClient, store: estoque, congeladas, correcoes };
   const geralRef = INOVAFARMA_PERMISSIONS.ref("metas-geral:view");
@@ -343,6 +345,15 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
     return { apuracao, congelada: true };
   }
 
+  /** Nome atual do Tipo de Avaliação de uma Meta de Avaliações, para o atalho que as mostra. */
+  const nomesDosTiposDeAvaliacao = async () => {
+    const nomes = new Map((await tiposAvaliacao.listar()).map((t) => [t.id, t.nome]));
+    return ({ tipoAvaliacaoId }: { tipoAvaliacaoId?: string }) => {
+      const nome = tipoAvaliacaoId && nomes.get(tipoAvaliacaoId);
+      return nome ? { tipoAvaliacao: nome } : {};
+    };
+  };
+
   /** O Período imediatamente anterior pela data: o que termina por último antes do início deste. */
   const periodoAnterior = async (periodo: PeriodoResumo) =>
     (await periods.list())
@@ -426,11 +437,12 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
           }
         : undefined;
     };
+    const tipoAvaliacaoDe = await nomesDosTiposDeAvaliacao();
     const linhas = resultado.apuracao.metas
       .flatMap(({ metaId, tipo, participantes }) =>
         participantes.map((p) => {
           const a = resumoAnterior(tipo.id, p.codigoColaborador);
-          return { metaId, tipo, ...p, lojas: lojas.get(p.codigoColaborador) ?? [], ...(a ? { anterior: a } : {}) };
+          return { metaId, tipo: { ...tipo, ...tipoAvaliacaoDe(tipo) }, ...p, lojas: lojas.get(p.codigoColaborador) ?? [], ...(a ? { anterior: a } : {}) };
         }),
       )
       .filter((l) => filtro === null || l.lojas.some((codigo) => filtro.includes(codigo)));
@@ -466,13 +478,14 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
     // O Período anterior, na mesma Meta (Tipo de Meta), cortado pela mesma Exibição.
     const anterior = await apuracaoAnterior(periodo, ator(c));
     const aberto = resultado.congelada ? undefined : { periodo, hoje: horaDoErp(new Date().toISOString()).slice(0, 10) };
+    const tipoAvaliacaoDe = await nomesDosTiposDeAvaliacao();
     const minhas = resultado.apuracao.metas.flatMap(({ metaId, tipo, participantes }) => {
       const meu = participantes.find((p) => p.codigoColaborador === codigo);
       if (!meu) return [];
       const antes = anterior.metas.find((m) => m.tipo.id === tipo.id);
       const meuAntes = antes?.participantes.find((p) => p.codigoColaborador === codigo);
       const cortado = meuAntes && antes ? minhaMeta(antes.metaId, tipo, meuAntes) : undefined;
-      const minha = { ...minhaMeta(metaId, tipo, meu, aberto), indicador: tipo.indicador, ...(tipo.tipoAvaliacaoId ? { tipoAvaliacaoId: tipo.tipoAvaliacaoId } : {}), ...(cortado ? { anterior: { alvo: cortado.alvo, realizado: cortado.realizado, atingida: cortado.atingida } } : {}) };
+      const minha = { ...minhaMeta(metaId, tipo, meu, aberto), indicador: tipo.indicador, ...(tipo.tipoAvaliacaoId ? { tipoAvaliacaoId: tipo.tipoAvaliacaoId, ...tipoAvaliacaoDe(tipo) } : {}), ...(cortado ? { anterior: { alvo: cortado.alvo, realizado: cortado.realizado, atingida: cortado.atingida } } : {}) };
       return [{ minha, indicador: tipo.indicador }];
     });
     // Quem tem Meta de Pré-vencidos vê as Baixas que formam o Realizado: venda, produto e quantidade.

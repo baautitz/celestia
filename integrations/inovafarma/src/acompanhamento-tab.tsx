@@ -46,7 +46,8 @@ export interface VisualizacaoMetas {
 
 interface LinhaAcompanhamento extends ResultadoParticipante {
   metaId: string;
-  tipo: TipoApuracao;
+  /** `tipoAvaliacao`: nome do Tipo de Avaliação, só na Meta de Avaliações. */
+  tipo: TipoApuracao & { tipoAvaliacao?: string };
   /** O mesmo Participante na mesma Meta do Período anterior. */
   anterior?: { alvo: number | null; realizado: number; atingimento: number | null; atingida: boolean | null; premioCentavos: number; premioDescricao?: string };
 }
@@ -494,7 +495,7 @@ export function AcompanhamentoMetas({
         : "Minhas Lojas"
       : lojas.find((l) => String(l.codigo) === loja)?.nome || `Loja ${loja}`;
   const olho: Olho | null = lerAvaliacoes
-    ? (l) => <OlhoAvaliacoes periodoId={periodoId} codigoColaborador={l.codigoColaborador} tipoAvaliacaoId={l.tipo.tipoAvaliacaoId} nome={l.nome} acesso="gerenciar" />
+    ? (l) => <OlhoAvaliacoes periodoId={periodoId} codigoColaborador={l.codigoColaborador} tipoAvaliacaoId={l.tipo.tipoAvaliacaoId} tipoAvaliacao={l.tipo.tipoAvaliacao} nome={l.nome} acesso="gerenciar" />
     : null;
   const linhas = dados?.linhas ?? [];
   const colunasExpandidas = colunasDe(linhas, "meta", { olho, periodo });

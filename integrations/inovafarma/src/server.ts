@@ -242,6 +242,7 @@ export function createInovafarmaPlugin({ auth, erpClients = {}, erpId = "inovafa
         metas,
         vinculos: store,
         avaliacoes,
+        tiposAvaliacao,
         ferias,
         pontualidade,
         estoque: estoquePreVencidos,

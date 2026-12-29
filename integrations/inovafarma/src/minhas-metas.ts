@@ -28,6 +28,8 @@ export interface MinhaMeta {
   indicador?: string;
   /** Na Meta de Avaliações, o Tipo de Avaliação que ela desconta: o atalho mostra só essas. */
   tipoAvaliacaoId?: string;
+  /** Nome do Tipo de Avaliação. */
+  tipoAvaliacao?: string;
   /** A mesma Meta (Tipo de Meta) no Período anterior, cortada pela mesma Exibição. */
   anterior?: Pick<MinhaMeta, "alvo" | "realizado" | "atingida">;
 }

@@ -3,6 +3,7 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { registerAcompanhamentoRoutes } from "./acompanhamento-routes";
 import { MemoryApuracaoStore } from "./apuracao-store";
 import { MemoryAvaliacaoStore } from "./avaliacoes-store";
+import { MemoryTipoAvaliacaoStore } from "./tipos-avaliacao-store";
 import { MemoryFeriasStore } from "./ferias-store";
 import { MemoryPontualidadeStore } from "./pontualidade-store";
 import { MemoryMetaStore } from "./metas-store";
@@ -135,6 +136,7 @@ async function boot() {
     metas,
     vinculos,
     avaliacoes: avaliacoesStore,
+    tiposAvaliacao: new MemoryTipoAvaliacaoStore(),
     ferias: feriasStore,
     pontualidade: pontualidadeStore,
     estoque,
@@ -521,7 +523,7 @@ describe("Minhas Metas", () => {
     await metas.criar({ periodoId: "maio", tipoId: tipo.id, participantes: [{ codigoColaborador: 1, nome: "ANA", alvo: 20000 }], excluidos: [] });
     await avaliacoesStore.criar({ periodoId: "maio", codigoColaborador: 1, nomeColaborador: "ANA", codigoLoja: 10, tipoAvaliacaoId: "tav_padrao", descricao: "Atraso", valorCentavos: 5000, criadoPor: "x" });
     const saldo = (await minhasDe(await minhas("ana"))).find((m) => m.nome === "Avaliações");
-    expect(saldo).toEqual({ metaId: expect.any(String), nome: "Avaliações", indicador: "avaliacoes", tipoAvaliacaoId: "tav_padrao", exibicao: "progresso", atingida: true, realizado: "R$ 150,00", alvo: "R$ 200,00", premioCentavos: 15000 });
+    expect(saldo).toEqual({ metaId: expect.any(String), nome: "Avaliações", indicador: "avaliacoes", tipoAvaliacaoId: "tav_padrao", tipoAvaliacao: "Padrão", exibicao: "progresso", atingida: true, realizado: "R$ 150,00", alvo: "R$ 200,00", premioCentavos: 15000 });
   });
 
   it("esconde o Saldo da Meta de Avaliações quando o Tipo não mostra o Prêmio", async () => {
@@ -529,7 +531,7 @@ describe("Minhas Metas", () => {
     const tipo = await tipos.criar({ ...avaliacoes, exibicao: "progresso", mostrarPremio: false });
     await metas.criar({ periodoId: "maio", tipoId: tipo.id, participantes: [{ codigoColaborador: 1, nome: "ANA", alvo: 20000 }], excluidos: [] });
     const saldo = (await minhasDe(await minhas("ana"))).find((m) => m.nome === "Avaliações");
-    expect(saldo).toEqual({ metaId: expect.any(String), nome: "Avaliações", indicador: "avaliacoes", tipoAvaliacaoId: "tav_padrao", exibicao: "progresso", atingida: true });
+    expect(saldo).toEqual({ metaId: expect.any(String), nome: "Avaliações", indicador: "avaliacoes", tipoAvaliacaoId: "tav_padrao", tipoAvaliacao: "Padrão", exibicao: "progresso", atingida: true });
   });
 
   it("só libera ao Usuário com a Permission e um Colaborador vinculado, e só as Metas de que ele é Participante", async () => {
