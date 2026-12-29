@@ -60,9 +60,13 @@ const Por = z.enum(FAIXAS_POR).optional();
 const Ponto = z.number().nonnegative();
 
 /** Ajuste da Meta pelos dias de Férias do Colaborador no Período. */
-export const AJUSTES_FERIAS = ["nenhum", "alvo", "premio"] as const;
+export const AJUSTES_FERIAS = ["nenhum", "alvo", "premio", "ambos"] as const;
 export type AjusteFerias = (typeof AJUSTES_FERIAS)[number];
-export const AJUSTE_FERIAS_LABEL: Record<AjusteFerias, string> = { nenhum: "Não ajustar", alvo: "Reduzir Alvo", premio: "Reduzir Prêmio" };
+export const AJUSTE_FERIAS_LABEL: Record<AjusteFerias, string> = { nenhum: "Não ajustar", alvo: "Reduzir Alvo", premio: "Reduzir Prêmio", ambos: "Reduzir Alvo e Prêmio" };
+
+export const reduzAlvoEmFerias = (a: AjusteFerias | undefined): boolean => a === "alvo" || a === "ambos";
+export const reduzPremioEmFerias = (a: AjusteFerias | undefined): boolean => a === "premio" || a === "ambos";
+export const ajusteFerias = (alvo: boolean, premio: boolean): AjusteFerias => (alvo ? (premio ? "ambos" : "alvo") : premio ? "premio" : "nenhum");
 
 /** Regra do Prêmio. Valores em R$ em centavos; Gatilho e Teto em % Atingido; Faixas conforme `por` (ausente: % Atingido). */
 export const RegraPremio = z.discriminatedUnion("tipo", [
@@ -161,7 +165,7 @@ export const nomeFaixaPorValor = (indicador: Indicador): string =>
 /** Ajustes de Férias possíveis: o Alvo só diminui se o Realizado acumula; o Prêmio, só se é um valor em R$ que não vem das vendas. */
 export function ajustesFeriasPermitidos(indicador: Indicador, semAlvo: boolean, regra: TipoRegra): AjusteFerias[] {
   if (semAlvo) return ["nenhum"];
-  return AJUSTES_FERIAS.filter((a) => (a !== "alvo" || indicador.acumula === true) && (a !== "premio" || (regra !== "percentual" && regra !== "descritivo")));
+  return AJUSTES_FERIAS.filter((a) => (!reduzAlvoEmFerias(a) || indicador.acumula === true) && (!reduzPremioEmFerias(a) || (regra !== "percentual" && regra !== "descritivo")));
 }
 
 /** O que impede os pontos das Faixas de uma regra; null se são válidos. */

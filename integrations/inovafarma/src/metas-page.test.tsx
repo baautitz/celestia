@@ -291,7 +291,7 @@ describe("Metas: construtor de Tipo de Meta", () => {
     const modal = await alterar("Venda");
     const rotulos = within(modal).getAllByText(/^(Nome|Indicador|Sem Alvo \(comissão pura\)|Limite padrão|Alvo padrão|Exibição para o Colaborador|Mostrar o Prêmio ao Colaborador)$/);
     expect(rotulos.map((r) => r.textContent)).toEqual(["Nome", "Indicador", "Sem Alvo (comissão pura)", "Alvo padrão", "Exibição para o Colaborador", "Mostrar o Prêmio ao Colaborador"]);
-    await escolher(within(modal).getByRole("combobox", { name: "Regra do Prêmio" }), "Faixas em R$");
+    await escolher(within(modal).getByRole("combobox", { name: "Regra do Prêmio" }), "Faixas por % Atingido");
     fireEvent.click(within(modal).getByRole("button", { name: "Adicionar Faixa" }));
     fireEvent.change(within(modal).getByLabelText("% Atingido da Faixa 2"), { target: { value: "100" } });
     fireEvent.click(within(modal).getByRole("button", { name: "Salvar" }));
@@ -447,12 +447,30 @@ describe("Metas: opções por Indicador", () => {
     await escolher(within(modal).getByRole("combobox", { name: "Indicador" }), /Pontualidade/);
     fireEvent.change(within(modal).getByLabelText("Limite padrão"), { target: { value: "0" } });
     await within(modal).findByText("Pontualidade (Ocorrências) até 0 paga R$ 0,00");
-    await escolher(within(modal).getByRole("combobox", { name: "Regra do Prêmio" }), "Faixas em R$");
+    await escolher(within(modal).getByRole("combobox", { name: "Regra do Prêmio" }), "Faixas por ocorrências");
     // As Faixas são por ocorrência, sem escolha de "Faixa por" nem Limite padrão.
     expect(within(modal).queryByRole("combobox", { name: "Faixa por" })).toBeNull();
     expect(within(modal).queryByLabelText("Limite padrão")).toBeNull();
     fireEvent.change(within(modal).getByLabelText("Ocorrências da Faixa 1"), { target: { value: "0" } });
     await within(modal).findByText("até 0 ocorrências");
+  });
+
+  it("oferece Faixas por quantidade direto na Regra do Prêmio e reduz Alvo e Prêmio juntos em Férias", async () => {
+    renderizar();
+    fireEvent.click((await screen.findAllByRole("button", { name: "Novo Tipo de Meta" }))[0] as HTMLElement);
+    const modal = await screen.findByRole("dialog");
+    fireEvent.change(within(modal).getByLabelText("Nome"), { target: { value: "Vencidos" } });
+    await escolher(within(modal).getByRole("combobox", { name: "Indicador" }), /Pré-vencidos/);
+    await escolher(within(modal).getByRole("combobox", { name: "Regra do Prêmio" }), "Faixas por quantidade");
+    fireEvent.change(within(modal).getByLabelText("Quantidade da Faixa 1"), { target: { value: "10" } });
+    // Quem acumula já começa reduzindo o Alvo; o Prêmio é outra chave.
+    expect(within(modal).getByRole("switch", { name: "Reduzir Alvo em Férias" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(within(modal).getByRole("switch", { name: "Reduzir Prêmio em Férias" }));
+    fireEvent.click(within(modal).getByRole("button", { name: "Cadastrar" }));
+    await waitFor(() => {
+      const envio = apiFetch.mock.calls.find(([url, init]) => String(url).endsWith("/metas/tipos") && init?.method === "POST");
+      expect(JSON.parse(String(envio?.[1]?.body))).toMatchObject({ emFerias: "ambos", regra: { tipo: "faixas", por: "valor", faixas: [{ atingimento: 10 }] } });
+    });
   });
 
   it("remove um Tipo de Meta depois de confirmar", async () => {

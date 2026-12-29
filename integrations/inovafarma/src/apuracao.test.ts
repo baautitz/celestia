@@ -158,6 +158,8 @@ describe("Faixas pelo valor do Indicador e Férias", () => {
     const inteiro = { dias: 30, diasPeriodo: 30 };
     expect(apurarParticipante({ ...quantidade, emFerias: "alvo" }, ana(null), vendas(10), metade).premioCentavos).toBe(12000);
     expect(apurarParticipante({ ...quantidade, emFerias: "alvo" }, ana(null), vendas(0), inteiro).premioCentavos).toBe(0);
+    // Os dois juntos: a Faixa de 20 começa em 10 e o Prêmio dela cai pela metade.
+    expect(apurarParticipante({ ...quantidade, emFerias: "ambos" }, ana(null), vendas(10), metade).premioCentavos).toBe(6000);
     const pontual = tipo({ indicador: "pontualidade", emFerias: "premio" });
     expect(apurarParticipante(pontual, ana(0), dados(), metade)).toMatchObject({ alvo: 0, premioCentavos: 5000 });
     expect(apurarParticipante(pontual, ana(0), dados(), inteiro).premioCentavos).toBe(0);

@@ -76,7 +76,7 @@ describe("opções que fazem sentido para o Indicador", () => {
   });
 
   it("em Férias, o Alvo só diminui onde o Realizado acumula, e o Prêmio não diminui no Percentual nem no Descritivo", () => {
-    expect(ajustesFeriasPermitidos(indicadorPorId("venda-liquida"), false, "fixo")).toEqual(["nenhum", "alvo", "premio"]);
+    expect(ajustesFeriasPermitidos(indicadorPorId("venda-liquida"), false, "fixo")).toEqual(["nenhum", "alvo", "premio", "ambos"]);
     expect(ajustesFeriasPermitidos(indicadorPorId("cmv"), false, "fixo")).toEqual(["nenhum", "premio"]);
     expect(ajustesFeriasPermitidos(indicadorPorId("ticket-medio"), false, "descritivo")).toEqual(["nenhum"]);
     expect(problemaDoTipo(tipo({ emFerias: "alvo" }))).toMatch(/Férias/);

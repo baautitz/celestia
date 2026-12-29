@@ -21,13 +21,15 @@ import { AlvoInput } from "./alvo-input";
 import { INDICADORES, comUnidade, formatarValor, indicadorPorId, nomeDoAlvo, valorNoAtingimento, type Indicador, type IndicadorId } from "./indicadores";
 import { ListaProdutosCampo } from "./lista-produtos-campo";
 import {
-  AJUSTE_FERIAS_LABEL,
+  ajusteFerias,
   EXIBICAO_LABEL,
   EntradaLista,
   REGRA_LABEL,
   UNIDADES_LISTA,
   UNIDADE_LISTA_LABEL,
   ajustesFeriasPermitidos,
+  reduzAlvoEmFerias,
+  reduzPremioEmFerias,
   descreverPremio,
   faixasDoIndicador,
   faixasPorValor,
@@ -265,8 +267,11 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
 
   /** Tira o ajuste de Férias que o Indicador ou a Regra não aceita mais. */
   const ajustarFerias = (medido: Indicador) => {
-    if (!ajustesFeriasPermitidos(medido, form.getValues("semAlvo"), form.getValues("regraTipo")).includes(form.getValues("emFerias")))
-      form.setValue("emFerias", "nenhum", { shouldDirty: true });
+    // Tira só a redução que deixou de valer, sem mexer na outra.
+    const permitidos = ajustesFeriasPermitidos(medido, form.getValues("semAlvo"), form.getValues("regraTipo"));
+    const atual = form.getValues("emFerias");
+    if (!permitidos.includes(atual))
+      form.setValue("emFerias", ajusteFerias(reduzAlvoEmFerias(atual) && permitidos.includes("alvo"), reduzPremioEmFerias(atual) && permitidos.includes("premio")), { shouldDirty: true });
   };
 
   /** Os inícios das Faixas recomeçam: um % Atingido não vale como quantidade, nem uma unidade como outra. */
@@ -572,6 +577,35 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
     />
   );
 
+  /** Uma chave por redução em Férias; as duas podem valer juntas. Só aparece a que faz sentido para o Tipo de Meta. */
+  const feriasCampo = (qual: "alvo" | "premio") => {
+    const reduz = qual === "alvo" ? reduzAlvoEmFerias : reduzPremioEmFerias;
+    if (!ajustesFerias.includes(qual) && !reduz(v.emFerias)) return null;
+    const rotulo = qual === "alvo" ? "Reduzir Alvo em Férias" : "Reduzir Prêmio em Férias";
+    return (
+      <FormField
+        control={form.control}
+        name="emFerias"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>{rotulo}</FormLabel>
+            <FormControl>
+              <Switch
+                checked={reduz(field.value)}
+                onCheckedChange={(ligado: boolean) =>
+                  field.onChange(qual === "alvo" ? ajusteFerias(ligado, reduzPremioEmFerias(field.value)) : ajusteFerias(reduzAlvoEmFerias(field.value), ligado))
+                }
+                aria-label={rotulo}
+              />
+            </FormControl>
+            <FormDescription>Na proporção dos dias de Férias do Colaborador no Período.</FormDescription>
+            {reduz(field.value) && erroEm("emFerias")}
+          </FormItem>
+        )}
+      />
+    );
+  };
+
   const ativoCampo = tipo && (
     <FormField
       control={form.control}
@@ -587,6 +621,15 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
     />
   );
 
+  const modosFaixa = faixasDoIndicador(indicador);
+  /** As Faixas em R$ aparecem na lista já com o que marca cada Faixa: quantidade, ocorrências, valor ou % Atingido. */
+  const opcoesRegra = regras.flatMap((r) => (r === "faixas" ? modosFaixa.map((por) => `faixas:${por}`) : [r]));
+  const nomeOpcaoRegra = (opcao: string) => {
+    if (opcao === "faixas:atingimento") return "Faixas por % Atingido";
+    if (opcao !== "faixas:valor") return REGRA_LABEL[opcao as TipoRegra];
+    const nome = nomeFaixaPorValor(indicador);
+    return `Faixas por ${indicador.unidade === "percentual" ? nome : nome.charAt(0).toLowerCase() + nome.slice(1)}`;
+  };
   const regraCampo = (
     <FormField
       control={form.control}
@@ -595,33 +638,35 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
         <FormItem>
           <FormLabel>Regra do Prêmio</FormLabel>
           <Select
-            value={field.value}
-            onValueChange={(r) => {
-              if (!r) return;
-              field.onChange(r);
+            value={field.value === "faixas" ? `faixas:${v.faixaPor}` : field.value}
+            onValueChange={(opcao) => {
+              if (!opcao) return;
+              const [regra, por] = opcao.split(":");
+              field.onChange(regra);
+              if (por && por !== form.getValues("faixaPor")) trocarFaixaPor(por as FaixaPor);
               ajustarFerias(indicador);
             }}
           >
             <FormControl>
               <SelectTrigger aria-label="Regra do Prêmio">
-                <SelectValue>{(r: TipoRegra) => REGRA_LABEL[r]}</SelectValue>
+                <SelectValue>{nomeOpcaoRegra}</SelectValue>
               </SelectTrigger>
             </FormControl>
             <SelectContent>
-              {regras.map((r) => (
-                <SelectItem key={r} value={r}>
-                  {REGRA_LABEL[r]}
+              {opcoesRegra.map((opcao) => (
+                <SelectItem key={opcao} value={opcao}>
+                  {nomeOpcaoRegra(opcao)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
+          {v.regraTipo === "faixas" && porValor && <FormDescription>As Faixas já são os Alvos, iguais para todos; só a melhor Faixa alcançada paga.</FormDescription>}
           {erroEm("regra")}
         </FormItem>
       )}
     />
   );
 
-  const modosFaixa = faixasDoIndicador(indicador);
   const nomeFaixaPor = (por: FaixaPor) => (por === "valor" ? nomeFaixaPorValor(indicador) : "% Atingido");
   const faixaPorCampo = (modosFaixa.length > 1 || !modosFaixa.includes(v.faixaPor)) && (
     <FormField
@@ -809,33 +854,8 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
                   {indicadorCampo}
                   {semAlvoCampo}
                   {alvoCampo}
-                  {(ajustesFerias.length > 1 || !ajustesFerias.includes(v.emFerias)) && (
-                    <FormField
-                      control={form.control}
-                      name="emFerias"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Em Férias</FormLabel>
-                          <Select value={field.value} onValueChange={(a) => a && field.onChange(a)}>
-                            <FormControl>
-                              <SelectTrigger aria-label="Em Férias">
-                                <SelectValue>{(a: AjusteFerias) => AJUSTE_FERIAS_LABEL[a]}</SelectValue>
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {ajustesFerias.map((a) => (
-                                <SelectItem key={a} value={a}>
-                                  {AJUSTE_FERIAS_LABEL[a]}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormDescription>Reduz na proporção dos dias de Férias do Colaborador no Período.</FormDescription>
-                          {erroEm("emFerias")}
-                        </FormItem>
-                      )}
-                    />
-                  )}
+                  {feriasCampo("alvo")}
+                  {feriasCampo("premio")}
                   {unidadeCampo}
                   {listaCampo}
                   {exibicaoCampo}
@@ -857,7 +877,7 @@ export function TipoMetaWindow({ tipo }: { tipo?: TipoMeta & { temMetas?: boolea
                       {percentualCampo("teto", "Teto (% Atingido, opcional)", true)}
                     </>
                   )}
-                  {usaFaixas(v.regraTipo) && faixaPorCampo}
+                  {v.regraTipo === "faixasPercentuais" && faixaPorCampo}
                   {v.regraTipo === "faixas" && faixasCampo}
                   {v.regraTipo === "faixasPercentuais" && (
                     <>

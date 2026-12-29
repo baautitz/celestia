@@ -2,7 +2,7 @@ import { atingimento as calcularAtingimento, comUnidade, formatarValor, reais, t
 import type { ComissoesPorColaborador } from "./apuracao-store.js";
 import type { ParticipanteMeta } from "./metas-store.js";
 import { alvoComFerias } from "./ferias.js";
-import { faixasPorValor, indicadorDoTipo, type DadosTipoMeta, type RegraPremio } from "./tipos-meta.js";
+import { faixasPorValor, indicadorDoTipo, reduzAlvoEmFerias, reduzPremioEmFerias, type DadosTipoMeta, type RegraPremio } from "./tipos-meta.js";
 
 /** O que o Período tem de um Colaborador, somado em todas as Lojas. */
 export interface DadosColaborador {
@@ -105,7 +105,7 @@ export function apurarParticipante(tipo: TipoApurado, participante: Participante
   const { codigoColaborador, nome } = participante;
   const deFerias = ferias && ferias.dias > 0 && ferias.diasPeriodo > 0 ? ferias : undefined;
   // Na Meta de Avaliações o Prêmio é o Saldo: reduzir o Prêmio é começar com um valor inicial menor.
-  const reduzAlvo = tipo.emFerias === "alvo" || (tipo.emFerias === "premio" && tipo.indicador === "avaliacoes");
+  const reduzAlvo = reduzAlvoEmFerias(tipo.emFerias) || (reduzPremioEmFerias(tipo.emFerias) && tipo.indicador === "avaliacoes");
   const regraPropria = regraDoParticipante(tipo.regra, participante);
   const regraEfetiva = deFerias && reduzAlvo ? regraComFerias(regraPropria, indicador, deFerias) : regraPropria;
   const porValor = faixasPorValor(regraEfetiva);
@@ -143,7 +143,7 @@ export function apurarParticipante(tipo: TipoApurado, participante: Participante
   const atingida = tipo.semAlvo ? null : tipo.indicador === "avaliacoes" ? realizado > 0 : atingimento !== null && atingimento >= 100;
   // Nas Faixas pelo valor do Indicador, sem alcançar a primeira (ou sem vendas) não há Prêmio.
   const cheio = porValor ? (atingida ? premioDasFaixas(regraEfetiva, indicador, realizado) : 0) : premio(regraEfetiva, atingimento, atingida, realizado, dados);
-  const reduzPremio = deFerias && tipo.emFerias === "premio" && !reduzAlvo;
+  const reduzPremio = deFerias && reduzPremioEmFerias(tipo.emFerias) && tipo.indicador !== "avaliacoes";
   const premioCentavos = reduzPremio ? Math.round((cheio * Math.max(0, deFerias.diasPeriodo - deFerias.dias)) / deFerias.diasPeriodo) : cheio;
   const premioDescricao = regraEfetiva.tipo === "descritivo" && atingida === true ? regraEfetiva.descricao : undefined;
   return {
