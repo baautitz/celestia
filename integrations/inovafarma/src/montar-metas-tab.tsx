@@ -411,148 +411,117 @@ function MetaDoPeriodo({
   meta,
   colaboradores,
   somenteLeitura,
-  edicoes,
+  estado,
   editar,
   atualizar,
 }: {
   meta: MetaVista;
   colaboradores: Colaborador[];
   somenteLeitura: boolean;
-  edicoes: Record<number, Edicao> | undefined;
-  editar: (codigo: number, edicao: Edicao) => void;
+  estado: VisaoProps["estado"];
+  editar: VisaoProps["editar"];
   atualizar: (meta: MetaVista) => void;
 }) {
-  const { windows } = useUi();
-  const temPremio = meta.tipo.regra.tipo !== "saldo";
-  const alterarPremio = async (c: Colaborador) => {
-    const participante = meta.participantes.find(
-      (p) => p.codigoColaborador === c.codigoColaborador,
-    );
-    if (!participante) return;
-    const r = await windows.open<MetaVista>({
-      surface: "dialog",
-      title: "Prêmio do Participante",
-      description: `${c.nome} · Meta "${meta.tipo.nome}". Começa com o Prêmio do Tipo de Meta.`,
-      content: () => (
-        <PremioParticipanteWindow meta={meta} participante={participante} />
-      ),
-    });
-    if (r.status === "confirmed") atualizar(r.value);
-  };
-  const indicador = indicadorDoTipo(meta.tipo);
-  const estado = (c: Colaborador) =>
-    participacao(meta, edicoes, c.codigoColaborador);
-  const salvo = (codigo: number) =>
-    meta.participantes.some((p) => p.codigoColaborador === codigo);
+  const alterarPremio = useAlterarPremio(atualizar);
+  const metas = useMemo(() => [meta], [meta]);
+  const participantes = useMemo(() => new Map(meta.participantes.map((p) => [p.codigoColaborador, p])), [meta]);
   // Os Colaboradores inativos só aparecem enquanto participam.
-  const linhas = colaboradores.filter(
-    (c) => c.ativo || salvo(c.codigoColaborador),
+  const linhas = useLinhas(
+    metas,
+    colaboradores.filter((c) => c.ativo || participantes.has(c.codigoColaborador)),
+    estado,
   );
-  const texto = (e: Edicao) =>
-    !e.participa
-      ? ""
-      : e.alvo === null
-        ? "Pendente"
-        : formatarValor(indicador, e.alvo);
 
-  const colunas: DataTableColumn<Colaborador>[] = [
-    {
-      key: "participa",
-      label: "Participa",
-      value: (c) => (estado(c).participa ? "Sim" : "Não"),
-      render: (c) => (
-        <Switch
-          checked={estado(c).participa}
-          disabled={somenteLeitura}
-          onCheckedChange={(on: boolean) =>
-            editar(c.codigoColaborador, { participa: on, alvo: estado(c).alvo })
-          }
-          aria-label={`${c.nome} participa da Meta ${meta.tipo.nome}`}
-        />
-      ),
-    },
-    {
-      key: "nome",
-      label: "Colaborador",
-      value: (c) => c.nome,
-      searchable: true,
-      sortable: true,
-      mobileRole: "primary",
-    },
-  ];
-  if (usaAlvo(meta.tipo))
-    colunas.push({
-      key: "alvo",
-      label: nomeDoAlvo(indicador),
-      value: (c) => texto(estado(c)),
-      render: (c) => {
-        const e = estado(c);
-        if (!e.participa) return null;
-        if (somenteLeitura)
-          return e.alvo === null ? (
-            <Badge variant="warning">Pendente</Badge>
-          ) : (
-            formatarValor(indicador, e.alvo)
+  const colunas = useMemo(() => {
+    const indicador = indicadorDoTipo(meta.tipo);
+    const participante = (l: LinhaTabela) => participantes.get(l.colaborador.codigoColaborador);
+    const cols: DataTableColumn<LinhaTabela>[] = [
+      {
+        key: "participa",
+        label: "Participa",
+        value: (l) => (estadoDaMeta(l, meta.id).participa ? "Sim" : "Não"),
+        render: (l) => {
+          const e = estadoDaMeta(l, meta.id);
+          return (
+            <Switch
+              checked={e.participa}
+              disabled={somenteLeitura}
+              onCheckedChange={(on: boolean) => editar(meta, l.colaborador.codigoColaborador, { participa: on, alvo: e.alvo })}
+              aria-label={`${l.colaborador.nome} participa da Meta ${meta.tipo.nome}`}
+            />
           );
-        return (
-          <AlvoInput
-            indicador={indicador}
-            valor={e.alvo}
-            onChange={(alvo) =>
-              editar(c.codigoColaborador, { participa: true, alvo })
-            }
-            label={`${rotuloAlvo(indicador)} de ${c.nome}`}
-          />
-        );
+        },
       },
-    });
+      {
+        key: "nome",
+        label: "Colaborador",
+        value: (l) => l.colaborador.nome,
+        searchable: true,
+        sortable: true,
+        mobileRole: "primary",
+      },
+    ];
+    if (usaAlvo(meta.tipo))
+      cols.push({
+        key: "alvo",
+        label: nomeDoAlvo(indicador),
+        value: (l) => textoParticipacao(meta, estadoDaMeta(l, meta.id)),
+        render: (l) => {
+          const e = estadoDaMeta(l, meta.id);
+          if (!e.participa) return null;
+          if (somenteLeitura) return e.alvo === null ? <Badge variant="warning">Pendente</Badge> : formatarValor(indicador, e.alvo);
+          return (
+            <AlvoInput
+              indicador={indicador}
+              valor={e.alvo}
+              onChange={(alvo) => editar(meta, l.colaborador.codigoColaborador, { participa: true, alvo })}
+              label={`${rotuloAlvo(indicador)} de ${l.colaborador.nome}`}
+            />
+          );
+        },
+      });
+    if (meta.tipo.regra.tipo !== "saldo")
+      cols.push({
+        key: "premio",
+        label: "Prêmio",
+        value: (l) => {
+          const p = participante(l);
+          return p ? resumoPremio(regraDoParticipante(meta.tipo.regra, p), indicador) : "";
+        },
+        render: (l) => {
+          const p = participante(l);
+          if (!p) return null;
+          return (
+            <Stack direction="row" gap="tight" align="center">
+              <PremioVisual tipo={{ ...meta.tipo, regra: regraDoParticipante(meta.tipo.regra, p), alvoPadrao: p.alvo }} />
+              {premioProprio(meta.tipo.regra, p) !== null && <Badge variant="secondary">Próprio</Badge>}
+            </Stack>
+          );
+        },
+      });
+    return cols;
+  }, [meta, participantes, somenteLeitura, editar]);
 
-  if (temPremio)
-    colunas.push({
-      key: "premio",
-      label: "Prêmio",
-      value: (c) => {
-        const p = meta.participantes.find(
-          (x) => x.codigoColaborador === c.codigoColaborador,
-        );
-        return p ? resumoPremio(regraDoParticipante(meta.tipo.regra, p), indicador) : "";
-      },
-      render: (c) => {
-        const p = meta.participantes.find(
-          (x) => x.codigoColaborador === c.codigoColaborador,
-        );
-        if (!p) return null;
-        const proprio = premioProprio(meta.tipo.regra, p) !== null;
-        return (
-          <Stack direction="row" gap="tight" align="center">
-            <PremioVisual tipo={{ ...meta.tipo, regra: regraDoParticipante(meta.tipo.regra, p), alvoPadrao: p.alvo }} />
-            {proprio && <Badge variant="secondary">Próprio</Badge>}
-          </Stack>
-        );
-      },
-    });
+  const acoes = useCallback(
+    (l: LinhaTabela) =>
+      !somenteLeitura && meta.tipo.regra.tipo !== "saldo" && participantes.has(l.colaborador.codigoColaborador) ? (
+        <Button size="icon" variant="outline" aria-label={`Alterar o Prêmio de ${l.colaborador.nome}`} onClick={() => void alterarPremio(meta, l.colaborador)}>
+          <Pencil />
+        </Button>
+      ) : null,
+    [somenteLeitura, meta, participantes, alterarPremio],
+  );
 
   return (
     <DataTable
       scroll="page"
       columns={colunas}
       rows={linhas}
-      getRowId={(c) => String(c.codigoColaborador)}
+      getRowId={idDaLinha}
       title="Participantes"
       emptyMessage="Nenhum Colaborador nesta Loja."
       search={{ placeholder: "Buscar Colaborador" }}
-      rowActions={(c) =>
-        !somenteLeitura && temPremio && salvo(c.codigoColaborador) ? (
-          <Button
-            size="icon"
-            variant="outline"
-            aria-label={`Alterar o Prêmio de ${c.nome}`}
-            onClick={() => void alterarPremio(c)}
-          >
-            <Pencil />
-          </Button>
-        ) : null
-      }
+      rowActions={acoes}
     />
   );
 }
@@ -800,6 +769,33 @@ function CelulaPremio({
   );
 }
 
+/** As linhas de Colaborador com a participação e o Prêmio pendente em cada Meta; quem não mudou mantém a mesma linha. */
+function useLinhas(metas: MetaVista[], colaboradores: Colaborador[], estado: VisaoProps["estado"], premio?: EdicaoPremioProps["premio"]): LinhaTabela[] {
+  // Reaproveita a linha anterior quando nenhuma participação dela mudou: o DataTable não a redesenha.
+  const cache = useRef(new Map<number, LinhaTabela>());
+  return colaboradores.map((c) => {
+    const antiga = cache.current.get(c.codigoColaborador);
+    const estados: Record<string, Edicao> = {};
+    const premios: Record<string, number | undefined> = {};
+    let igual = antiga !== undefined && antiga.colaborador === c;
+    for (const m of metas) {
+      premios[m.id] = premio?.(m, c.codigoColaborador);
+      if (antiga?.premios[m.id] !== premios[m.id]) igual = false;
+      const e = estado(m, c.codigoColaborador);
+      const guardada = antiga?.estados[m.id];
+      if (igual && guardada !== undefined && mesmaEdicao(guardada, e)) estados[m.id] = guardada;
+      else {
+        estados[m.id] = e;
+        igual = false;
+      }
+    }
+    if (igual && antiga && Object.keys(antiga.estados).length === metas.length) return antiga;
+    const nova = { colaborador: c, estados, premios };
+    cache.current.set(c.codigoColaborador, nova);
+    return nova;
+  });
+}
+
 /**
  * Visualização Tabela: uma linha por Colaborador; cada Meta mostra a Meta anterior, o Atingido, a Meta e o Prêmio.
  * Setas navegam pelas Novas metas. Colunas e linhas são estáveis: digitar redesenha só a linha editada.
@@ -843,29 +839,7 @@ function TabelaMontarMetas({
     return true;
   };
 
-  // Reaproveita a linha anterior quando nenhuma participação dela mudou: o DataTable não a redesenha.
-  const cache = useRef(new Map<number, LinhaTabela>());
-  const linhas = colaboradores.map((c) => {
-    const antiga = cache.current.get(c.codigoColaborador);
-    const estados: Record<string, Edicao> = {};
-    const premios: Record<string, number | undefined> = {};
-    let igual = antiga !== undefined && antiga.colaborador === c;
-    for (const m of metas) {
-      premios[m.id] = premio(m, c.codigoColaborador);
-      if (antiga?.premios[m.id] !== premios[m.id]) igual = false;
-      const e = estado(m, c.codigoColaborador);
-      const guardada = antiga?.estados[m.id];
-      if (igual && guardada !== undefined && mesmaEdicao(guardada, e)) estados[m.id] = guardada;
-      else {
-        estados[m.id] = e;
-        igual = false;
-      }
-    }
-    if (igual && antiga && Object.keys(antiga.estados).length === metas.length) return antiga;
-    const nova = { colaborador: c, estados, premios };
-    cache.current.set(c.codigoColaborador, nova);
-    return nova;
-  });
+  const linhas = useLinhas(metas, colaboradores, estado, premio);
 
   const colunas = useMemo(() => {
     const doAnterior = new Map((anterior?.metas ?? []).map((m) => [m.tipoId, new Map(m.participantes.map((p) => [p.codigoColaborador, p]))]));
@@ -983,7 +957,7 @@ function TabelaMontarMetas({
                 ]
               : []),
           ];
-          return <PairGrid pairs={2} rows={[anteriorLinha, atualLinha]} valueWidths={["13rem", "11rem"]} />;
+          return <PairGrid pairs={2} rows={[anteriorLinha, atualLinha]} valueWidths={["13rem", "11rem"]} skipOffscreen />;
         },
         // No papel, o que está na tela (inclusive o ainda não salvo) em texto, sem os campos.
         printValue: (l) => {
@@ -1046,37 +1020,38 @@ function TabelaMontarMetas({
 /** Visualização Por Colaborador: uma linha por Colaborador; expande para as Metas dele, com Participa e Alvo. */
 function PorColaboradorMontarMetas({ metas, colaboradores, somenteLeitura, estado, editar, loading, atualizar, premio, editarPremio }: VisaoProps & EdicaoPremioProps) {
   const alterarPremio = useAlterarPremio(atualizar);
-  const colunas: DataTableColumn<Colaborador>[] = [
-    { key: "nome", label: "Colaborador", value: (c) => c.nome, searchable: true, sortable: true, mobileRole: "primary" },
-    {
-      key: "metas",
-      label: "Participa de",
-      value: (c) => metas.filter((m) => estado(m, c.codigoColaborador).participa).length,
-      format: "number",
-      sortable: true,
-    },
-    {
-      key: "pendentes",
-      centered: true,
-      label: "Pendentes",
-      value: (c) => metas.filter((m) => usaAlvo(m.tipo) && estado(m, c.codigoColaborador).participa && estado(m, c.codigoColaborador).alvo === null).length,
-      render: (c) => {
-        const n = metas.filter((m) => usaAlvo(m.tipo) && estado(m, c.codigoColaborador).participa && estado(m, c.codigoColaborador).alvo === null).length;
-        return n ? <Badge variant="warning">{n}</Badge> : null;
+  const linhas = useLinhas(metas, colaboradores, estado, premio);
+  const colunas = useMemo<DataTableColumn<LinhaTabela>[]>(() => {
+    const pendentes = (l: LinhaTabela) =>
+      metas.filter((m) => {
+        const e = estadoDaMeta(l, m.id);
+        return usaAlvo(m.tipo) && e.participa && e.alvo === null;
+      }).length;
+    return [
+      { key: "nome", label: "Colaborador", value: (l) => l.colaborador.nome, searchable: true, sortable: true, mobileRole: "primary" },
+      {
+        key: "metas",
+        label: "Participa de",
+        value: (l) => metas.filter((m) => estadoDaMeta(l, m.id).participa).length,
+        format: "number",
+        sortable: true,
       },
-    },
-  ];
-  return (
-    <DataTable
-      scroll="page"
-      columns={colunas}
-      rows={colaboradores}
-      getRowId={(c) => String(c.codigoColaborador)}
-      loading={loading}
-      title="Colaboradores"
-      emptyMessage="Nenhum Colaborador nesta Loja."
-      search={{ placeholder: "Buscar Colaborador" }}
-      renderExpanded={(c) => (
+      {
+        key: "pendentes",
+        centered: true,
+        label: "Pendentes",
+        value: pendentes,
+        render: (l) => {
+          const n = pendentes(l);
+          return n ? <Badge variant="warning">{n}</Badge> : null;
+        },
+      },
+    ];
+  }, [metas]);
+  const metasDaLinha = useCallback(
+    (l: LinhaTabela) => {
+      const codigo = l.colaborador.codigoColaborador;
+      return (
         <DataTable
           scroll="page"
           columns={[
@@ -1085,13 +1060,13 @@ function PorColaboradorMontarMetas({ metas, colaboradores, somenteLeitura, estad
             {
               key: "participacao",
               label: "Participa · Alvo",
-              value: (m: MetaVista) => textoParticipacao(m, estado(m, c.codigoColaborador)),
+              value: (m: MetaVista) => textoParticipacao(m, estadoDaMeta(l, m.id)),
               render: (m: MetaVista) => (
                 <CelulaParticipacao
                   meta={m}
-                  colaborador={c}
-                  estado={estado(m, c.codigoColaborador)}
-                  editar={(e) => editar(m, c.codigoColaborador, e)}
+                  colaborador={l.colaborador}
+                  estado={estadoDaMeta(l, m.id)}
+                  editar={(e) => editar(m, codigo, e)}
                   somenteLeitura={somenteLeitura}
                 />
               ),
@@ -1099,14 +1074,14 @@ function PorColaboradorMontarMetas({ metas, colaboradores, somenteLeitura, estad
             {
               key: "premio",
               label: "Prêmio",
-              value: (m: MetaVista) => (m.tipo.regra.tipo === "saldo" ? "" : resumoPremio(regraAtual(m, c.codigoColaborador), indicadorDoTipo(m.tipo))),
+              value: (m: MetaVista) => (m.tipo.regra.tipo === "saldo" ? "" : resumoPremio(regraAtual(m, codigo), indicadorDoTipo(m.tipo))),
               render: (m: MetaVista) =>
                 m.tipo.regra.tipo === "saldo" ? null : (
                   <CelulaPremio
                     meta={m}
-                    colaborador={c}
-                    participa={estado(m, c.codigoColaborador).participa}
-                    pendente={premio(m, c.codigoColaborador)}
+                    colaborador={l.colaborador}
+                    participa={estadoDaMeta(l, m.id).participa}
+                    pendente={l.premios[m.id]}
                     somenteLeitura={somenteLeitura}
                     editar={editarPremio}
                     alterar={(mm, cc) => void alterarPremio(mm, cc)}
@@ -1119,7 +1094,21 @@ function PorColaboradorMontarMetas({ metas, colaboradores, somenteLeitura, estad
           getRowId={(m) => m.id}
           emptyMessage="Nenhuma Meta neste Período."
         />
-      )}
+      );
+    },
+    [metas, somenteLeitura, editar, editarPremio, alterarPremio],
+  );
+  return (
+    <DataTable
+      scroll="page"
+      columns={colunas}
+      rows={linhas}
+      getRowId={idDaLinha}
+      loading={loading}
+      title="Colaboradores"
+      emptyMessage="Nenhum Colaborador nesta Loja."
+      search={{ placeholder: "Buscar Colaborador" }}
+      renderExpanded={metasDaLinha}
     />
   );
 }
@@ -1334,7 +1323,9 @@ export function MontarMetas({
     });
     if (r.status === "confirmed") void carregar();
   };
-  const removerMeta = useRemoverMeta(periodo?.name ?? "", () => void carregar());
+  // Funções estáveis: as colunas da Tabela dependem delas, e recriá-las redesenharia todas as linhas a cada tecla.
+  const recarregar = useCallback(() => void carregar(), [carregar]);
+  const removerMeta = useRemoverMeta(periodo?.name ?? "", recarregar);
 
   if (periodos.length === 0)
     return (
@@ -1476,7 +1467,7 @@ export function MontarMetas({
           premio={premioDe}
           editarPremio={editarPremio}
           reordenar={(from, to) => void reordenarMetas(from, to)}
-          removerMeta={(m) => void removerMeta(m)}
+          removerMeta={removerMeta}
           impressao={impressao}
         />
       )}
@@ -1510,8 +1501,8 @@ export function MontarMetas({
               meta={m}
               colaboradores={colaboradores}
               somenteLeitura={montagem.somenteLeitura}
-              edicoes={edicoes[m.id]}
-              editar={(codigo, edicao) => editar(m, codigo, edicao)}
+              estado={estadoDe}
+              editar={editar}
               atualizar={atualizar}
             />
           )

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, UserPlus } from "lucide-react";
 import { avisarVinculoAlterado } from "./colaboradores-badge";
 import { sugerirUsername } from "./username-sugerido";
@@ -83,14 +83,22 @@ const mudou = (a: Valores, b: Valores) => a.usuarioId !== b.usuarioId || !mesmas
 const naoEncontrado = (c: CamposVinculo) => c.avisos.some((a) => a.tipo === "colaborador_nao_encontrado");
 
 /** A linha tem uma alteração ainda não gravada, que se pode desfazer. */
-const alterada = (c: Colaborador, edicoes: Record<number, Rascunho>) => {
-  const edicao = edicoes[c.codigoColaborador];
-  return edicao !== undefined && mudou(edicao, c);
-};
+const alterada = (c: Colaborador, edicao: Rascunho | undefined) => edicao !== undefined && mudou(edicao, c);
 
 /** A linha tem uma sugestão ainda não aceita nem editada: aparece preenchida, mas só entra no Salvar depois de aceita. */
-const sugestaoPendente = (c: Colaborador, edicoes: Record<number, Rascunho>) =>
-  !c.confirmado && !naoEncontrado(c) && edicoes[c.codigoColaborador] === undefined && c.sugestao !== null && (c.sugestao.usuarioId !== null || c.sugestao.lojas.length > 0);
+const sugestaoPendente = (c: Colaborador, edicao: Rascunho | undefined) =>
+  !c.confirmado && !naoEncontrado(c) && edicao === undefined && c.sugestao !== null && (c.sugestao.usuarioId !== null || c.sugestao.lojas.length > 0);
+
+/** Uma linha da tabela: o Colaborador com o que está em edição nele. Mantém a identidade enquanto nada muda nela. */
+interface Linha extends Colaborador {
+  original: Colaborador;
+  edicao: Rascunho | undefined;
+  falha: string | undefined;
+  salvando: boolean;
+}
+
+const idDaLinha = (l: Linha) => String(l.codigoColaborador);
+const linhaAlterada = (l: Linha) => alterada(l, l.edicao);
 
 function SeloSugestao() {
   return <Badge variant="info">Sugestão</Badge>;
@@ -288,7 +296,7 @@ export function ColaboradoresPage() {
 
   // As sugestões das linhas à vista, para aceitar de uma vez e conferir o resultado antes de salvar.
   const aceitaveis = useMemo(
-    () => colaboradores.filter((c) => (situacao === "todos" || c.ativo) && (filtroStatus === "todos" || c.confirmado === (filtroStatus === "confirmados")) && sugestaoPendente(c, edicoes)),
+    () => colaboradores.filter((c) => (situacao === "todos" || c.ativo) && (filtroStatus === "todos" || c.confirmado === (filtroStatus === "confirmados")) && sugestaoPendente(c, edicoes[c.codigoColaborador])),
     [colaboradores, edicoes, situacao, filtroStatus],
   );
   const descartarTudo = () => {
@@ -335,12 +343,12 @@ export function ColaboradoresPage() {
 
   const opcoes = useMemo(() => usuarios.map(paraOpcao), [usuarios]);
 
-  const columns = useMemo<DataTableColumn<Colaborador>[]>(() => {
+  const columns = useMemo<DataTableColumn<Linha>[]>(() => {
     const novoRascunho = novoRascunhoDe;
-    const valoresDe = (r: Colaborador): Rascunho => edicoes[r.codigoColaborador] ?? novoRascunho(r);
-    const editar = (r: Colaborador, alteracao: Partial<Valores>) => {
+    const valoresDe = (r: Linha): Rascunho => r.edicao ?? novoRascunho(r);
+    const editar = (r: Linha, alteracao: Partial<Valores>) => {
       // Uma linha em gravação não aceita edição: ao terminar, o rascunho seria descartado.
-      if (salvando.has(r.codigoColaborador)) return;
+      if (r.salvando) return;
       limparFalha(r.codigoColaborador);
       setEdicoes((atual) => ({ ...atual, [r.codigoColaborador]: { ...(atual[r.codigoColaborador] ?? novoRascunho(r)), ...alteracao } }));
     };
@@ -349,7 +357,7 @@ export function ColaboradoresPage() {
       limparFalha(r.codigoColaborador);
     };
     // O Usuário criado entra só como rascunho: o vínculo continua dependendo de confirmar a linha.
-    const criarUsuario = async (r: Colaborador) => {
+    const criarUsuario = async (r: Linha) => {
       try {
         // O mesmo cadastro da tela Usuários, oferecido pelo módulo IAM.
         const usuario = await usuariosIam.openCreate(windows, { fullname: r.nome, suggestUsername: sugerirUsername });
@@ -428,18 +436,18 @@ export function ColaboradoresPage() {
         render: (r) => (
           <Stack direction="row" wrap align="center" gap="field">
             <Badge variant={r.confirmado ? "success" : "warning"}>{r.confirmado ? "Confirmado" : "Pendente"}</Badge>
-            {sugestaoPendente(r, edicoes) && (
+            {sugestaoPendente(r, r.edicao) && (
               <Button type="button" variant="outline" size="default" aria-label={`Aceitar a sugestão de ${r.nome}`} onClick={() => editar(r, {})}>
                 Aceitar
               </Button>
             )}
-            {alterada(r, edicoes) && (
-              <Button type="button" variant="outline" size="default" aria-label={`Desfazer as alterações de ${r.nome}`} disabled={salvando.has(r.codigoColaborador)} onClick={() => desfazer(r)}>
+            {linhaAlterada(r) && (
+              <Button type="button" variant="outline" size="default" aria-label={`Desfazer as alterações de ${r.nome}`} disabled={r.salvando} onClick={() => desfazer(r)}>
                 Desfazer
               </Button>
             )}
-            {falhas[r.codigoColaborador] && (
-              <Badge variant="destructive" title={falhas[r.codigoColaborador]}>
+            {r.falha && (
+              <Badge variant="destructive" title={r.falha}>
                 Não salvo
               </Badge>
             )}
@@ -452,7 +460,7 @@ export function ColaboradoresPage() {
         ),
       },
     ];
-  }, [edicoes, falhas, limparFalha, descartarEdicao, lojas, opcoes, salvando, podeCriarUsuario, windows, feedback, usuariosIam]);
+  }, [limparFalha, descartarEdicao, lojas, opcoes, podeCriarUsuario, windows, feedback, usuariosIam]);
 
   useLeaveGuard(
     colaboradores.some((c) => {
@@ -462,12 +470,24 @@ export function ColaboradoresPage() {
     }),
   );
 
+  // Quem não mudou mantém a mesma linha: editar um Colaborador não redesenha os outros.
+  const linhasAnteriores = useRef(new Map<number, Linha>());
   const rows = useMemo(
     () =>
-      colaboradores.filter(
-        (c) => (situacao === "todos" || c.ativo || naoEncontrado(c)) && (filtroStatus === "todos" || c.confirmado === (filtroStatus === "confirmados")),
-      ),
-    [colaboradores, situacao, filtroStatus],
+      colaboradores
+        .filter((c) => (situacao === "todos" || c.ativo || naoEncontrado(c)) && (filtroStatus === "todos" || c.confirmado === (filtroStatus === "confirmados")))
+        .map((c) => {
+          const codigo = c.codigoColaborador;
+          const antiga = linhasAnteriores.current.get(codigo);
+          const edicao = edicoes[codigo];
+          const falha = falhas[codigo];
+          const emGravacao = salvando.has(codigo);
+          if (antiga?.original === c && antiga.edicao === edicao && antiga.falha === falha && antiga.salvando === emGravacao) return antiga;
+          const nova: Linha = { ...c, original: c, edicao, falha, salvando: emGravacao };
+          linhasAnteriores.current.set(codigo, nova);
+          return nova;
+        }),
+    [colaboradores, situacao, filtroStatus, edicoes, falhas, salvando],
   );
 
   if (error) {
@@ -536,14 +556,14 @@ export function ColaboradoresPage() {
         scroll="page"
         columns={columns}
         rows={rows}
-        getRowId={(r) => String(r.codigoColaborador)}
+        getRowId={idDaLinha}
         loading={loading}
         title="Colaboradores"
         search={{ placeholder: "Buscar por nome, código ou usuário..." }}
         emptyMessage="Nenhum Colaborador encontrado."
         striped
         bordered
-        highlightRow={(c) => alterada(c, edicoes)}
+        highlightRow={linhaAlterada}
       />
     </Stack>
   );
