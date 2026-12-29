@@ -62,7 +62,7 @@ function AvaliacoesDoColaboradorWindow({ periodoId, codigoColaborador, acesso }:
 }
 
 /** Olho que abre as Avaliações do Colaborador; só aparece para quem já pode lê-las. */
-export function OlhoAvaliacoes({ periodoId, codigoColaborador, nome, acesso, rotulo }: { periodoId: string; codigoColaborador: number; nome: string; acesso: AcessoAvaliacoes | null; rotulo?: string }) {
+export function OlhoAvaliacoes({ periodoId, codigoColaborador, nome, acesso }: { periodoId: string; codigoColaborador: number; nome: string; acesso: AcessoAvaliacoes | null }) {
   const { windows } = useUi();
   if (!acesso) return null;
   const abrir = (e: { stopPropagation: () => void }) => {
@@ -76,12 +76,7 @@ export function OlhoAvaliacoes({ periodoId, codigoColaborador, nome, acesso, rot
     });
   };
   const aria = `Ver as Avaliações de ${nome}`;
-  return rotulo ? (
-    <Button size="default" variant="outline" aria-label={aria} onClick={abrir}>
-      <Eye />
-      {rotulo}
-    </Button>
-  ) : (
+  return (
     <Button size="icon" variant="outline" aria-label={aria} onClick={abrir}>
       <Eye />
     </Button>
