@@ -38,7 +38,7 @@ celestia/
 ├── docs/         adr/, conventions/ (database, ui, permissions, plugins, testing), agents/, security-audit.md
 ├── scripts/      check-ui-boundaries.mjs (+ .test.mjs), check-plugin-boundaries.mjs (+ .test.ts), ast.mjs (parser AST compartilhado), lint-rules.test.ts, setup-git-hooks.mjs (prepare), test-db.mjs
 ├── tools/lint/   regras GritQL do Biome (no-double-assertion.grit)
-└── .githooks/    pre-commit (check:ui, check:plugins e lint do que está em stage) e pre-push (`pnpm check`)
+└── .githooks/    pre-commit (check:ui, check:plugins e lint do que está em stage) e pre-push (check:ui, check:plugins, lint, build e os testes ligados ao que mudou)
 ```
 
 ---
@@ -81,8 +81,8 @@ pnpm check:plugins     # Plugin boundary check (integrations import only @platfo
 - **Commits** are One-Line Conventional Commits: `<type>(<scope>): <short description in english>`, split by responsibility. Never commit unilaterally: present the plan (messages + files), get confirmation, then commit.
   - Exception: integration merges into `main`, and merges of the integration branch into ticket branches, are `--no-ff` merge commits with git's default message (see [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md)); they are not one-line Conventional Commits.
 
-- **Before every push**: the pre-push hook runs only `pnpm check`; the CI also runs `pnpm test:db` (Postgres), which the hook does not cover. If the change touches migrations, stores, schemas, or tests with hardcoded counts of them, run `pnpm test:db` before pushing. After pushing, check the CI with `gh run list --limit 3` and fix any failure the hook missed.
-- **Tests**: run the whole suite (`pnpm test`, and the pre-push hook) once, at the end. While working, run only the affected test file or flow. See [docs/conventions/testing.md](docs/conventions/testing.md).
+- **Before every push**: the pre-push hook is fast: boundaries, lint, build and only the tests related to what changed since `origin/main`. The CI runs the whole suite, `pnpm test:db` (Postgres) and E2E, which the hook does not cover. If the change touches migrations, stores, schemas, or tests with hardcoded counts of them, run `pnpm test:db` before pushing. After pushing, check the CI with `gh run list --limit 3` and fix any failure the hook missed.
+- **Tests**: the whole suite runs in the CI, after the push; do not run it by hand before pushing. While working, run only the affected test file or flow. See [docs/conventions/testing.md](docs/conventions/testing.md).
 
 ## Agent skills
 

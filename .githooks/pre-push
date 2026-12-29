@@ -1,4 +1,9 @@
 #!/bin/sh
-# Runs the unified guardrail (`pnpm check`: check:ui, check:plugins, lint, build and the whole test suite) before every push.
-# It is the one full-suite run of the workflow: do not run `pnpm test` by hand beforehand (docs/conventions/testing.md).
-exec pnpm check
+# Fast guardrail before every push: boundaries, lint, build and only the tests related to what is not on origin/main yet.
+# The whole suite (`pnpm check`, Postgres and E2E) runs in the CI after the push: check it with `gh run list --limit 3`.
+set -e
+pnpm check:ui
+pnpm check:plugins
+pnpm lint
+pnpm build
+pnpm exec vitest run --changed origin/main --passWithNoTests

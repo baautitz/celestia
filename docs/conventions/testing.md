@@ -2,9 +2,9 @@
 
 ## Quando rodar
 
-A suíte inteira (`pnpm test`, que o hook de pré-push também roda) fica para **o final**, uma vez. Durante o trabalho rode só o arquivo ou o fluxo afetado: `pnpm exec vitest run <arquivo>`. O Vitest limita os processos a 4 (`maxWorkers` em `vitest.config.ts`) para não saturar a CPU; sob carga, os testes de UI estouram o tempo.
+A suíte inteira (`pnpm test`) roda no CI, depois do push. Durante o trabalho rode só o arquivo ou o fluxo afetado: `pnpm exec vitest run <arquivo>`. O Vitest limita os processos a 4 (`maxWorkers` em `vitest.config.ts`) para não saturar a CPU; sob carga, os testes de UI estouram o tempo.
 
-O hook `.githooks/pre-push` roda `pnpm check` (`check:ui`, `check:plugins`, lint, build e a suíte inteira): esse push é a execução única da suíte do fluxo, então não rode `pnpm test` à mão antes dele nem repita o push. O hook `.githooks/pre-commit` só roda `check:ui`, `check:plugins` e o lint dos arquivos em stage, e só quando há `.ts`, `.tsx` ou `.mjs` em stage. Não há variável de ambiente para pular os hooks.
+O hook `.githooks/pre-push` é rápido: roda `check:ui`, `check:plugins`, lint, build e só os testes ligados ao que mudou desde `origin/main` (`vitest run --changed origin/main`). A suíte inteira roda no CI depois do push, então não rode `pnpm test` à mão antes dele e confira o resultado com `gh run list --limit 3`. O hook `.githooks/pre-commit` só roda `check:ui`, `check:plugins` e o lint dos arquivos em stage, e só quando há `.ts`, `.tsx` ou `.mjs` em stage. Não há variável de ambiente para pular os hooks.
 
 ## Componente (jsdom) — `pnpm test`
 
