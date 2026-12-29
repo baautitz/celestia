@@ -125,7 +125,7 @@ describe("Metas: Tipos de Meta", () => {
   it("lista os Tipos de Meta com a prévia do Prêmio", async () => {
     renderizar();
     await screen.findByRole("tab", { name: "Tipos de Meta" });
-    expect((await screen.findAllByText("CMV % até 30% paga R$ 100,00")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("até 30%")).length).toBeGreaterThan(0);
   });
 
   it("ao mudar o Alvo padrão, aplica aos Participantes escolhidos", async () => {

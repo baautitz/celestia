@@ -16,6 +16,7 @@ import { formatarValor, indicadorPorId } from "./indicadores";
 import { MinhasMetas } from "./minhas-metas-tab";
 import { MontarMetas, type LojaMetas } from "./montar-metas-tab";
 import type { Periodo } from "./periodos";
+import { PremioVisual } from "./premio-visual";
 import { EXIBICAO_LABEL, faixasPorValor, indicadorDoTipo } from "./tipos-meta";
 import { BASE, TipoMetaWindow, type TipoMetaComPremio, type TipoMetaSalvo } from "./tipo-meta-window";
 import { API } from "./inovafarma-api";
@@ -87,7 +88,7 @@ function TiposDeMeta() {
     { key: "nome", label: "Tipo de Meta", value: (t) => t.nome, searchable: true, sortable: true, mobileRole: "primary" },
     { key: "indicador", label: "Indicador", value: (t) => indicadorPorId(t.indicador).nome, searchable: true, sortable: true },
     { key: "exibicao", label: "Exibição", value: (t) => EXIBICAO_LABEL[t.exibicao] },
-    { key: "premio", label: "Prêmio", value: (t) => t.premio, searchable: true, cellClassName: "min-w-64 whitespace-normal" },
+    { key: "premio", label: "Prêmio", value: (t) => t.premio, render: (t) => <PremioVisual tipo={t} />, searchable: true, cellClassName: "min-w-64 whitespace-normal" },
     {
       key: "alvoPadrao",
       label: "Alvo padrão",

@@ -53,6 +53,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@platform/ui/components
 import { TrendTooltip } from "@platform/ui/components/trend";
 import { API, json } from "./inovafarma-api";
 import type { Periodo } from "./periodos";
+import { PremioVisual } from "./premio-visual";
 import { SeletorPeriodo, usePeriodoSelecionado } from "./periodo-selecionado";
 import { useLatestFetch } from "./use-latest-fetch";
 
@@ -101,7 +102,7 @@ const colunasMetas: DataTableColumn<MetaVista>[] = [
     value: (m) => indicadorPorId(m.tipo.indicador).nome,
     searchable: true,
   },
-  { key: "premio", label: "Prêmio", value: (m) => m.tipo.premio, cellClassName: "min-w-64 whitespace-normal" },
+  { key: "premio", label: "Prêmio", value: (m) => m.tipo.premio, render: (m) => <PremioVisual tipo={m.tipo} />, cellClassName: "min-w-64 whitespace-normal" },
   {
     key: "participantes",
     label: "Participantes",
@@ -524,7 +525,7 @@ function MetaDoPeriodo({
         const proprio = premioProprio(meta.tipo.regra, p) !== null;
         return (
           <Stack direction="row" gap="tight" align="center">
-            {resumoPremio(regraDoParticipante(meta.tipo.regra, p), indicador)}
+            <PremioVisual tipo={{ ...meta.tipo, regra: regraDoParticipante(meta.tipo.regra, p), alvoPadrao: p.alvo }} />
             {proprio && <Badge variant="secondary">Próprio</Badge>}
           </Stack>
         );
