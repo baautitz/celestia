@@ -403,6 +403,24 @@ describe("Metas: Montar Metas por Colaborador", () => {
     fireEvent.change(await screen.findByRole("textbox", { name: "Prêmio de ANA na Meta CMV" }), { target: { value: "R$ 150,00" } });
     await screen.findByRole("button", { name: "Salvar alterações (1)" });
   });
+
+  it.each(["by-colaborador", "table", "by-meta"])("na Meta de Avaliações, o valor inicial é editado como Prêmio (%s)", async (visao) => {
+    preferencias["inovafarma:montar-metas:view"] = visao;
+    const padrao = defined(apiFetch.getMockImplementation(), "the default apiFetch implementation");
+    const saldo = { ...metaCmv, tipo: { ...cmv, nome: "Entregas", indicador: "avaliacoes", tipoAvaliacaoId: "tav_1", regra: { tipo: "saldo" }, alvoPadrao: 50 } };
+    apiFetch.mockImplementation(async (url: string, init?: RequestInit) => (url.includes("/metas?periodoId=") ? { ...montagem, metas: [saldo] } : padrao(url, init)));
+    renderizar();
+    fireEvent.click(await screen.findByRole("tab", { name: "Montar Metas" }));
+    if (visao !== "table") fireEvent.click(defined((await screen.findAllByRole("button", { name: "Expandir linha" }))[0], "the expand button"));
+    const premio = await screen.findByRole("textbox", { name: visao === "by-meta" ? "Prêmio de ANA" : "Prêmio de ANA na Meta Entregas" });
+    if (visao === "by-colaborador") {
+      const celula = defined(premio.closest("td"), "the cell of the Prêmio");
+      const titulos = within(defined(celula.closest("table"), "the table")).getAllByRole("columnheader").map((h) => h.textContent);
+      expect(titulos[celula.cellIndex]).toContain("Prêmio");
+    }
+    fireEvent.change(premio, { target: { value: "R$ 70,00" } });
+    await screen.findByRole("button", { name: "Salvar alterações (1)" });
+  });
 });
 
 describe("Metas: Montar Metas", () => {

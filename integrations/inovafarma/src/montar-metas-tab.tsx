@@ -465,7 +465,7 @@ function MetaDoPeriodo({
     if (usaAlvo(meta.tipo))
       cols.push({
         key: "alvo",
-        label: nomeDoAlvo(indicador),
+        label: pagaSaldo(meta) ? "Prêmio" : nomeDoAlvo(indicador),
         value: (l) => textoParticipacao(meta, estadoDaMeta(l, meta.id)),
         render: (l) => {
           const e = estadoDaMeta(l, meta.id);
@@ -476,7 +476,7 @@ function MetaDoPeriodo({
               indicador={indicador}
               valor={e.alvo}
               onChange={(alvo) => editar(meta, l.colaborador.codigoColaborador, { participa: true, alvo })}
-              label={`${rotuloAlvo(indicador)} de ${l.colaborador.nome}`}
+              label={`${pagaSaldo(meta) ? "Prêmio" : rotuloAlvo(indicador)} de ${l.colaborador.nome}`}
             />
           );
         },
@@ -579,6 +579,17 @@ function PremioInput({ percentual, valor, onChange, label, disabled }: { percent
   );
 }
 
+/** Meta de Avaliações: o valor inicial é o Prêmio, do qual as Avaliações descontam; fica na coluna Prêmio, não como Alvo. */
+const pagaSaldo = (meta: MetaVista) => meta.tipo.regra.tipo === "saldo";
+
+/** O Prêmio de quem participa de uma Meta de Avaliações: o valor inicial, editável na célula. */
+function CelulaSaldo({ meta, colaborador, estado, editar, somenteLeitura }: { meta: MetaVista; colaborador: Colaborador; estado: Edicao; editar: (edicao: Edicao) => void; somenteLeitura: boolean }) {
+  const indicador = indicadorDoTipo(meta.tipo);
+  if (!estado.participa) return null;
+  if (somenteLeitura) return estado.alvo === null ? <Badge variant="warning">Pendente</Badge> : formatarValor(indicador, estado.alvo);
+  return <AlvoInput indicador={indicador} valor={estado.alvo} onChange={(alvo) => editar({ participa: true, alvo })} label={`Prêmio de ${colaborador.nome} na Meta ${meta.tipo.nome}`} />;
+}
+
 /** Participa e Alvo de um Colaborador numa Meta, editáveis na célula: digitar o Alvo já liga o Participa. */
 function CelulaParticipacao({
   meta,
@@ -594,7 +605,7 @@ function CelulaParticipacao({
   somenteLeitura: boolean;
 }) {
   const indicador = indicadorDoTipo(meta.tipo);
-  const comAlvo = usaAlvo(meta.tipo);
+  const comAlvo = usaAlvo(meta.tipo) && !pagaSaldo(meta);
   const salvo = participacao(meta, undefined, colaborador.codigoColaborador);
   if (somenteLeitura)
     return !estado.participa ? (
@@ -865,7 +876,7 @@ function TabelaMontarMetas({
       const indicador = indicadorDoTipo(meta.tipo);
       const avaliacoes = meta.tipo.indicador === "avaliacoes";
       const antes = (l: LinhaTabela) => doAnterior.get(meta.tipoId)?.get(l.colaborador.codigoColaborador);
-      const nomeMeta = avaliacoes ? "Valor inicial" : indicador.direcao === "menor" ? "Limite" : "Meta";
+      const nomeMeta = avaliacoes ? "Prêmio" : indicador.direcao === "menor" ? "Limite" : "Meta";
       // R$ chegam em centavos; o DataTable formata em reais.
       const formato = indicador.unidade === "reais" ? "currency" : indicador.unidade === "percentual" ? "percent" : "number";
       const emExibicao = (v: number) => (indicador.unidade === "reais" ? v / 100 : v);
@@ -928,7 +939,7 @@ function TabelaMontarMetas({
           ];
           const atualLinha = [
             {
-              label: !usaAlvo(meta.tipo) ? "Participa" : nomeMeta,
+              label: avaliacoes || !usaAlvo(meta.tipo) ? "Participa" : nomeMeta,
               value: (
                 <CelulaParticipacao
                   meta={meta}
@@ -939,6 +950,14 @@ function TabelaMontarMetas({
                 />
               ),
             },
+            ...(avaliacoes && estadoMeta.participa
+              ? [
+                  {
+                    label: "Prêmio",
+                    value: <CelulaSaldo meta={meta} colaborador={l.colaborador} estado={estadoMeta} editar={(e) => editar(meta, l.colaborador.codigoColaborador, e)} somenteLeitura={somenteLeitura} />,
+                  },
+                ]
+              : []),
             ...(temPremio && estadoMeta.participa
               ? [
                   {
@@ -1061,7 +1080,7 @@ function PorColaboradorMontarMetas({ metas, colaboradores, somenteLeitura, estad
             {
               key: "participacao",
               label: "Participa · Alvo",
-              value: (m: MetaVista) => textoParticipacao(m, estadoDaMeta(l, m.id)),
+              value: (m: MetaVista) => (pagaSaldo(m) ? (estadoDaMeta(l, m.id).participa ? "Participa" : "") : textoParticipacao(m, estadoDaMeta(l, m.id))),
               render: (m: MetaVista) => (
                 <CelulaParticipacao
                   meta={m}
@@ -1075,9 +1094,11 @@ function PorColaboradorMontarMetas({ metas, colaboradores, somenteLeitura, estad
             {
               key: "premio",
               label: "Prêmio",
-              value: (m: MetaVista) => (m.tipo.regra.tipo === "saldo" ? "" : resumoPremio(regraAtual(m, codigo), indicadorDoTipo(m.tipo))),
+              value: (m: MetaVista) => (pagaSaldo(m) ? textoParticipacao(m, estadoDaMeta(l, m.id)) : resumoPremio(regraAtual(m, codigo), indicadorDoTipo(m.tipo))),
               render: (m: MetaVista) =>
-                m.tipo.regra.tipo === "saldo" ? null : (
+                pagaSaldo(m) ? (
+                  <CelulaSaldo meta={m} colaborador={l.colaborador} estado={estadoDaMeta(l, m.id)} editar={(e) => editar(m, codigo, e)} somenteLeitura={somenteLeitura} />
+                ) : (
                   <CelulaPremio
                     meta={m}
                     colaborador={l.colaborador}
