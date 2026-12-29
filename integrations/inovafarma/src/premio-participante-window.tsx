@@ -1,30 +1,38 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@platform/ui/components/button";
 import { Input } from "@platform/ui/components/input";
 import { Label } from "@platform/ui/components/label";
-import { Stack, Text } from "@platform/ui/components/layout";
+import { Grid, Stack, Text } from "@platform/ui/components/layout";
 import { MoneyInput } from "@platform/ui/components/money-input";
 import { useUi } from "@platform/ui/imperative/provider";
 import { WindowActions, WindowCancelButton, useWindow } from "@platform/ui/imperative/use-window";
 import { apiFetch } from "@platform/ui/lib/api";
 import { AlvoInput } from "./alvo-input";
 import { premioProprio, regraDoParticipante } from "./apuracao";
-import { porcentagem, reais } from "./indicadores";
+import { formatarValor, porcentagem, reais, type Indicador } from "./indicadores";
 import type { ParticipanteMeta } from "./metas-store";
-import { descreverPremio, faixasPorValor, indicadorDoTipo, nomeFaixaPorValor, problemaNasFaixas, type RegraPremio, type TipoMeta } from "./tipos-meta";
+import { faixasPorValor, indicadorDoTipo, nomeFaixaPorValor, problemaNasFaixas, type RegraPremio, type TipoMeta } from "./tipos-meta";
 import { API } from "./inovafarma-api";
 
+/** Cada Faixa em poucas palavras, com o ponto em que começa (ex.: "50 → R$ 50,00", "até 1 → R$ 20,00", "100% → R$ 100,00"); vazio nas outras regras. */
+export function resumoFaixas(regra: RegraPremio, indicador: Indicador): string[] {
+  if (regra.tipo !== "faixas" && regra.tipo !== "faixasPercentuais") return [];
+  const ponto = (v: number) => (faixasPorValor(regra) ? `${indicador.direcao === "menor" ? "até " : ""}${formatarValor(indicador, v)}` : porcentagem(v));
+  return regra.tipo === "faixas"
+    ? regra.faixas.map((f) => `${ponto(f.atingimento)} → ${reais(f.valorCentavos)}`)
+    : regra.faixas.map((f) => `${ponto(f.atingimento)} → ${reais(Math.round((regra.valorCentavos * f.percentual) / 100))}`);
+}
+
 /** O Prêmio em poucas palavras, para a coluna dos Participantes. */
-export function resumoPremio(regra: RegraPremio): string {
+export function resumoPremio(regra: RegraPremio, indicador: Indicador): string {
   switch (regra.tipo) {
     case "fixo":
       return reais(regra.valorCentavos);
     case "proporcional":
       return `${reais(regra.valorCentavos)} a 100%`;
     case "faixas":
-      return regra.faixas.map((f) => reais(f.valorCentavos)).join(" / ");
     case "faixasPercentuais":
-      return `${regra.faixas.map((f) => porcentagem(f.percentual)).join(" / ")} de ${reais(regra.valorCentavos)}`;
+      return resumoFaixas(regra, indicador).join(" · ");
     case "percentual":
       return porcentagem(regra.percentual);
     case "descritivo":
@@ -80,13 +88,23 @@ export function PremioParticipanteWindow<M extends MetaDoPremio>({ meta, partici
     if (regra.tipo === "faixas") setRegra({ ...regra, faixas: regra.faixas.map(novo) });
     if (regra.tipo === "faixasPercentuais") setRegra({ ...regra, faixas: regra.faixas.map(novo) });
   };
-  const pontoCampo = (i: number, ponto: number) =>
-    porValor && (
-      <>
-        <Label>{`Faixa ${i + 1}: ${indicador.direcao === "menor" ? "até" : "a partir de"}`}</Label>
-        <AlvoInput indicador={indicador} valor={ponto < 0 ? null : ponto} onChange={(v) => mudarPonto(i, v)} label={`${nomeFaixaPorValor(indicador)} da Faixa ${i + 1}`} />
-      </>
-    );
+  /** A Faixa numa linha: onde começa à esquerda e o que paga à direita. */
+  const faixaCampo = (i: number, ponto: number, rotuloPaga: string, paga: ReactNode) => (
+    <Grid key={i} columns={2} gap="field">
+      <Stack gap="field">
+        <Label>{`Faixa ${i + 1}: ${indicador.direcao === "menor" && porValor ? "até" : "a partir de"}`}</Label>
+        {porValor ? (
+          <AlvoInput indicador={indicador} valor={ponto < 0 ? null : ponto} onChange={(v) => mudarPonto(i, v)} label={`${nomeFaixaPorValor(indicador)} da Faixa ${i + 1}`} />
+        ) : (
+          <Input readOnly tabIndex={-1} value={`${porcentagem(ponto)} atingido`} aria-label={`% Atingido da Faixa ${i + 1}`} />
+        )}
+      </Stack>
+      <Stack gap="field">
+        <Label>{rotuloPaga}</Label>
+        {paga}
+      </Stack>
+    </Grid>
+  );
   const [enviando, setEnviando] = useState(false);
 
   const gravar = async (premio: RegraPremio | null) => {
@@ -117,22 +135,24 @@ export function PremioParticipanteWindow<M extends MetaDoPremio>({ meta, partici
           </Stack>
         )}
         {regra.tipo === "faixas" &&
-          regra.faixas.map((f, i) => (
-            <Stack key={i} gap="field">
-              {pontoCampo(i, f.atingimento)}
-              <Label>{porValor ? "Prêmio" : `Faixa ${i + 1}: a partir de ${porcentagem(f.atingimento)} atingido`}</Label>
+          regra.faixas.map((f, i) =>
+            faixaCampo(
+              i,
+              f.atingimento,
+              "Prêmio",
               <MoneyInput
                 value={f.valorCentavos / 100}
                 onValueChange={(v) => setRegra({ ...regra, faixas: regra.faixas.map((x, j) => (j === i ? { ...x, valorCentavos: centavos(v) } : x)) })}
                 aria-label={`Prêmio da Faixa ${i + 1}`}
-              />
-            </Stack>
-          ))}
+              />,
+            ),
+          )}
         {regra.tipo === "faixasPercentuais" &&
-          regra.faixas.map((f, i) => (
-            <Stack key={i} gap="field">
-              {pontoCampo(i, f.atingimento)}
-              <Label>{porValor ? "% do Prêmio" : `Faixa ${i + 1}: a partir de ${porcentagem(f.atingimento)} atingido (% do Prêmio)`}</Label>
+          regra.faixas.map((f, i) =>
+            faixaCampo(
+              i,
+              f.atingimento,
+              "% do Prêmio",
               <Input
                 inputMode="decimal"
                 value={percentuaisFaixas[i] ?? ""}
@@ -142,9 +162,9 @@ export function PremioParticipanteWindow<M extends MetaDoPremio>({ meta, partici
                   const n = Number(e.target.value.replace(",", "."));
                   if (Number.isFinite(n) && n > 0) setRegra({ ...regra, faixas: regra.faixas.map((x, j) => (j === i ? { ...x, percentual: n } : x)) });
                 }}
-              />
-            </Stack>
-          ))}
+              />,
+            ),
+          )}
         {regra.tipo === "percentual" && (
           <Stack gap="field">
             <Label>Percentual (%)</Label>
@@ -174,9 +194,11 @@ export function PremioParticipanteWindow<M extends MetaDoPremio>({ meta, partici
             />
           </Stack>
         )}
-        <Text variant="small" tone="muted">
-          {problema ?? descreverPremio({ ...meta.tipo, regra })}
-        </Text>
+        {problema && (
+          <Text variant="small" tone="destructive" role="alert">
+            {problema}
+          </Text>
+        )}
       </Stack>
       <WindowActions>
         {proprio && (

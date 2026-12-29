@@ -34,11 +34,12 @@ import { apiFetch } from "@platform/ui/lib/api";
 import { AlvoInput, rotuloAlvo } from "./alvo-input";
 import { DefinirAlvoWindow } from "./alvo-padrao-window";
 import { formatarValor, indicadorPorId, nomeDoAlvo, type IndicadorId } from "./indicadores";
-import { descreverPremio, indicadorDoTipo } from "./tipos-meta";
+import { indicadorDoTipo } from "./tipos-meta";
 import { premioProprio, regraDoParticipante } from "./apuracao";
 import {
   PremioParticipanteWindow,
   maximoPremio,
+  resumoFaixas,
   resumoPremio,
 } from "./premio-participante-window";
 import type { Meta } from "./metas-store";
@@ -513,7 +514,7 @@ function MetaDoPeriodo({
         const p = meta.participantes.find(
           (x) => x.codigoColaborador === c.codigoColaborador,
         );
-        return p ? resumoPremio(regraDoParticipante(meta.tipo.regra, p)) : "";
+        return p ? resumoPremio(regraDoParticipante(meta.tipo.regra, p), indicador) : "";
       },
       render: (c) => {
         const p = meta.participantes.find(
@@ -523,7 +524,7 @@ function MetaDoPeriodo({
         const proprio = premioProprio(meta.tipo.regra, p) !== null;
         return (
           <Stack direction="row" gap="tight" align="center">
-            {resumoPremio(regraDoParticipante(meta.tipo.regra, p))}
+            {resumoPremio(regraDoParticipante(meta.tipo.regra, p), indicador)}
             {proprio && <Badge variant="secondary">Próprio</Badge>}
           </Stack>
         );
@@ -730,9 +731,6 @@ const estadoDaMeta = (linha: { estados: Record<string, Edicao> }, metaId: string
 
 const mesmaEdicao = (a: Edicao | undefined, b: Edicao) => a !== undefined && a.participa === b.participa && a.alvo === b.alvo;
 
-/** Prêmio curto, que cabe na largura fixa da célula: as Faixas mostram só o máximo; o detalhe fica no tooltip. */
-const premioNaCelula = (r: RegraPremio): string => (r.tipo === "faixas" || r.tipo === "faixasPercentuais" ? `até ${maximoPremio(r)}` : resumoPremio(r));
-
 /** Prêmio do Participante na própria célula: o valor editável (Faixas em R$ pelo lápis) e o selo do Prêmio próprio. */
 function CelulaPremio({
   meta,
@@ -756,14 +754,27 @@ function CelulaPremio({
   const regra = regraAtual(meta, colaborador.codigoColaborador);
   const proprio = p !== undefined && premioProprio(meta.tipo.regra, p) !== null;
   const valor = valorDoPremio(regra);
+  const indicador = indicadorDoTipo(meta.tipo);
+  const faixas = resumoFaixas(regra, indicador);
   if (!participa) return null;
   if (somenteLeitura || valor === null)
     return (
       <Stack direction="row" gap="tight" align="center">
-        <Tooltip>
-          <TooltipTrigger render={<Text variant="small" truncate />}>{premioNaCelula(regra)}</TooltipTrigger>
-          <TooltipContent>{descreverPremio({ ...meta.tipo, regra })}</TooltipContent>
-        </Tooltip>
+        {faixas.length > 0 ? (
+          <Stack gap="none">
+            {faixas.map((f) => (
+              <Text key={f} variant="small">
+                {f}
+              </Text>
+            ))}
+          </Stack>
+        ) : (
+          // O Prêmio descritivo pode ser longo: o texto inteiro fica no tooltip.
+          <Tooltip>
+            <TooltipTrigger render={<Text variant="small" truncate />}>{resumoPremio(regra, indicador)}</TooltipTrigger>
+            <TooltipContent>{resumoPremio(regra, indicador)}</TooltipContent>
+          </Tooltip>
+        )}
         {proprio && <Badge variant="secondary">Próprio</Badge>}
         {!somenteLeitura && p && (
           <Button size="icon" variant="outline" aria-label={`Alterar o Prêmio de ${colaborador.nome} na Meta ${meta.tipo.nome}`} onClick={() => alterar(meta, colaborador)}>
@@ -787,7 +798,7 @@ function CelulaPremio({
 }
 
 /**
- * Visualização Tabela: uma linha por Colaborador; cada Meta mostra a Meta anterior, o Atingido, a Nova meta e o Prêmio.
+ * Visualização Tabela: uma linha por Colaborador; cada Meta mostra a Meta anterior, o Atingido, a Meta e o Prêmio.
  * Setas navegam pelas Novas metas. Colunas e linhas são estáveis: digitar redesenha só a linha editada.
  */
 function TabelaMontarMetas({
@@ -876,6 +887,7 @@ function TabelaMontarMetas({
       const indicador = indicadorDoTipo(meta.tipo);
       const avaliacoes = meta.tipo.indicador === "avaliacoes";
       const antes = (l: LinhaTabela) => doAnterior.get(meta.tipoId)?.get(l.colaborador.codigoColaborador);
+      const nomeMeta = avaliacoes ? "Valor inicial" : indicador.direcao === "menor" ? "Limite" : "Meta";
       // R$ chegam em centavos; o DataTable formata em reais.
       const formato = indicador.unidade === "reais" ? "currency" : indicador.unidade === "percentual" ? "percent" : "number";
       const emExibicao = (v: number) => (indicador.unidade === "reais" ? v / 100 : v);
@@ -918,7 +930,7 @@ function TabelaMontarMetas({
           const atingido = atingidoTexto ?? "–";
           const anteriorLinha = [
             ...(usaAlvo(meta.tipo)
-              ? [{ label: avaliacoes ? "Valor inicial anterior" : "Meta anterior", value: a?.alvo === null || a?.alvo === undefined ? "–" : formatarValor(indicador, a.alvo) }]
+              ? [{ label: `${nomeMeta} anterior`, value: a?.alvo === null || a?.alvo === undefined ? "–" : formatarValor(indicador, a.alvo) }]
               : []),
             {
               label: avaliacoes ? "Saldo anterior" : "Atingido",
@@ -927,7 +939,7 @@ function TabelaMontarMetas({
                 a && a.alvo !== null && atingidoTexto ? (
                   <TrendTooltip
                     title={indicador.nome}
-                    trend={{ current: emExibicao(a.realizado), previous: emExibicao(a.alvo), label: "Meta anterior", format: formato, favorable: indicador.direcao === "menor" ? "down" : "up" }}
+                    trend={{ current: emExibicao(a.realizado), previous: emExibicao(a.alvo), label: `${nomeMeta} anterior`, format: formato, favorable: indicador.direcao === "menor" ? "down" : "up" }}
                   >
                     {atingidoTexto}
                   </TrendTooltip>
@@ -938,7 +950,7 @@ function TabelaMontarMetas({
           ];
           const atualLinha = [
             {
-              label: !usaAlvo(meta.tipo) ? "Participa" : avaliacoes ? "Novo valor inicial" : "Nova meta",
+              label: !usaAlvo(meta.tipo) ? "Participa" : nomeMeta,
               value: (
                 <CelulaParticipacao
                   meta={meta}
@@ -982,14 +994,14 @@ function TabelaMontarMetas({
           const campo = (v: string) => <Input readOnly tabIndex={-1} value={v} />;
           const anteriorLinha = [
             ...(usaAlvo(meta.tipo)
-              ? [{ label: avaliacoes ? "Valor inicial anterior" : "Meta anterior", value: campo(a?.alvo === null || a?.alvo === undefined ? "–" : formatarValor(indicador, a.alvo)) }]
+              ? [{ label: `${nomeMeta} anterior`, value: campo(a?.alvo === null || a?.alvo === undefined ? "–" : formatarValor(indicador, a.alvo)) }]
               : []),
             { label: avaliacoes ? "Saldo anterior" : "Atingido", value: campo(a ? formatarValor(indicador, a.realizado) : "–") },
           ];
           // Na impressão, o Prêmio de um Tipo que não o mostra ao Colaborador sai só se o gestor pediu.
           const imprimePremio = temPremio && e.participa && (!soPremioVisivel || meta.tipo.mostrarPremio);
           const atualLinha = [
-            { label: avaliacoes ? "Valor inicial" : "Nova meta", value: campo(nova) },
+            { label: nomeMeta, value: campo(nova) },
             ...(imprimePremio ? [{ label: "Prêmio", value: campo(maximoPremio(regra)) }] : []),
           ];
           return <PairGrid pairs={2} rows={[anteriorLinha, atualLinha]} valueWidths={["7rem", "8rem"]} />;
@@ -1084,7 +1096,7 @@ function PorColaboradorMontarMetas({ metas, colaboradores, somenteLeitura, estad
             {
               key: "premio",
               label: "Prêmio",
-              value: (m: MetaVista) => (m.tipo.regra.tipo === "saldo" ? "" : resumoPremio(regraAtual(m, c.codigoColaborador))),
+              value: (m: MetaVista) => (m.tipo.regra.tipo === "saldo" ? "" : resumoPremio(regraAtual(m, c.codigoColaborador), indicadorDoTipo(m.tipo))),
               render: (m: MetaVista) =>
                 m.tipo.regra.tipo === "saldo" ? null : (
                   <CelulaPremio
@@ -1248,8 +1260,8 @@ export function MontarMetas({
         codigoColaborador: Number(codigo),
         nome: nomeDe(Number(codigo)),
         premio,
-        antes: `Prêmio ${resumoPremio(regraAtual(meta, Number(codigo)))}`,
-        depois: `Prêmio ${resumoPremio(premio ?? meta.tipo.regra)}`,
+        antes: `Prêmio ${resumoPremio(regraAtual(meta, Number(codigo)), indicadorDoTipo(meta.tipo))}`,
+        depois: `Prêmio ${resumoPremio(premio ?? meta.tipo.regra, indicadorDoTipo(meta.tipo))}`,
       };
     }),
   );
