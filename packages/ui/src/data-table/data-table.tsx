@@ -2309,7 +2309,7 @@ function PrintTable<TRow>({
         )}
         style={{ width: fit?.width, zoom: fit?.zoom ?? 1 }}
       >
-        <TableHeader className="static">
+        <TableHeader className="static text-xs">
           <GroupHeaderRow
             columns={columns}
             frozenKeys={frozenKeys}
@@ -2376,7 +2376,7 @@ function PrintTable<TRow>({
           })}
         {totals && rows.length > 0 && (
           // `table-row-group`: um `<tfoot>` comum se repete em toda folha; assim o total sai só depois da última linha.
-          <TableFooter className={cn(TOTALS_CLASS, "table-row-group")}>
+          <TableFooter className={cn(TOTALS_CLASS, "table-row-group text-xs")}>
             <TableRow className="break-inside-avoid">
               {columns.map((col, idx) => (
                 <TableCell

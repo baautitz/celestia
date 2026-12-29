@@ -64,6 +64,34 @@ interface TrendDetailProps {
 
 type TrendDetailSide = React.ComponentProps<typeof TooltipContent>["side"]
 
+/** Cartão claro do detalhe; não captura o mouse. */
+const detailClass =
+  "pointer-events-none grid min-w-40 items-start gap-1.5 border border-border/50 bg-background text-foreground shadow-xl **:data-[side]:hidden"
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <span className="flex justify-between gap-4">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="font-mono font-medium tabular-nums">{value}</span>
+    </span>
+  )
+}
+
+/** Tooltip com título e linhas de rótulo e valor, no mesmo estilo do `TrendTooltip`, quando não há uma variação a mostrar. */
+function DetailTooltip({ title, rows, children }: { title: string; rows: { label: string; value: string }[]; children: React.ReactElement }) {
+  return (
+    <Tooltip disableHoverablePopup>
+      <TooltipTrigger closeOnClick={false} render={children} />
+      <TooltipContent className={detailClass}>
+        <span className="font-medium">{title}</span>
+        {rows.map((r) => (
+          <DetailRow key={r.label} {...r} />
+        ))}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
 /**
  * Detalhe no estilo do `ChartTooltipContent`, sem a seta escura do primitivo. Não captura o mouse,
  * para ir de uma célula a outra sem o tooltip ficar no caminho.
@@ -72,16 +100,10 @@ function TrendDetail({ trend, title, side }: TrendDetailProps & { side?: TrendDe
   const described = describeTrend(trend)
   if (!described) return null
   return (
-    <TooltipContent side={side} className="pointer-events-none grid min-w-40 items-start gap-1.5 border border-border/50 bg-background text-foreground shadow-xl **:data-[side]:hidden">
+    <TooltipContent side={side} className={detailClass}>
       <span className="font-medium">{title}</span>
-      <span className="flex justify-between gap-4">
-        <span className="text-muted-foreground">Atual</span>
-        <span className="font-mono font-medium tabular-nums">{formatFull(trend.current, trend.format)}</span>
-      </span>
-      <span className="flex justify-between gap-4">
-        <span className="text-muted-foreground">{trend.label}</span>
-        <span className="font-mono font-medium tabular-nums">{formatFull(trend.previous, trend.format)}</span>
-      </span>
+      <DetailRow label="Atual" value={formatFull(trend.current, trend.format)} />
+      <DetailRow label={trend.label} value={formatFull(trend.previous, trend.format)} />
       <span className={cn("font-medium", described.tone)}>{described.text}</span>
     </TooltipContent>
   )
@@ -144,4 +166,4 @@ function TrendLine({ trend, showPrevious, ...props }: { trend: Trend; showPrevio
   )
 }
 
-export { TrendLine, TrendTooltip, SharedTrendTooltip, TrendTooltipTrigger, useTrendTooltipHandle }
+export { DetailTooltip, TrendLine, TrendTooltip, SharedTrendTooltip, TrendTooltipTrigger, useTrendTooltipHandle }
