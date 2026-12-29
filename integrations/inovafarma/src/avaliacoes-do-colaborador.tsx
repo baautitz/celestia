@@ -41,10 +41,10 @@ function AvaliacoesDoColaboradorWindow({ periodoId, codigoColaborador, tipoAvali
   const colunas: DataTableColumn<AvaliacaoLida>[] = [
     { key: "data", label: "Data", value: (a) => a.criadoEm, format: "date", sortable: true },
     { key: "loja", label: "Loja", value: (a) => `Loja ${a.codigoLoja}` },
-    { key: "tipo", label: "Tipo", value: (a) => a.tipo },
+    { key: "tipo", label: "Tipo", value: (a) => a.tipo, cellClassName: "whitespace-normal" },
     { key: "descricao", label: "Descrição", value: (a) => a.descricao, cellClassName: "min-w-64 whitespace-normal", mobileRole: "primary" },
     { key: "valor", label: "Valor", value: (a) => a.valor, format: "currency", sortable: true },
-    ...(acesso === "gerenciar" ? [{ key: "lancadoPor", label: "Lançado por", value: (a: AvaliacaoLida) => a.lancadoPor ?? "" }] : []),
+    ...(acesso === "gerenciar" ? [{ key: "lancadoPor", label: "Lançado por", value: (a: AvaliacaoLida) => a.lancadoPor ?? "", cellClassName: "whitespace-normal" }] : []),
   ];
   return (
     <>
@@ -72,7 +72,7 @@ export function OlhoAvaliacoes({ periodoId, codigoColaborador, tipoAvaliacaoId, 
     e.stopPropagation();
     void windows.open({
       surface: "dialog",
-      size: "large",
+      size: "full",
       title: tipoAvaliacao ? `Avaliações · ${tipoAvaliacao}` : "Avaliações",
       description: `${nome} · descontadas do valor inicial da Meta de Avaliações.`,
       content: () => <AvaliacoesDoColaboradorWindow periodoId={periodoId} codigoColaborador={codigoColaborador} tipoAvaliacaoId={tipoAvaliacaoId} acesso={acesso} />,
