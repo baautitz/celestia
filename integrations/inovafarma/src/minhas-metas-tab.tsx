@@ -198,7 +198,7 @@ export function MinhasMetas({ periodos, lerAvaliacoes = false }: { periodos: Per
       </Stack>
       <DataTable
         scroll="page"
-        columns={visao === "table" ? colunasTabela(olho) : colunasLista}
+        columns={(visao === "table" ? colunasTabela(olho) : colunasLista).filter((c) => c.key !== PROJECAO.key || dados?.metas.some((m) => m.projecao))}
         rows={dados?.metas ?? []}
         getRowId={(m) => m.metaId}
         loading={carregando}

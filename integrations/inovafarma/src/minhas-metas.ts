@@ -51,7 +51,7 @@ export function minhaMeta(metaId: string, tipo: TipoApuracao, r: ResultadoPartic
       if (falta > 0 && tipo.indicador !== "avaliacoes") meta.falta = diferenca(indicador, falta);
     }
     const p = aberto && projetar(indicador, r.realizado, r.alvo, aberto.periodo, aberto.hoje);
-    if (p?.dica) meta.projecao = { valor: formatarValor(indicador, p.valor), atinge: p.atinge, dica: p.dica };
+    if (p) meta.projecao = { valor: formatarValor(indicador, p.valor), atinge: p.atinge, dica: p.dica };
   }
   if (tipo.lista) meta.lista = ordenarEntradas(tipo.lista.entradas).map(descreverEntrada);
   if (tipo.mostrarPremio && (tipo.exibicao !== "atingida" || r.atingida === true)) {

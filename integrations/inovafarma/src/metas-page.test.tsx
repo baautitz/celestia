@@ -464,14 +464,36 @@ describe("Metas: opções por Indicador", () => {
 });
 
 describe("Metas: Acompanhamento", () => {
-  it("mostra o resultado em palavras, o % Atingido e o Prêmio, filtrando pela Loja", async () => {
+  it("mostra o Alvo e o Realizado em colunas, o % Atingido e o Prêmio, filtrando pela Loja", async () => {
     renderizar();
     fireEvent.click(await screen.findByRole("tab", { name: "Acompanhamento" }));
     // Uma linha por Colaborador, já expandida com as Metas dele.
-    expect((await screen.findAllByText("CMV 25% · Meta: até 30% · ✓ 5 p.p. abaixo")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("25%")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("30%").length).toBeGreaterThan(0);
+    // Só números em colunas curtas; CMV não acumula, então não há Projeção.
+    expect(screen.queryByText(/5 p\.p\. abaixo/)).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: /Projeção/ })).toBeNull();
     expect(screen.getAllByText("120,0%").length).toBeGreaterThan(0);
     expect(apiFetch).toHaveBeenCalledWith("/api/m/inovafarma/metas/acompanhamento?periodoId=abril&visualizacao=geral");
     expect(screen.getAllByRole("button", { name: /Imprimir/ }).length).toBeGreaterThan(0);
+  });
+
+  it("no papel, as Metas de cada Colaborador saem formatadas e com a Situação no lugar da cor", async () => {
+    const print = vi.spyOn(window, "print").mockImplementation(() => {});
+    try {
+      renderizar();
+      fireEvent.click(await screen.findByRole("tab", { name: "Acompanhamento" }));
+      await screen.findAllByText("25%");
+      fireEvent.click(screen.getAllByRole("button", { name: /Imprimir/ })[0] as HTMLElement);
+      await waitFor(() => expect(print).toHaveBeenCalled());
+      const papel = within(document.querySelector('[data-slot="data-table-print"]') as HTMLElement);
+      expect(papel.getAllByText("25%").length).toBeGreaterThan(0);
+      expect(papel.getAllByText("30%").length).toBeGreaterThan(0);
+      expect(papel.getAllByText("Atingida").length).toBeGreaterThan(0);
+      expect(papel.getAllByText("R$ 100,00").length).toBeGreaterThan(0);
+    } finally {
+      print.mockRestore();
+    }
   });
 
   it("exibe prêmio descritivo no Acompanhamento e no Total de Prêmios", async () => {

@@ -14,21 +14,17 @@ describe("Projeção", () => {
     expect(p.dica).toContain("R$ 150,00 por dia nos 20 dias restantes");
   });
 
-  it("Indicador em % fica no valor de hoje e diz quanto precisa baixar", () => {
-    const p = defined(projetar(indicadorPorId("cmv"), 32, 30, periodo, "2026-10-10"), "the projection");
-    expect(p.valor).toBe(32);
-    expect(p.atinge).toBe(false);
-    expect(p.dica).toContain("Precisa baixar 2 p.p.");
+  it("não projeta onde só repetiria o Realizado: Indicador que não acumula e Período que já terminou", () => {
+    for (const id of ["cmv", "ticket-medio", "vendas-cadastro-percent", "avaliacoes", "pontualidade"] as const)
+      expect(projetar(indicadorPorId(id), 1, 2, periodo, "2026-10-10")).toBeNull();
+    const vendas = indicadorPorId("venda-liquida");
+    expect(projetar(vendas, 100_000, 50_000, { ...periodo, status: "closed" }, "2026-10-10")).toBeNull();
+    expect(projetar(vendas, 100_000, 50_000, periodo, "2026-11-05")).toBeNull();
   });
 
   it("Indicador de quantidade arredonda a projeção para inteiro", () => {
     // 7 de 30 dias, 100 un.: no ritmo, 428.57 -> 429 un.
     const p = defined(projetar(indicadorPorId("vendas-cadastro-qtd"), 100, 500, periodo, "2026-10-07"), "the projection");
     expect(p.valor).toBe(429);
-  });
-
-  it("Período fechado: a projeção é o resultado final; Avaliações não projetam", () => {
-    expect(projetar(indicadorPorId("venda-liquida"), 100_000, 50_000, { ...periodo, status: "closed" }, "2026-11-05")).toEqual({ valor: 100_000, atinge: true, dica: null });
-    expect(projetar(indicadorPorId("avaliacoes"), 100, 200, periodo, "2026-10-10")).toBeNull();
   });
 });

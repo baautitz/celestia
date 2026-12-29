@@ -4,7 +4,6 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@platform/ui/components/alert";
-import { Badge } from "@platform/ui/components/badge";
 import { Label } from "@platform/ui/components/label";
 import type { ReactElement, ReactNode } from "react";
 import {
@@ -30,7 +29,7 @@ import { TrendTooltip } from "@platform/ui/components/trend";
 import { useVisaoMetas, VisaoSelect } from "./metas-visualizacao";
 import { indicadorDoTipo } from "./tipos-meta";
 import { hojeLocal, projetar, type PeriodoDaProjecao } from "./projecao";
-import { PairGrid, Stack, Text } from "@platform/ui/components/layout";
+import { Stack, Text } from "@platform/ui/components/layout";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@platform/ui/components/tooltip";
 import { API } from "./inovafarma-api";
 import type { Periodo } from "./periodos";
@@ -100,15 +99,11 @@ const VISUALIZACAO_LABEL = { geral: "Geral", loja: "Loja" } as const;
 /** Olho das Avaliações na Meta de Avaliações; null quando o Usuário não pode lê-las. */
 type Olho = (l: LinhaAcompanhamento) => ReactNode;
 
-const comOlho = (olho: Olho | null, l: LinhaAcompanhamento, conteudo: ReactNode) =>
-  olho && l.tipo.indicador === "avaliacoes" ? (
-    <Stack direction="row" gap="tight" align="center">
-      {conteudo}
-      {olho(l)}
-    </Stack>
-  ) : (
-    conteudo
-  );
+const DICA_PROJECAO = "Onde termina o Período no ritmo atual. Passe o mouse no valor para ver o que falta para atingir o Alvo.";
+
+/** Só mostra a coluna Projeção se ela diz algo além do Realizado em alguma destas linhas. */
+const temProjecao = (linhas: LinhaAcompanhamento[], periodo: PeriodoDaProjecao | null) =>
+  periodo !== null && linhas.some((l) => projetar(indicadorDoTipo(l.tipo), l.realizado, l.alvo, periodo, hojeLocal()) !== null);
 
 /** Projeção até o fim do Período, com a dica no tooltip: verde se atinge o Alvo no ritmo atual. */
 function CelulaProjecao({ linha, periodo }: { linha: LinhaAcompanhamento; periodo: PeriodoDaProjecao | null }) {
@@ -117,81 +112,85 @@ function CelulaProjecao({ linha, periodo }: { linha: LinhaAcompanhamento; period
   const p = projetar(indicador, linha.realizado, linha.alvo, periodo, hojeLocal());
   if (!p) return null;
   const tone = p.atinge === null ? "default" : p.atinge ? "success" : "destructive";
-  // Período encerrado: a projeção é o resultado final, sem dica.
-  if (!p.dica)
-    return (
-      <Text variant="small" tone={tone}>
-        {formatarValor(indicador, p.valor)}
-      </Text>
-    );
   return (
     <Tooltip>
       <TooltipTrigger render={<Text variant="small" tone={tone} />}>
-        {formatarValor(indicador, p.valor)}
+        {numero(indicador, p.valor)}
       </TooltipTrigger>
       <TooltipContent>{p.dica}</TooltipContent>
     </Tooltip>
   );
 }
 
-const colunaProjecao = <T,>(key: string, linha: (r: T) => LinhaAcompanhamento | undefined, periodo: PeriodoDaProjecao | null, group?: string): DataTableColumn<T> => ({
-  key,
-  group,
-  label: "Projeção",
-  tooltip: "Onde termina o Período no ritmo atual. Passe o mouse para ver o que falta para atingir o Alvo.",
-  value: (r) => {
-    const l = linha(r);
-    const p = l && periodo ? projetar(indicadorDoTipo(l.tipo), l.realizado, l.alvo, periodo, hojeLocal()) : null;
-    return l && p ? formatarValor(indicadorDoTipo(l.tipo), p.valor) : "";
-  },
-  render: (r) => {
-    const l = linha(r);
-    return l ? <CelulaProjecao linha={l} periodo={periodo} /> : null;
-  },
-  nowrap: true,
-});
+/** Valor sem o "R$": o cabeçalho e as casas decimais já dizem que é dinheiro, e a coluna fica estreita. */
+const numero = (indicador: Indicador, n: number) => formatarValor(indicador, n).replace(/^R\$\s*/, "");
 
-/** As Metas de um Colaborador (ou os Participantes de uma Meta), na linha expandida. */
-const colunasDe = (olho: Olho | null, primeira: "meta" | "colaborador" = "meta", periodo: PeriodoDaProjecao | null = null): DataTableColumn<LinhaAcompanhamento>[] => [
-  primeira === "meta"
-    ? { key: "meta", label: "Meta", value: (l) => l.tipo.nome, sortable: true, nowrap: true, mobileRole: "primary" }
-    : { key: "colaborador", label: "Colaborador", value: (l) => l.nome, searchable: true, sortable: true, mobileRole: "primary" },
-  { key: "resultado", label: "Resultado", value: (l) => l.resultado, render: (l) => comOlho(olho, l, l.resultado) },
-  ...(periodo ? [colunaProjecao<LinhaAcompanhamento>("projecao", (l) => l, periodo)] : []),
-  {
-    key: "situacao",
-    centered: true,
-    label: "Situação",
-    value: (l) =>
-      l.atingida === null ? "" : l.atingida ? "Atingida" : "Não atingida",
-    render: (l) =>
-      l.atingida === null ? null : (
-        <Badge variant={l.atingida ? "default" : "outline"}>
-          {l.atingida ? "Atingida" : "Não atingida"}
-        </Badge>
-      ),
-  },
-  {
+const alvoTexto = (l: LinhaAcompanhamento) => (l.alvo !== null ? numero(indicadorDoTipo(l.tipo), l.alvo) : l.tipo.semAlvo ? "–" : "Pendente");
+
+function CelulaAlvo({ linha }: { linha: LinhaAcompanhamento }) {
+  return (
+    <Text variant="small" tone={linha.alvo === null ? "muted" : "default"}>
+      {alvoTexto(linha)}
+    </Text>
+  );
+}
+
+/** Verde se atingiu, vermelho se não; o tooltip compara com o Alvo. */
+function CelulaRealizado({ linha }: { linha: LinhaAcompanhamento }) {
+  const indicador = indicadorDoTipo(linha.tipo);
+  return (
+    <ComTendencia indicador={indicador} atual={linha.realizado} anterior={linha.alvo} rotulo="Meta">
+      <Text variant="small" tone={linha.atingida === null ? "default" : linha.atingida ? "success" : "destructive"}>
+        {numero(indicador, linha.realizado)}
+      </Text>
+    </ComTendencia>
+  );
+}
+
+/** Prêmio em negrito, com o Período anterior no tooltip. */
+function CelulaPremio({ linha }: { linha: LinhaAcompanhamento }) {
+  const indicador = indicadorDoTipo(linha.tipo);
+  const a = linha.anterior;
+  const premio = <Text variant="small" weight="semibold">{premioTexto(linha, linha.tipo.descritivo)}</Text>;
+  if (!a) return premio;
+  return (
+    <Tooltip>
+      <TooltipTrigger render={premio} />
+      <TooltipContent>
+        {`Período anterior: ${formatarValor(indicador, a.realizado)}${a.alvo === null ? "" : ` de ${formatarValor(indicador, a.alvo)}`} · Prêmio ${premioTexto(a, linha.tipo.descritivo)}`}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+const situacao = (l: LinhaAcompanhamento) => (l.atingida === null ? "" : l.atingida ? "Atingida" : "Não atingida");
+
+/** As Metas de um Colaborador (ou os Participantes de uma Meta), na linha expandida. `papel`: a cor vira a coluna Situação e os valores saem em texto. */
+function colunasDe(linhas: LinhaAcompanhamento[], primeira: "meta" | "colaborador", { olho = null, periodo = null, papel = false }: { olho?: Olho | null; periodo?: PeriodoDaProjecao | null; papel?: boolean }): DataTableColumn<LinhaAcompanhamento>[] {
+  const colunas: DataTableColumn<LinhaAcompanhamento>[] = [
+    primeira === "meta"
+      ? { key: "meta", label: "Meta", value: (l) => l.tipo.nome, sortable: true, nowrap: true, mobileRole: "primary" }
+      : { key: "colaborador", label: "Colaborador", value: (l) => l.nome, searchable: true, sortable: true, nowrap: true, mobileRole: "primary" },
+  ];
+  if (linhas.some((l) => !l.tipo.semAlvo)) colunas.push({ key: "alvo", label: "Alvo", centered: true, nowrap: true, value: alvoTexto, render: (l) => <CelulaAlvo linha={l} /> });
+  colunas.push({ key: "realizado", label: "Realizado", centered: true, nowrap: true, value: (l) => numero(indicadorDoTipo(l.tipo), l.realizado), render: (l) => <CelulaRealizado linha={l} /> });
+  if (!papel && temProjecao(linhas, periodo))
+    colunas.push({ key: "projecao", label: "Projeção", tooltip: DICA_PROJECAO, centered: true, nowrap: true, render: (l) => <CelulaProjecao linha={l} periodo={periodo} /> });
+  colunas.push({
     key: "atingimento",
     label: "% Atingido",
-    value: (l) =>
-      l.atingimento === null || !Number.isFinite(l.atingimento)
-        ? null
-        : l.atingimento,
+    centered: true,
+    // Com Alvo zero (ex.: nenhuma ocorrência) não há percentual que faça sentido.
+    value: (l) => (l.atingimento === null || l.alvo === 0 || !Number.isFinite(l.atingimento) ? null : l.atingimento),
     format: "percent",
     sortable: true,
-  },
-  {
-    key: "premio",
-    label: "Prêmio",
-    value: (l) => l.premioCentavos / 100,
-    format: "currency",
-    sortable: true,
-    render: (l) => premioTexto(l, l.tipo.descritivo),
-    printValue: (l) => premioTexto(l, l.tipo.descritivo),
-  },
-];
-const colunas = colunasDe(null);
+  });
+  if (papel) colunas.push({ key: "situacao", label: "Situação", centered: true, nowrap: true, value: situacao });
+  colunas.push({ key: "premio", label: "Prêmio", centered: true, nowrap: true, value: (l) => (papel ? premioTexto(l, l.tipo.descritivo) : l.premioCentavos / 100), sortable: true, render: (l) => <CelulaPremio linha={l} /> });
+  if (olho && !papel && linhas.some((l) => l.tipo.indicador === "avaliacoes"))
+    colunas.push({ key: "ver", label: "", mobileLabel: "Avaliações", centered: true, render: (l) => (l.tipo.indicador === "avaliacoes" ? olho(l) : null) });
+  return colunas;
+}
 
 /** Uma linha por Colaborador; expande para as Metas dele. */
 interface LinhaColaborador extends TotalColaborador {
@@ -324,82 +323,75 @@ function ComTendencia({ indicador, atual, anterior, rotulo, children }: { indica
 }
 
 /**
- * Visualização Tabela: uma linha por Colaborador e uma célula compacta por Meta: Meta e Realizado em cima, Projeção e
- * Prêmio embaixo e, se houver, o Período anterior numa linha menor.
+ * Visualização Tabela, como a planilha: uma linha por Colaborador e, sob o nome de cada Meta, as colunas Meta, Realizado e
+ * Projeção só com os números; o Prêmio vai embaixo do Realizado e o Período anterior, no tooltip do Prêmio.
+ * `papel`: sem a Projeção e sem o que só serve na tela.
  */
-function colunasTabela(metas: LinhaMeta[], olho: Olho | null, periodo: PeriodoDaProjecao | null): DataTableColumn<LinhaColaborador>[] {
+function colunasTabela(metas: LinhaMeta[], olho: Olho | null, periodo: PeriodoDaProjecao | null, papel = false): DataTableColumn<LinhaColaborador>[] {
   const colunas: DataTableColumn<LinhaColaborador>[] = [
     { key: "colaborador", label: "Colaborador", value: (c) => c.nome, searchable: true, sortable: true, mobileRole: "primary", nowrap: true },
   ];
-  const vazio = { label: "", value: null };
   for (const meta of metas) {
-    const indicador = indicadorDoTipo(meta.tipo);
     const linha = (c: LinhaColaborador) => c.metas.find((l) => l.metaId === meta.metaId);
     const avaliacoes = meta.tipo.indicador === "avaliacoes";
-    const v = (n: number | null | undefined) => (n === null || n === undefined ? "–" : formatarValor(indicador, n));
-    const rotuloRealizado = avaliacoes ? "Saldo" : "Realizado";
-    const rotuloMeta = (l: LinhaAcompanhamento) => ({ label: avaliacoes ? "Inicial" : "Meta", value: meta.tipo.semAlvo ? "Sem Alvo" : v(l.alvo) });
-    const premioDe = (l: LinhaAcompanhamento) => ({ label: "Prêmio", value: <Text variant="small" weight="medium">{premioTexto(l, l.tipo.descritivo)}</Text> });
+    const comum = { group: meta.tipo.nome, centered: true, nowrap: true, cellClassName: "align-top" } as const;
+    // Meta sem Alvo (ex.: comissão pura) não tem a coluna Meta.
+    if (!meta.tipo.semAlvo)
+      colunas.push({
+        ...comum,
+        key: `${meta.metaId}:meta`,
+        label: avaliacoes ? "Inicial" : "Meta",
+        divider: true,
+        value: (c) => linha(c)?.alvo ?? null,
+        render: (c) => {
+          const l = linha(c);
+          return l ? <CelulaAlvo linha={l} /> : "–";
+        },
+      });
     colunas.push({
-      key: meta.metaId,
-      label: meta.tipo.nome,
-      centered: true,
-      divider: true,
-      // Ordena pelo Prêmio da Meta; sem `format`, a célula não alinha à direita como número.
-      value: (c) => (linha(c)?.premioCentavos ?? 0) / 100,
-      sortable: true,
-      render: (c) => {
-        const l = linha(c);
-        // Quem não é Participante da Meta (ex.: só tem Comissão).
-        if (!l) return "–";
-        const a = l.anterior;
-        const realizado = (
-          <ComTendencia indicador={indicador} atual={l.realizado} anterior={l.alvo} rotulo="Meta">
-            <Text variant="small" tone={l.atingida === null ? "default" : l.atingida ? "success" : "destructive"}>
-              {formatarValor(indicador, l.realizado)}
-            </Text>
-          </ComTendencia>
-        );
-        return (
-          <Stack gap="tight">
-            <PairGrid
-              pairs={2}
-              valueWidths={indicador.unidade === "reais" ? ["6rem", "6rem"] : ["3.5rem", "5rem"]}
-              rows={[
-                [rotuloMeta(l), { label: rotuloRealizado, value: comOlho(olho, l, realizado) }],
-                [avaliacoes ? vazio : { label: "Projeção", value: <CelulaProjecao linha={l} periodo={periodo} /> }, premioDe(l)],
-              ]}
-            />
-            {a && (
-              <ComTendencia indicador={indicador} atual={a.realizado} anterior={a.alvo} rotulo="Meta anterior">
-                <Text variant="caption" tone="muted">
-                  {`Anterior: ${formatarValor(indicador, a.realizado)}${a.alvo === null ? "" : ` de ${v(a.alvo)}`} · Prêmio ${premioTexto(a, l.tipo.descritivo)}`}
-                </Text>
-              </ComTendencia>
-            )}
-          </Stack>
-        );
-      },
-      // No papel, um dado por linha e sem Projeção: a coluna fica estreita e o texto, maior.
-      printValue: (c) => {
-        const l = linha(c);
-        if (!l) return "–";
-        const a = l.anterior;
-        const texto = (valor: string) => <Text variant="caption">{valor}</Text>;
-        return (
-          <PairGrid
-            pairs={1}
-            valueWidths={["max-content"]}
-            rows={[
-              [{ label: rotuloMeta(l).label, value: texto(rotuloMeta(l).value) }],
-              [{ label: rotuloRealizado, value: texto(formatarValor(indicador, l.realizado)) }],
-              [{ label: "Prêmio", value: <Text variant="caption" weight="semibold">{premioTexto(l, l.tipo.descritivo)}</Text> }],
-              ...(a ? [[{ label: "Anterior", value: texto(formatarValor(indicador, a.realizado)) }], [{ label: "Prêmio anterior", value: texto(premioTexto(a, l.tipo.descritivo)) }]] : []),
-            ]}
-          />
-        );
-      },
+        ...comum,
+        key: meta.metaId,
+        label: avaliacoes ? "Saldo" : "Realizado",
+        tooltip: "O Prêmio fica embaixo, em negrito. Passe o mouse nele para ver o Período anterior.",
+        value: (c) => linha(c)?.realizado ?? null,
+        sortable: true,
+        firstSort: "desc",
+        render: (c) => {
+          const l = linha(c);
+          // Quem não é Participante da Meta (ex.: só tem Comissão).
+          if (!l) return "–";
+          return (
+            <Stack align="center">
+              <CelulaRealizado linha={l} />
+              <CelulaPremio linha={l} />
+            </Stack>
+          );
+        },
     });
+    if (papel) continue;
+    if (temProjecao(meta.participantes, periodo))
+      colunas.push({
+        ...comum,
+        key: `${meta.metaId}:projecao`,
+        label: "Projeção",
+        tooltip: DICA_PROJECAO,
+        render: (c) => {
+          const l = linha(c);
+          return l ? <CelulaProjecao linha={l} periodo={periodo} /> : null;
+        },
+      });
+    if (avaliacoes && olho)
+      colunas.push({
+        ...comum,
+        key: `${meta.metaId}:ver`,
+        label: "",
+        cellClassName: "align-middle",
+        mobileLabel: "Avaliações",
+        render: (c) => {
+          const l = linha(c);
+          return l ? olho(l) : null;
+        },
+      });
   }
   colunas.push(...colunasVendasErp.map((coluna) => ({ ...coluna, divider: true })), {
     key: "premio",
@@ -485,7 +477,8 @@ export function AcompanhamentoMetas({
   const olho: Olho | null = lerAvaliacoes
     ? (l) => <OlhoAvaliacoes periodoId={periodoId} codigoColaborador={l.codigoColaborador} nome={l.nome} acesso="gerenciar" />
     : null;
-  const colunasExpandidas = colunasDe(olho, "meta", periodo ?? null);
+  const linhas = dados?.linhas ?? [];
+  const colunasExpandidas = colunasDe(linhas, "meta", { olho, periodo });
   const metasAgrupadas = porMeta(dados);
   const linhasColaborador = porColaborador(dados);
   const impressao = periodo
@@ -575,6 +568,7 @@ export function AcompanhamentoMetas({
           })}
           print={{
             orientation: "landscape",
+            columns: colunasTabela(metasAgrupadas, null, null, true),
             description: impressao,
             fileName: periodo ? `Acompanhamento de Metas - ${periodo.name} - ${lojaLabel}` : undefined,
           }}
@@ -583,6 +577,7 @@ export function AcompanhamentoMetas({
       {visao === "by-meta" && (
         <DataTable
           scroll="page"
+          compact
           columns={colunasMeta}
           rows={metasAgrupadas}
           getRowId={(m) => m.metaId}
@@ -598,7 +593,7 @@ export function AcompanhamentoMetas({
           print={{
             orientation: "landscape",
             details: (m) => (
-              <PrintDetailTable columns={colunasDe(null, "colaborador")} rows={m.participantes} getRowId={(l) => String(l.codigoColaborador)} />
+              <PrintDetailTable columns={colunasDe(m.participantes, "colaborador", { papel: true })} rows={m.participantes} getRowId={(l) => String(l.codigoColaborador)} />
             ),
             description: impressao,
             fileName: periodo ? `Acompanhamento de Metas - ${periodo.name} - ${lojaLabel}` : undefined,
@@ -606,7 +601,8 @@ export function AcompanhamentoMetas({
           renderExpanded={(m) => (
             <DataTable
               scroll="page"
-              columns={colunasDe(olho, "colaborador", periodo ?? null)}
+              compact
+              columns={colunasDe(m.participantes, "colaborador", { olho, periodo })}
               rows={m.participantes}
               getRowId={(l) => String(l.codigoColaborador)}
             />
@@ -615,6 +611,7 @@ export function AcompanhamentoMetas({
       )}
       {visao === "by-colaborador" && <DataTable
         scroll="page"
+        compact
         columns={colunasColaborador}
         rows={linhasColaborador}
         getRowId={(c) => String(c.codigoColaborador)}
@@ -637,7 +634,7 @@ export function AcompanhamentoMetas({
           orientation: "landscape",
           details: (c) => (
             <PrintDetailTable
-              columns={colunas}
+              columns={colunasDe(linhas, "meta", { papel: true })}
               rows={c.metas}
               getRowId={(l) => l.metaId}
             />
@@ -651,6 +648,7 @@ export function AcompanhamentoMetas({
         renderExpanded={(c) => (
           <DataTable
             scroll="page"
+            compact
             columns={colunasExpandidas}
             rows={c.metas}
             getRowId={(l) => l.metaId}
