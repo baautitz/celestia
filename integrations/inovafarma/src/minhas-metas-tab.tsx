@@ -106,7 +106,7 @@ const colunasTabela = (olho: (m: MinhaMeta) => ReactNode): DataTableColumn<Minha
           [
             { label: "Meta anterior", value: m.anterior?.alvo ?? "–" },
             {
-              label: "Atingido",
+              label: "Atingido anterior",
               value: m.anterior?.realizado ? <Text variant="small" tone={m.anterior.atingida === true ? "success" : "default"}>{m.anterior.realizado}</Text> : "–",
             },
             { label: "", value: null },
