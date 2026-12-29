@@ -22,13 +22,13 @@ import { useLatestFetch } from "./use-latest-fetch";
 
 const BASE = `${API}/pre-vencidos`;
 
-/** Uma Visualização das Baixas que o servidor liberou, com as Lojas que ela filtra (vazio em Individual). */
+/** Uma Visualização das Baixas que o servidor liberou, com as Filiais que ela filtra (vazio em Individual). */
 export interface VisualizacaoDasBaixas {
   id: Visualizacao;
   lojas: LojaOpcao[];
 }
 
-/** Uma Baixa: a venda do ERP, a Loja onde foi feita e quanto dela foi Pré-vencido. */
+/** Uma Baixa: a venda do ERP, a Filial onde foi feita e quanto dela foi Pré-vencido. */
 type Baixa = Omit<BaixaPublica, "correcao"> & { codigoLoja: number; correcao?: CorrecaoDaBaixa };
 
 interface BaixasDoColaborador {
@@ -53,7 +53,7 @@ function filtrarPorProduto(grupos: BaixasDoColaborador[], busca: string): Baixas
   });
 }
 
-const VISUALIZACAO_LABEL: Record<Visualizacao, string> = { geral: "Geral", loja: "Loja", individual: "Individual" };
+const VISUALIZACAO_LABEL: Record<Visualizacao, string> = { geral: "Geral", loja: "Filial", individual: "Individual" };
 
 const colunasVenda: DataTableColumn<Baixa>[] = [
   { key: "venda", label: "Venda", value: (b) => String(b.vendaId) },
@@ -68,13 +68,13 @@ interface Props {
   /** Visualizações que o servidor liberou, da mais ampla para a mais restrita. */
   visualizacoes: VisualizacaoDasBaixas[];
   periodos: Periodo[];
-  /** Só para quem gere as Baixas: as Lojas do Vínculo, onde se corrige Baixa. */
+  /** Só para quem gere as Baixas: as Filiais do Vínculo, onde se corrige Baixa. */
   lojasDaCorrecao: number[];
 }
 
 /**
- * Aba Baixas: as Baixas de Pré-vencido de um Closing Period na Visualização escolhida (Geral, Loja ou Individual, como
- * no Desempenho de Vendas), por Colaborador e abertas por venda. Quem gere as Baixas corrige as vendas das Lojas do
+ * Aba Baixas: as Baixas de Pré-vencido de um Closing Period na Visualização escolhida (Geral, Filial ou Individual, como
+ * no Desempenho de Vendas), por Colaborador e abertas por venda. Quem gere as Baixas corrige as vendas das Filiais do
  * Vínculo no Período aberto.
  */
 export function BaixasPreVencidosTab({ visualizacoes, periodos, lojasDaCorrecao }: Props) {
@@ -121,7 +121,7 @@ export function BaixasPreVencidosTab({ visualizacoes, periodos, lojasDaCorrecao 
   }
 
   const lojas = visualizacoes.find((v) => v.id === visualizacao)?.lojas ?? [];
-  // Só se corrige Baixa no Período aberto e nas Lojas do Vínculo.
+  // Só se corrige Baixa no Período aberto e nas Filiais do Vínculo.
   const aberto = periodos.find((p) => p.id === periodoId)?.status !== "closed";
   const podeCorrigir = (b: Baixa) => aberto && lojasDaCorrecao.includes(b.codigoLoja);
 
@@ -200,7 +200,7 @@ export function BaixasPreVencidosTab({ visualizacoes, periodos, lojasDaCorrecao 
           </Select>
         </Stack>
         {visualizacao !== "individual" && (
-          <LojaSelect lojas={lojas} value={loja} onChange={setLoja} todas={visualizacao === "loja" ? "Todas as minhas Lojas" : "Todas as Filiais"} />
+          <LojaSelect lojas={lojas} value={loja} onChange={setLoja} todas={visualizacao === "loja" ? "Todas as minhas Filiais" : "Todas as Filiais"} />
         )}
         <SeletorPeriodo periodos={periodos} valor={periodoId} onChange={setPeriodoId} />
       </Stack>

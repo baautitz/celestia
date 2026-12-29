@@ -5,7 +5,7 @@ export const MODO_FALTEIRO = ["incluir", "somente", "excluir"] as const;
 export type ModoFalteiro = (typeof MODO_FALTEIRO)[number];
 
 /**
- * Visão salva do Lançamento de Pedidos: os filtros que o comprador repete (Lojas, Filtro de produtos,
+ * Visão salva do Lançamento de Pedidos: os filtros que o comprador repete (Filiais, Filtro de produtos,
  * "apenas com mínimo", modo do Falteiro e "incluir sem venda"). Nunca guarda a data: ela sempre abre no padrão (ontem). Privada do Usuário.
  */
 export const DadosVisaoPedidos = z

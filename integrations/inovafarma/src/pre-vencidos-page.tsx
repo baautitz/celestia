@@ -16,11 +16,11 @@ interface Contexto {
   podeEstoque: boolean;
   /** A aba Baixas: com alguma Visualização das Baixas ou com a Permission de gerir as Baixas. */
   podeBaixas: boolean;
-  /** Gere as Baixas: corrige Baixa nas Lojas do Vínculo e inclui Item com data retroativa. */
+  /** Gere as Baixas: corrige Baixa nas Filiais do Vínculo e inclui Item com data retroativa. */
   podeCorrigir: boolean;
   /** Closing Periods, o de data mais recente primeiro. */
   periodos: Periodo[];
-  /** Lojas do Vínculo: as do Estoque e as das Correções de Baixa. */
+  /** Filiais do Vínculo: as do Estoque e as das Correções de Baixa. */
   lojas: LojaOpcao[];
   /** Visualizações das Baixas, da mais ampla para a mais restrita. */
   visualizacoes: VisualizacaoDasBaixas[];
@@ -28,7 +28,7 @@ interface Contexto {
   inclusaoRetroativa?: InclusaoRetroativa;
 }
 
-/** Tela Pré-vencidos: o Estoque de cada Loja e as Baixas que as vendas do ERP fazem nele. */
+/** Tela Pré-vencidos: o Estoque de cada Filial e as Baixas que as vendas do ERP fazem nele. */
 export function PreVencidosPage() {
   const { contexto, falha, carregar } = useContexto<Contexto>(`${BASE}/contexto`, "Erro ao carregar os Pré-vencidos.");
   const [aba, setAba] = useTabParam<"estoque" | "baixas">(contexto ? [contexto.podeEstoque && "estoque", contexto.podeBaixas && "baixas"] : []);

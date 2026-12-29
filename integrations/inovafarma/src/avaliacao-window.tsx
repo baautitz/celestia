@@ -52,7 +52,7 @@ export interface ColaboradorOpcao {
   codigoColaborador: number;
   nome: string;
   usuario: string | null;
-  /** Lojas do Colaborador que quem lança gerencia. */
+  /** Filiais do Colaborador que quem lança gerencia. */
   lojas: number[];
 }
 
@@ -61,7 +61,7 @@ export const rotuloColaborador = (c: ColaboradorOpcao) => `${c.codigoColaborador
 
 const schema = z.object({
   codigoColaborador: z.string().min(1, "Selecione o Colaborador."),
-  codigoLoja: z.string().min(1, "Selecione a Loja."),
+  codigoLoja: z.string().min(1, "Selecione a Filial."),
   tipoAvaliacaoId: z.string().min(1, "Selecione o Tipo de Avaliação."),
   descricao: z.string().trim().min(1, "Informe a descrição.").max(MAX_DESCRICAO, `A descrição deve ter no máximo ${MAX_DESCRICAO} caracteres.`),
   valor: z.number({ error: "Informe o valor descontado." }).min(0),
@@ -94,7 +94,7 @@ export function AvaliacaoWindow({ periodoId, lojas, tipos, avaliacao }: Props) {
     },
   });
 
-  // Poucos Colaboradores por Loja: a lista vem inteira e a busca filtra no navegador.
+  // Poucos Colaboradores por Filial: a lista vem inteira e a busca filtra no navegador.
   useEffect(() => {
     if (avaliacao) return;
     apiFetch<ColaboradorOpcao[]>(`${BASE}/colaboradores`)
@@ -102,14 +102,14 @@ export function AvaliacaoWindow({ periodoId, lojas, tipos, avaliacao }: Props) {
       .catch((err: unknown) => feedback.notifyError(err instanceof Error ? err : new Error("Erro ao carregar os Colaboradores.")));
   }, [avaliacao, feedback]);
 
-  // Sem Loja confirmada no Vínculo, quem vê todas as Lojas escolhe qualquer uma.
+  // Sem Filial confirmada no Vínculo, quem vê todas as Filiais escolhe qualquer uma.
   const lojasDoEscolhido = escolhido?.lojas.length === 0 ? lojas : lojas.filter((l) => escolhido?.lojas.includes(l.codigo));
 
   const escolher = (colaborador: ColaboradorOpcao | null) => {
     setEscolhido(colaborador);
     const validar = { shouldValidate: form.formState.isSubmitted };
     form.setValue("codigoColaborador", colaborador ? String(colaborador.codigoColaborador) : "", validar);
-    // Com uma só Loja em comum, ela já fica escolhida.
+    // Com uma só Filial em comum, ela já fica escolhida.
     form.setValue("codigoLoja", colaborador?.lojas.length === 1 ? String(colaborador.lojas[0]) : "", validar);
   };
 
@@ -185,17 +185,17 @@ export function AvaliacaoWindow({ periodoId, lojas, tipos, avaliacao }: Props) {
                   name="codigoLoja"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Loja</FormLabel>
+                      <FormLabel>Filial</FormLabel>
                       <Select value={field.value} onValueChange={field.onChange} disabled={!escolhido}>
                         <FormControl>
-                          <SelectTrigger aria-label="Loja">
-                            <SelectValue>{(codigo: string) => lojas.find((l) => String(l.codigo) === codigo)?.nome || (codigo ? `Loja ${codigo}` : "Selecione")}</SelectValue>
+                          <SelectTrigger aria-label="Filial">
+                            <SelectValue>{(codigo: string) => lojas.find((l) => String(l.codigo) === codigo)?.nome || (codigo ? `Filial ${codigo}` : "Selecione")}</SelectValue>
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
                           {lojasDoEscolhido.map((l) => (
                             <SelectItem key={l.codigo} value={String(l.codigo)}>
-                              {l.nome || `Loja ${l.codigo}`}
+                              {l.nome || `Filial ${l.codigo}`}
                             </SelectItem>
                           ))}
                         </SelectContent>

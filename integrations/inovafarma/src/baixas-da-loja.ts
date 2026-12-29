@@ -3,7 +3,7 @@ import type { BaixasCongeladas } from "./baixas-congeladas-store.js";
 import type { ItemPreVencido } from "./estoque-pre-vencidos-store.js";
 import type { ErpQuery } from "./metas-comum.js";
 
-/** Fuso das datas do ERP: `Venda.DataVenda` é a hora local da Loja, sem fuso. */
+/** Fuso das datas do ERP: `Venda.DataVenda` é a hora local da Filial, sem fuso. */
 export const FUSO_ERP = "America/Sao_Paulo";
 
 /** Um instante (ISO) na hora do ERP, `AAAA-MM-DD HH:MM:SS`, comparável como texto com `Venda.DataVenda`. */
@@ -34,7 +34,7 @@ type LinhaVendaErp = { vendaId: number; data: string; cancelada: boolean | numbe
 export const LOTE_PRODUTOS = 1000;
 
 /**
- * Vendas de uma Loja (`Venda.CodigoEmpresa`, a mesma coluna da Visualização Loja do Desempenho de Vendas) a partir de
+ * Vendas de uma Filial (`Venda.CodigoEmpresa`, a mesma coluna da Visualização Filial do Desempenho de Vendas) a partir de
  * `@dataInicio`, por venda e produto, com as regras de venda válida do Desempenho de Vendas (com abertura de caixa, fora
  * do grupo de inventário 3). As eliminadas vêm marcadas como canceladas: o motor não as baixa.
  * Uma linha por venda e produto: se mais de um Colaborador vendeu o mesmo produto na mesma venda, o crédito é do de maior código.
@@ -70,12 +70,12 @@ export interface OpcoesBaixasDaLoja {
   base?: Pick<BaixasCongeladas, "ate" | "itens"> | null;
   /** Só as vendas até esta hora do ERP (inclusive). */
   ate?: string;
-  /** Correções de Baixa da Loja: a quantidade fixada pela `chaveDaLinha`. */
+  /** Correções de Baixa da Filial: a quantidade fixada pela `chaveDaLinha`. */
   correcoes?: Readonly<Record<string, number>>;
 }
 
 /**
- * Baixas e Restante do Estoque de uma Loja: busca no ERP as vendas da Loja desde a inclusão mais antiga (ou desde o
+ * Baixas e Restante do Estoque de uma Filial: busca no ERP as vendas da Filial desde a inclusão mais antiga (ou desde o
  * congelamento de partida), só dos produtos dos Itens, e roda o motor. Lança se o ERP falhar.
  */
 export async function baixasDaLoja(client: ErpQuery, codigoLoja: number, itens: readonly ItemPreVencido[], { base = null, ate, correcoes }: OpcoesBaixasDaLoja = {}): Promise<ResultadoBaixas<VendaDaLoja>> {

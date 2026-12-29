@@ -65,7 +65,7 @@ export function PedidosFalteiroTab() {
     return f.codigoLoja !== null && dados.lojasPermitidas.includes(f.codigoLoja);
   };
 
-  const nomeLoja = (codigo: number) => dados?.lojas.find((l) => l.codigo === codigo)?.nome || `Loja ${codigo}`;
+  const nomeLoja = (codigo: number) => dados?.lojas.find((l) => l.codigo === codigo)?.nome || `Filial ${codigo}`;
 
   const abrir = async (falta?: FaltaComErp) => {
     if (!dados) return;
@@ -80,7 +80,7 @@ export function PedidosFalteiroTab() {
   };
 
   const remover = async (falta: FaltaComErp) => {
-    const destino = falta.codigoLoja === null ? "Todas as Lojas" : `Loja ${nomeLoja(falta.codigoLoja)}`;
+    const destino = falta.codigoLoja === null ? "Todas as Filiais" : `Filial ${nomeLoja(falta.codigoLoja)}`;
     const ok = await windows.confirm({
       title: "Remover falta",
       description: `Remover "${falta.nomeProduto}" (${destino}) do Falteiro?`,
@@ -104,8 +104,8 @@ export function PedidosFalteiroTab() {
     { key: "codigoBarra", label: "Cód. barras", value: (f) => f.codigoBarra ?? "", searchable: true },
     {
       key: "loja",
-      label: "Loja",
-      value: (f) => (f.codigoLoja === null ? "Todas as Lojas" : nomeLoja(f.codigoLoja)),
+      label: "Filial",
+      value: (f) => (f.codigoLoja === null ? "Todas as Filiais" : nomeLoja(f.codigoLoja)),
       searchable: true,
       sortable: true,
     },
@@ -149,8 +149,8 @@ export function PedidosFalteiroTab() {
       )}
       {semVinculo && (
         <Alert variant="destructive">
-          <AlertTitle>Sem Loja vinculada</AlertTitle>
-          <AlertDescription>Seu usuário não está vinculado a uma Loja. Peça o vínculo a quem administra os Colaboradores para registrar faltas.</AlertDescription>
+          <AlertTitle>Sem Filial vinculada</AlertTitle>
+          <AlertDescription>Seu usuário não está vinculado a uma Filial. Peça o vínculo a quem administra os Colaboradores para registrar faltas.</AlertDescription>
         </Alert>
       )}
       <DataTable
@@ -162,7 +162,7 @@ export function PedidosFalteiroTab() {
         getRowId={(f) => f.id}
         loading={carregando}
         highlightRow={(f) => f.sugerirRemocao}
-        search={{ placeholder: "Buscar produto, Loja ou observação" }}
+        search={{ placeholder: "Buscar produto, Filial ou observação" }}
         emptyMessage="Nenhum produto no Falteiro."
         rowActions={(f) =>
           podeAtuar(f) ? (

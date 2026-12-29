@@ -20,7 +20,7 @@ const TODAS = "todas";
 
 const schema = z.object({
   produtoId: z.string().min(1, "Busque e selecione o produto."),
-  loja: z.string().min(1, "Selecione a Loja."),
+  loja: z.string().min(1, "Selecione a Filial."),
   quantidade: z.string().refine((v) => v.trim() === "" || /^[1-9]\d{0,6}$/.test(v.trim()), {
     error: "Informe uma quantidade inteira maior que zero.",
   }),
@@ -61,9 +61,9 @@ export function FalteiroWindow({ lojas, todasAsLojas, falta, produtoFixo }: Falt
   });
 
   const rotuloLoja = (valor: string) => {
-    if (valor === TODAS) return "Todas as Lojas";
+    if (valor === TODAS) return "Todas as Filiais";
     const encontrada = lojas.find((l) => String(l.codigo) === valor);
-    return encontrada ? encontrada.nome || `Loja ${encontrada.codigo}` : "Selecione a Loja";
+    return encontrada ? encontrada.nome || `Filial ${encontrada.codigo}` : "Selecione a Filial";
   };
 
   const onSubmit = async (valores: Valores) => {
@@ -108,18 +108,18 @@ export function FalteiroWindow({ lojas, todasAsLojas, falta, produtoFixo }: Falt
               name="loja"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Loja</FormLabel>
+                  <FormLabel>Filial</FormLabel>
                   <Select value={field.value} onValueChange={field.onChange}>
                     <FormControl>
-                      <SelectTrigger aria-label="Loja">
+                      <SelectTrigger aria-label="Filial">
                         <SelectValue>{(v: string) => rotuloLoja(v)}</SelectValue>
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {todasAsLojas && <SelectItem value={TODAS}>Todas as Lojas</SelectItem>}
+                      {todasAsLojas && <SelectItem value={TODAS}>Todas as Filiais</SelectItem>}
                       {lojas.map((l) => (
                         <SelectItem key={l.codigo} value={String(l.codigo)}>
-                          {l.nome || `Loja ${l.codigo}`}
+                          {l.nome || `Filial ${l.codigo}`}
                         </SelectItem>
                       ))}
                     </SelectContent>

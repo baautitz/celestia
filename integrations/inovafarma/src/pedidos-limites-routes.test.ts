@@ -35,7 +35,7 @@ const erp = ({ entradas = [], vendas = [], transferencias = [] }: Erp, consultas
   },
 });
 
-/** Pedido confirmado com o fornecedor 7 a R$ 10,00: 5 unidades na Loja 1 e 2 na Loja 2 de um produto da lista. */
+/** Pedido confirmado com o fornecedor 7 a R$ 10,00: 5 unidades na Filial 1 e 2 na Filial 2 de um produto da lista. */
 async function pedidoConfirmado() {
   const pedidos = new MemoryPedidoStore();
   const cotacoes = new MemoryCotacaoStore();
@@ -59,13 +59,13 @@ describe("consumo do Limite de Compras", () => {
     );
   };
 
-  it("desconta entradas e comprometido e devolve o custo vendido, somando as Lojas", async () => {
+  it("desconta entradas e comprometido e devolve o custo vendido, somando as Filiais", async () => {
     expect(await consumo({ entradas: [{ codigoLoja: 1, valor: 8000 }], vendas: [{ codigoLoja: 2, valor: 3000 }] })).toEqual([
       { codigoLoja: null, valorCentavos: 1_000_000, entradasCentavos: 800_000, comprometidoCentavos: 7_000, repostoCentavos: 300_000, saldoCentavos: 493_000 },
     ]);
   });
 
-  it("separa o saldo por Loja, nunca passa do valor e fica negativo no estouro", async () => {
+  it("separa o saldo por Filial, nunca passa do valor e fica negativo no estouro", async () => {
     const saldos = await consumo(
       { entradas: [{ codigoLoja: 2, valor: 20 }], vendas: [{ codigoLoja: 1, valor: 500 }] },
       { tipo: "porLoja", lojas: [{ codigoLoja: 1, valorCentavos: 10_000 }, { codigoLoja: 2, valorCentavos: 1_000 }] },
@@ -152,7 +152,7 @@ describe("rotas do Limite de Compras", () => {
     expect((await req("bia", "GET", `/pedidos/limites/valores/${id}/consumo`)).status).toBe(200);
     expect((await req("gil", "DELETE", `/pedidos/limites/valores/${id}?version=1`)).status).toBe(204);
     expect((await req("gil", "DELETE", `/pedidos/limites/regras/${criada.id}?version=1`)).status).toBe(204);
-    expect(log[1]).toBe('Lançou o Valor do Limite da Regra "Genéricos", de 01/11/2026 a 30/11/2026: R$ 10.000,00 para todas as Lojas.');
+    expect(log[1]).toBe('Lançou o Valor do Limite da Regra "Genéricos", de 01/11/2026 a 30/11/2026: R$ 10.000,00 para todas as Filiais.');
     expect(log).toHaveLength(4);
   });
 

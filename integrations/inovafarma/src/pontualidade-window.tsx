@@ -41,7 +41,7 @@ export interface PontualidadeRegistro {
 
 const schema = z.object({
   codigoColaborador: z.string().min(1, "Selecione o Colaborador."),
-  codigoLoja: z.string().min(1, "Selecione a Loja."),
+  codigoLoja: z.string().min(1, "Selecione a Filial."),
   tipo: z.enum(["atraso", "falta"]),
   data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a data da ocorrência."),
   minutos: z.string(),
@@ -173,17 +173,17 @@ export function PontualidadeWindow({ periodoId, lojas, ocorrencia }: Props) {
                   name="codigoLoja"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Loja</FormLabel>
+                      <FormLabel>Filial</FormLabel>
                       <Select value={field.value} onValueChange={field.onChange} disabled={!escolhido}>
                         <FormControl>
-                          <SelectTrigger aria-label="Loja">
-                            <SelectValue>{(codigo: string) => lojas.find((l) => String(l.codigo) === codigo)?.nome || (codigo ? `Loja ${codigo}` : "Selecione")}</SelectValue>
+                          <SelectTrigger aria-label="Filial">
+                            <SelectValue>{(codigo: string) => lojas.find((l) => String(l.codigo) === codigo)?.nome || (codigo ? `Filial ${codigo}` : "Selecione")}</SelectValue>
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
                           {lojasDoEscolhido.map((l) => (
                             <SelectItem key={l.codigo} value={String(l.codigo)}>
-                              {l.nome || `Loja ${l.codigo}`}
+                              {l.nome || `Filial ${l.codigo}`}
                             </SelectItem>
                           ))}
                         </SelectContent>

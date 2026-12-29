@@ -85,10 +85,10 @@ const renderizar = () =>
   );
 
 describe("aba Estoque", () => {
-  it("lista os Itens da Loja do Vínculo com validade, quantidade e data de abrangência", async () => {
+  it("lista os Itens da Filial do Vínculo com validade, quantidade e data de abrangência", async () => {
     renderizar();
     await screen.findByRole("tab", { name: "Estoque" });
-    expect(screen.getByRole("combobox", { name: "Loja" }).textContent).toContain("Centro");
+    expect(screen.getByRole("combobox", { name: "Filial" }).textContent).toContain("Centro");
     await screen.findByRole("cell", { name: "DIPIRONA 500MG" });
     screen.getByRole("cell", { name: "06/2027" });
     screen.getByRole("cell", { name: "10/04/2027" });

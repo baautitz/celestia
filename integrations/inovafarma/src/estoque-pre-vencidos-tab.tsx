@@ -19,7 +19,7 @@ import { useLatestFetch } from "./use-latest-fetch";
 const BASE = `${API}/pre-vencidos`;
 
 /**
- * Aba Estoque: os Itens de Pré-vencido de uma Loja do Vínculo, com inclusão, edição e exclusão em janela.
+ * Aba Estoque: os Itens de Pré-vencido de uma Filial do Vínculo, com inclusão, edição e exclusão em janela.
  * `retroativa`, só para quem gere as Baixas: os limites da data de abrangência retroativa que o servidor calculou.
  */
 export function EstoquePreVencidosTab({ lojas, retroativa }: { lojas: LojaOpcao[]; retroativa?: InclusaoRetroativa }) {
@@ -65,7 +65,7 @@ export function EstoquePreVencidosTab({ lojas, retroativa }: { lojas: LojaOpcao[
       surface: "dialog",
       size: "small",
       title: item ? "Editar Item" : "Incluir Item",
-      description: item ? item.nomeProduto : "Inclua um Pré-vencido que está na prateleira da Loja.",
+      description: item ? item.nomeProduto : "Inclua um Pré-vencido que está na prateleira da Filial.",
       content: () => <ItemPreVencidoWindow codigoLoja={Number(loja)} item={item} retroativa={retroativa} onSalvo={mostrar} />,
     });
     if (resultado.status === "confirmed") mostrar(resultado.value);
@@ -126,7 +126,7 @@ export function EstoquePreVencidosTab({ lojas, retroativa }: { lojas: LojaOpcao[
         getRowId={(i) => i.id}
         loading={carregando}
         title="Estoque de Pré-vencidos"
-        emptyMessage="Nenhum Item no Estoque desta Loja."
+        emptyMessage="Nenhum Item no Estoque desta Filial."
         search={{ placeholder: "Buscar produto" }}
         rowActions={(i) => (
           <Stack direction="row" gap="tight">

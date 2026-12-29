@@ -45,7 +45,7 @@ describe("searchScore", () => {
 
 describe("rankBySearch", () => {
   const rows = [
-    { id: 1, text: "Caixas da Loja" },
+    { id: 1, text: "Caixas da Filial" },
     { id: 2, text: "Fechou o período" },
     { id: 3, text: "Caixa 1" },
     { id: 4, text: "Outro caixa" },

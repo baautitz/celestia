@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-/** Item de Pré-vencido do Estoque de uma Loja. `codigoProduto` é o código do ERP e nunca sai do servidor. */
+/** Item de Pré-vencido do Estoque de uma Filial. `codigoProduto` é o código do ERP e nunca sai do servidor. */
 export interface ItemPreVencido {
   id: string;
   codigoLoja: number;
@@ -30,9 +30,9 @@ export type NovoItemPreVencido = Omit<ItemPreVencido, "id" | "version" | "criado
 
 export interface EstoquePreVencidoStore {
   criar(novo: NovoItemPreVencido): Promise<ItemPreVencido>;
-  /** Itens da Loja, o incluído antes primeiro. */
+  /** Itens da Filial, o incluído antes primeiro. */
   listar(codigoLoja: number): Promise<ItemPreVencido[]>;
-  /** Lojas que têm algum Item, em ordem. */
+  /** Filiais que têm algum Item, em ordem. */
   lojas(): Promise<number[]>;
   get(id: string): Promise<ItemPreVencido | null>;
   /** Compare-and-set pela `version`; devolve null se o Item mudou ou sumiu. */

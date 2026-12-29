@@ -5,19 +5,19 @@ import type { PeriodsService } from "./pre-vencidos-routes.js";
 import type { VinculoStore } from "./vinculo-store.js";
 import { VISUALIZACAO_PERMISSION_BAIXAS, visualizacoesDoUsuario, type Visualizacao, type VisualizacoesDoUsuario } from "./visualizacoes.js";
 
-/** O que as rotas do Estoque e das Baixas de Pré-vencido compartilham: as Lojas do Vínculo e a inclusão retroativa. */
+/** O que as rotas do Estoque e das Baixas de Pré-vencido compartilham: as Filiais do Vínculo e a inclusão retroativa. */
 
 export const SEM_VINCULO = "Seu Usuário não está vinculado a um Colaborador. Peça o vínculo a quem administra os Colaboradores.";
-export const LOJA_FORA_DO_VINCULO = "A Loja informada não está vinculada ao seu Colaborador.";
+export const LOJA_FORA_DO_VINCULO = "A Filial informada não está vinculada ao seu Colaborador.";
 
-/** Lojas do Vínculo (não desfeito) do Usuário; null sem Vínculo. */
+/** Filiais do Vínculo (não desfeito) do Usuário; null sem Vínculo. */
 export async function lojasDoVinculo(vinculos: VinculoStore, usuarioId: string | undefined): Promise<number[] | null> {
   if (!usuarioId) return null;
   return (await vinculoDoUsuario(vinculos, usuarioId))?.lojas ?? null;
 }
 
 /**
- * Recusa de quem não tem a Permission, não tem Vínculo ou não tem a Loja no Vínculo: devolve a resposta 403, ou null
+ * Recusa de quem não tem a Permission, não tem Vínculo ou não tem a Filial no Vínculo: devolve a resposta 403, ou null
  * quando pode.
  */
 export const recusaDeLoja =
@@ -30,7 +30,7 @@ export const recusaDeLoja =
     return null;
   };
 
-/** Visualizações do Usuário: a Permission de cada uma (`permissoes`) e, para Loja e Individual, o Vínculo em vigor. */
+/** Visualizações do Usuário: a Permission de cada uma (`permissoes`) e, para Filial e Individual, o Vínculo em vigor. */
 export async function visualizacoesDoContexto(
   c: AuthContext,
   permissions: ModuleContext["permissions"],
@@ -46,7 +46,7 @@ export async function visualizacoesDoContexto(
 export const visualizacoesDasBaixas = (c: AuthContext, permissions: ModuleContext["permissions"], vinculos: VinculoStore) =>
   visualizacoesDoContexto(c, permissions, vinculos, VISUALIZACAO_PERMISSION_BAIXAS);
 
-/** Lojas do ERP: o `Config` de cada filial com nome. */
+/** Filiais do ERP: o `Config` de cada filial com nome. */
 export const LOJAS_SQL = `
   SELECT CodigoEmpresa AS codigoEmpresa, NomeFilial AS nome
   FROM Config
@@ -61,7 +61,7 @@ export interface LojaOpcao {
 export type LinhaLoja = { codigoEmpresa: number; nome: string | null };
 export const paraLoja = (r: LinhaLoja): LojaOpcao => ({ codigo: Number(r.codigoEmpresa), nome: (r.nome || "").trim() });
 
-/** Lojas do ERP com o nome; vazio sem conexão ou com o ERP indisponível. */
+/** Filiais do ERP com o nome; vazio sem conexão ou com o ERP indisponível. */
 export async function lojasDoErp(client: ErpQuery | undefined): Promise<LojaOpcao[]> {
   if (!client) return [];
   try {

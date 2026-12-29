@@ -12,13 +12,13 @@ export interface EscopoLojasDeps {
   pedidos: PedidoStore;
 }
 
-export const FORA_DO_ESCOPO = "Acesso negado: há Loja fora do seu acesso neste Pedido.";
+export const FORA_DO_ESCOPO = "Acesso negado: há Filial fora do seu acesso neste Pedido.";
 
-/** As Lojas de destino do Pedido; a Loja que só fornece a transferência não conta. */
+/** As Filiais de destino do Pedido; a Filial que só fornece a transferência não conta. */
 export const lojasDoPedido = (itens: readonly { quantidades: readonly { codigoLoja: number; quantidade: number }[] }[]) =>
   [...new Set(itens.flatMap((i) => i.quantidades.filter((q) => q.quantidade > 0).map((q) => q.codigoLoja)))];
 
-/** As Lojas em que o Usuário mexe em Pedidos; `null` = todas. Sem a Permission e sem Vínculo, nenhuma (fail-closed). */
+/** As Filiais em que o Usuário mexe em Pedidos; `null` = todas. Sem a Permission e sem Vínculo, nenhuma (fail-closed). */
 export async function lojasDoUsuario({ permissions, vinculos }: Pick<EscopoLojasDeps, "permissions" | "vinculos">, c: AuthContext): Promise<number[] | null> {
   if (permissions.has(c.get("user")?.permissions, INOVAFARMA_PERMISSIONS.ref("pedidos-todas-lojas:gerir").key)) return null;
   const usuarioId = c.get("user")?.sub;
@@ -32,7 +32,7 @@ async function itensDoCorpo(c: AuthContext): Promise<Parameters<typeof lojasDoPe
 }
 
 /**
- * Autenticação das rotas de Pedido com o recorte por Loja: consultar é livre; gerar e alterar exige todas as Lojas de
+ * Autenticação das rotas de Pedido com o recorte por Filial: consultar é livre; gerar e alterar exige todas as Filiais de
  * destino do Pedido (as que ele tem e as que passa a ter).
  */
 export function authDoPedido(deps: EscopoLojasDeps): MiddlewareHandler {

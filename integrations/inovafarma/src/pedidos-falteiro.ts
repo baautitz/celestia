@@ -36,7 +36,7 @@ export type DadosFalteiro = z.infer<typeof DadosFalteiro>;
 export interface Falta {
   id: string;
   produtoId: string;
-  /** Código da Loja no ERP; `null` quando a falta vale para todas as Lojas. */
+  /** Código da Filial no ERP; `null` quando a falta vale para todas as Filiais. */
   codigoLoja: number | null;
   quantidade: number | null;
   observacao: string | null;

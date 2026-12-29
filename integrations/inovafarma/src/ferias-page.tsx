@@ -67,12 +67,12 @@ function MinhasFerias({ contexto }: { contexto: Contexto }) {
     );
   }
 
-  const nomeLoja = (codigo: number) => contexto.lojas.find((l) => l.codigo === codigo)?.nome || `Loja ${codigo}`;
+  const nomeLoja = (codigo: number) => contexto.lojas.find((l) => l.codigo === codigo)?.nome || `Filial ${codigo}`;
   const colunas: DataTableColumn<FeriasRegistro>[] = [
     { key: "inicio", label: "Início", value: (f) => f.dataInicio, format: "date", sortable: true },
     { key: "fim", label: "Fim", value: (f) => f.dataFim, format: "date", sortable: true },
     { key: "dias", label: "Dias", value: (f) => diasInclusivos(f.dataInicio, f.dataFim), format: "number", sortable: true },
-    { key: "loja", label: "Loja", value: (f) => nomeLoja(f.codigoLoja), sortable: true },
+    { key: "loja", label: "Filial", value: (f) => nomeLoja(f.codigoLoja), sortable: true },
     { key: "observacao", label: "Observação", value: (f) => f.observacao ?? "–", searchable: true },
   ];
 
@@ -100,8 +100,8 @@ function FeriasDaLoja({ contexto }: { contexto: Contexto }) {
   if (!contexto.todasAsLojas && contexto.lojasGerenciadas.length === 0) {
     return (
       <Alert variant="destructive">
-        <AlertTitle>Sem Loja</AlertTitle>
-        <AlertDescription>Seu usuário não está vinculado a uma Loja. Peça o vínculo a quem administra os Colaboradores.</AlertDescription>
+        <AlertTitle>Sem Filial</AlertTitle>
+        <AlertDescription>Seu usuário não está vinculado a uma Filial. Peça o vínculo a quem administra os Colaboradores.</AlertDescription>
       </Alert>
     );
   }
@@ -134,10 +134,10 @@ function FeriasDaLoja({ contexto }: { contexto: Contexto }) {
     void carregar();
   };
 
-  const nomeLoja = (codigo: number) => contexto.lojas.find((l) => l.codigo === codigo)?.nome || `Loja ${codigo}`;
+  const nomeLoja = (codigo: number) => contexto.lojas.find((l) => l.codigo === codigo)?.nome || `Filial ${codigo}`;
   const colunas: DataTableColumn<FeriasRegistro>[] = [
     { key: "colaborador", label: "Colaborador", value: (f) => f.nomeColaborador, searchable: true, sortable: true },
-    { key: "loja", label: "Loja", value: (f) => nomeLoja(f.codigoLoja), sortable: true },
+    { key: "loja", label: "Filial", value: (f) => nomeLoja(f.codigoLoja), sortable: true },
     { key: "inicio", label: "Início", value: (f) => f.dataInicio, format: "date", sortable: true },
     { key: "fim", label: "Fim", value: (f) => f.dataFim, format: "date", sortable: true },
     { key: "dias", label: "Dias", value: (f) => diasInclusivos(f.dataInicio, f.dataFim), format: "number", sortable: true },
@@ -170,16 +170,16 @@ function FeriasDaLoja({ contexto }: { contexto: Contexto }) {
       </HeaderActions>
       <Stack direction="row" align="end" gap="section" wrap>
         <Stack gap="field">
-          <Label>Loja</Label>
+          <Label>Filial</Label>
           <Select value={loja} onValueChange={(v) => v && setLoja(v)}>
-            <SelectTrigger aria-label="Loja">
-              <SelectValue>{(v: string) => (v === TODAS ? "Todas as Lojas" : contexto.lojasGerenciadas.find((l) => String(l.codigo) === v)?.nome || `Loja ${v}`)}</SelectValue>
+            <SelectTrigger aria-label="Filial">
+              <SelectValue>{(v: string) => (v === TODAS ? "Todas as Filiais" : contexto.lojasGerenciadas.find((l) => String(l.codigo) === v)?.nome || `Filial ${v}`)}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={TODAS}>Todas as Lojas</SelectItem>
+              <SelectItem value={TODAS}>Todas as Filiais</SelectItem>
               {contexto.lojasGerenciadas.map((l) => (
                 <SelectItem key={l.codigo} value={String(l.codigo)}>
-                  {l.nome || `Loja ${l.codigo}`}
+                  {l.nome || `Filial ${l.codigo}`}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -192,7 +192,7 @@ function FeriasDaLoja({ contexto }: { contexto: Contexto }) {
         rows={registros}
         getRowId={(f) => f.id}
         loading={carregando}
-        title="Férias da Loja"
+        title="Férias da Filial"
         emptyMessage="Nenhuma Férias registrada."
         search={{ placeholder: "Buscar Colaborador" }}
         rowActions={(f) => (
@@ -210,7 +210,7 @@ function FeriasDaLoja({ contexto }: { contexto: Contexto }) {
   );
 }
 
-/** Tela Férias: o Colaborador consulta as próprias; o gestor lança e gerencia as da sua Loja. */
+/** Tela Férias: o Colaborador consulta as próprias; o gestor lança e gerencia as da sua Filial. */
 export function FeriasPage() {
   const { contexto, falha, carregar } = useContexto<Contexto>(`${BASE}/contexto`, "Erro ao carregar as Férias.");
   const [aba, setAba] = useTabParam<"minhas" | "loja">(contexto ? [contexto.podeVer && "minhas", contexto.podeGerenciar && "loja"] : []);
@@ -222,7 +222,7 @@ export function FeriasPage() {
       <Tabs value={aba} onValueChange={setAba}>
         <TabsList>
           {contexto.podeVer && <TabsTrigger value="minhas">Minhas Férias</TabsTrigger>}
-          {contexto.podeGerenciar && <TabsTrigger value="loja">Férias da Loja</TabsTrigger>}
+          {contexto.podeGerenciar && <TabsTrigger value="loja">Férias da Filial</TabsTrigger>}
         </TabsList>
       </Tabs>
       {aba === "minhas" ? <MinhasFerias contexto={contexto} /> : <FeriasDaLoja contexto={contexto} />}

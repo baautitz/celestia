@@ -14,7 +14,7 @@ const todos = [pedido("a", "rascunho"), pedido("b", "confirmado", 3)];
 const ids = (parte: Partial<typeof SEM_FILTROS>, produtos: Set<string> | null = null) => filtrarPedidos(todos, { ...SEM_FILTROS, ...parte }, produtos).map((p) => p.id);
 
 describe("filtros da aba Pedidos", () => {
-  it("combina situação, período, Loja de destino, fornecedor e produto", () => {
+  it("combina situação, período, Filial de destino, fornecedor e produto", () => {
     expect(ids({})).toEqual(["a", "b"]);
     expect(ids({ situacoes: ["confirmado"] })).toEqual(["b"]);
     expect(ids({ periodo: { de: "2027-04-11", ate: "2027-04-12" } })).toEqual([]);

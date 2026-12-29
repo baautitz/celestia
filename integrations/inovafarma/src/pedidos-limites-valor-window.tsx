@@ -14,7 +14,7 @@ import type { LojaOpcao } from "./loja-opcao";
 import { LIMITES_BASE, nomeDaLoja } from "./pedidos-limites-comum";
 import { DadosValorLimite, type RegraLimite, type ValorLimite } from "./pedidos-limites";
 
-const TIPOS = { todas: "Todas as Lojas", porLoja: "Por Loja" } as const;
+const TIPOS = { todas: "Todas as Filiais", porLoja: "Por Filial" } as const;
 type Tipo = keyof typeof TIPOS;
 
 const paraDia = (iso: string) => (iso ? new Date(`${iso}T00:00:00`) : undefined);
@@ -35,7 +35,7 @@ export function ValorLimiteWindow({ valor, regras, lojas }: { valor?: ValorLimit
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
 
-  // A Loja que sumiu do ERP continua editável enquanto o Valor a tiver.
+  // A Filial que sumiu do ERP continua editável enquanto o Valor a tiver.
   const codigos = [...new Set([...lojas.map((l) => l.codigo), ...(anterior?.tipo === "porLoja" ? anterior.lojas.map((l) => l.codigoLoja) : [])])];
 
   const salvar = async (e: FormEvent) => {
@@ -112,7 +112,7 @@ export function ValorLimiteWindow({ valor, regras, lojas }: { valor?: ValorLimit
           ) : (
             <Stack gap="group">
               <Text variant="small" tone="muted">
-                Loja em branco fica sem limite.
+                Filial em branco fica sem limite.
               </Text>
               {codigos.map((c) => (
                 <Stack key={c} gap="field">

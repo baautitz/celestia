@@ -11,7 +11,7 @@ import { PEDIDOS_BASE } from "./pedido-rascunho-window";
 
 type Visao = "produto" | "distribuidora";
 type Estado = "pendente" | "parcial" | "recebido" | "excedente";
-interface Linha { produtoId: string; codigoProduto: number | null; nome: string; codigoLoja: number; pedida: number; recebida: number; estado: Estado; codigoFornecedor: number; fornecedor: string; /** O que a Loja de destino pediu já chegou, somando todas as origens. */ lojaOk?: boolean }
+interface Linha { produtoId: string; codigoProduto: number | null; nome: string; codigoLoja: number; pedida: number; recebida: number; estado: Estado; codigoFornecedor: number; fornecedor: string; /** O que a Filial de destino pediu já chegou, somando todas as origens. */ lojaOk?: boolean }
 interface Grupo { id: string; titulo: string; codigo: number | null; linhas: Linha[] }
 
 const ESTADOS: Record<Estado, string> = { pendente: "Pendente", parcial: "Parcial", recebido: "Recebido", excedente: "Excedente" };
@@ -31,11 +31,11 @@ function agrupar(linhas: Linha[], visao: Visao): Grupo[] {
   return [...porChave.values()];
 }
 
-/** Acompanhamento da entrada de um Pedido confirmado, no desenho do Gerar pedido: produtos, as Lojas do produto em foco e, embaixo, os fornecedores. */
+/** Acompanhamento da entrada de um Pedido confirmado, no desenho do Gerar pedido: produtos, as Filiais do produto em foco e, embaixo, os fornecedores. */
 export function EntradaWindow({ pedidoId, lojas }: { pedidoId: string; lojas: LojaOpcao[] }) {
   const [linhas, setLinhas] = useState<Linha[] | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
-  const nomeLoja = (codigo: number) => lojas.find((l) => l.codigo === codigo)?.nome ?? `Loja ${codigo}`;
+  const nomeLoja = (codigo: number) => lojas.find((l) => l.codigo === codigo)?.nome ?? `Filial ${codigo}`;
 
   useEffect(() => {
     apiFetch<{ linhas: Linha[] }>(`${PEDIDOS_BASE}/${pedidoId}/recebimento`)
@@ -54,20 +54,20 @@ export function EntradaWindow({ pedidoId, lojas }: { pedidoId: string; lojas: Lo
   if (!linhas) return <Text tone="muted">Carregando a entrada...</Text>;
 
   const contador = (g: Grupo, visao: Visao) => {
-    // Por produto conta Lojas (completas somando as origens); por fornecedor, os produtos que ele já entregou inteiros.
+    // Por produto conta Filiais (completas somando as origens); por fornecedor, os produtos que ele já entregou inteiros.
     const itens = [...g.linhas.reduce((m, l) => m.set(visao === "produto" ? String(l.codigoLoja) : l.produtoId, [...(m.get(visao === "produto" ? String(l.codigoLoja) : l.produtoId) ?? []), l]), new Map<string, Linha[]>()).values()];
     return `${itens.filter((i) => i.every((l) => (visao === "produto" ? (l.lojaOk ?? ok(l)) : ok(l)))).length}/${itens.length}`;
   };
   const colunasGrupo = (visao: Visao): DataTableColumn<Grupo>[] => [
     ...(visao === "produto" ? [{ key: "codigo", label: "Código", value: (g: Grupo) => g.codigo ?? "", searchable: true, sortable: true, cellClassName: "font-mono text-xs" } satisfies DataTableColumn<Grupo>] : []),
     { key: "titulo", label: visao === "produto" ? "Produto" : "Fornecedor", value: (g) => g.titulo, searchable: true, sortable: true, mobileRole: "primary" },
-    { key: "ok", label: visao === "produto" ? "Lojas ok" : "Produtos ok", value: (g) => contador(g, visao) },
+    { key: "ok", label: visao === "produto" ? "Filiais ok" : "Produtos ok", value: (g) => contador(g, visao) },
     { key: "pedida", label: "Pedida", format: "decimal", value: (g) => g.linhas.reduce((n, l) => n + l.pedida, 0) },
     { key: "recebida", label: "Recebida", format: "decimal", value: (g) => g.linhas.reduce((n, l) => n + l.recebida, 0) },
   ];
   const colunasLinha = (visao: Visao): DataTableColumn<Linha>[] => [
     ...(visao === "distribuidora" ? [{ key: "codigo", label: "Código", value: (l: Linha) => l.codigoProduto ?? "", cellClassName: "font-mono text-xs" } satisfies DataTableColumn<Linha>, { key: "nome", label: "Produto", value: (l: Linha) => l.nome } satisfies DataTableColumn<Linha>] : [{ key: "fornecedor", label: "Fornecedor", value: (l: Linha) => l.fornecedor } satisfies DataTableColumn<Linha>]),
-    { key: "loja", label: "Loja", value: (l) => nomeLoja(l.codigoLoja) },
+    { key: "loja", label: "Filial", value: (l) => nomeLoja(l.codigoLoja) },
     { key: "pedida", label: "Pedida", format: "decimal", value: (l) => l.pedida },
     { key: "recebida", label: "Recebida", format: "decimal", value: (l) => l.recebida },
     { key: "estado", label: "Situação", value: (l) => ESTADOS[l.estado] },
@@ -98,7 +98,7 @@ export function EntradaWindow({ pedidoId, lojas }: { pedidoId: string; lojas: Lo
             )}
           </Stack>
           <Stack grow>
-            <DataTable scroll="fill" title={emFoco ? `Lojas: ${emFoco.titulo}` : "Lojas"} columns={colunasLinha("produto")} rows={emFoco?.linhas ?? []} getRowId={(l) => `${l.codigoLoja}|${l.codigoFornecedor}`} emptyMessage="Nenhuma Loja." />
+            <DataTable scroll="fill" title={emFoco ? `Filiais: ${emFoco.titulo}` : "Filiais"} columns={colunasLinha("produto")} rows={emFoco?.linhas ?? []} getRowId={(l) => `${l.codigoLoja}|${l.codigoFornecedor}`} emptyMessage="Nenhuma Filial." />
           </Stack>
           <Stack span="full" scroll="clip">
             {porVisaoDeProduto ? (

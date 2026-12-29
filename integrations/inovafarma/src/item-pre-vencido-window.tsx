@@ -84,7 +84,7 @@ interface Props {
   onSalvo?: (salvo: ItemSalvo) => void;
 }
 
-/** Janela de Item de Pré-vencido (incluir ou editar) no Estoque de uma Loja; resolve com o Item salvo. */
+/** Janela de Item de Pré-vencido (incluir ou editar) no Estoque de uma Filial; resolve com o Item salvo. */
 export function ItemPreVencidoWindow({ codigoLoja, item, retroativa, onSalvo }: Props) {
   const { resolve } = useWindow<ItemSalvo>();
   const { feedback } = useUi();

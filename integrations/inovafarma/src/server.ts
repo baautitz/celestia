@@ -219,7 +219,7 @@ export function createInovafarmaPlugin({ auth, erpClients = {}, erpId = "inovafa
       registerPedidosLancamentoRoutes({ routes, permissions, auth, erpClient: () => erpClients[erpId], minimos, limites, audit, pedidos, falteiro, vinculos: store });
       registerPedidosFalteiroRoutes({ routes, permissions, auth, erpClient: () => erpClients[erpId], falteiro, vinculos: store, audit });
       registerPedidosEstudoRoutes({ routes, permissions, auth, erpClient: () => erpClients[erpId] });
-      // Gerar e alterar Pedido só nas Lojas do Vínculo do Usuário, salvo com a Permission de todas.
+      // Gerar e alterar Pedido só nas Filiais do Vínculo do Usuário, salvo com a Permission de todas.
       const authPedido = authDoPedido({ permissions, auth, vinculos: store, pedidos });
       registerPedidosRoutes({ routes, permissions, auth: authPedido, store: pedidos, vinculos: store, audit });
       const cotacoes = db ? new PostgresCotacaoStore(db) : new MemoryCotacaoStore();

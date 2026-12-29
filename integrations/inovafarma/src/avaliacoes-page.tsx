@@ -126,10 +126,10 @@ function MinhasAvaliacoes({ contexto }: { contexto: Contexto }) {
   }
   if (contexto.periodos.length === 0) return <SemPeriodo />;
 
-  const nomeLoja = (codigo: number) => contexto.lojas.find((l) => l.codigo === codigo)?.nome || `Loja ${codigo}`;
+  const nomeLoja = (codigo: number) => contexto.lojas.find((l) => l.codigo === codigo)?.nome || `Filial ${codigo}`;
   const colunas: DataTableColumn<Avaliacao>[] = [
     { key: "data", label: "Data", value: (a) => a.criadoEm, format: "date", sortable: true },
-    { key: "loja", label: "Loja", value: (a) => nomeLoja(a.codigoLoja), sortable: true },
+    { key: "loja", label: "Filial", value: (a) => nomeLoja(a.codigoLoja), sortable: true },
     { key: "tipo", label: "Tipo", value: (a) => a.tipo, sortable: true },
     { key: "descricao", label: "Descrição", value: (a) => a.descricao, searchable: true },
     { key: "valor", label: "Valor descontado (R$)", value: (a) => a.valor, format: "currency", sortable: true },
@@ -185,8 +185,8 @@ function AvaliacoesDaLoja({ contexto }: { contexto: Contexto }) {
   if (!contexto.todasAsLojas && contexto.lojasGerenciadas.length === 0) {
     return (
       <Alert variant="destructive">
-        <AlertTitle>Sem Loja</AlertTitle>
-        <AlertDescription>Seu usuário não está vinculado a uma Loja. Peça o vínculo a quem administra os Colaboradores.</AlertDescription>
+        <AlertTitle>Sem Filial</AlertTitle>
+        <AlertDescription>Seu usuário não está vinculado a uma Filial. Peça o vínculo a quem administra os Colaboradores.</AlertDescription>
       </Alert>
     );
   }
@@ -198,7 +198,7 @@ function AvaliacoesDaLoja({ contexto }: { contexto: Contexto }) {
       surface: "dialog",
       size: "small",
       title: avaliacao ? "Editar Avaliação" : "Nova Avaliação",
-      description: avaliacao ? avaliacao.nomeColaborador : "Avalie um Colaborador da sua Loja.",
+      description: avaliacao ? avaliacao.nomeColaborador : "Avalie um Colaborador da sua Filial.",
       content: () => <AvaliacaoWindow periodoId={periodoId} lojas={contexto.lojasGerenciadas} tipos={contexto.tipos} avaliacao={avaliacao} />,
     });
     if (resultado.status === "confirmed") void carregar();
@@ -221,7 +221,7 @@ function AvaliacoesDaLoja({ contexto }: { contexto: Contexto }) {
     void carregar();
   };
 
-  const nomeLoja = (codigo: number) => contexto.lojas.find((l) => l.codigo === codigo)?.nome || `Loja ${codigo}`;
+  const nomeLoja = (codigo: number) => contexto.lojas.find((l) => l.codigo === codigo)?.nome || `Filial ${codigo}`;
   const colunas: DataTableColumn<LinhaColaborador>[] = [
     { key: "colaborador", label: "Colaborador", value: (l) => l.nomeColaborador, searchable: true, sortable: true },
     { key: "quantidade", label: "Qtde de Avaliações", value: (l) => l.quantidade, format: "number", sortable: true },
@@ -229,7 +229,7 @@ function AvaliacoesDaLoja({ contexto }: { contexto: Contexto }) {
   ];
   const colunasDetalhe: DataTableColumn<Avaliacao>[] = [
     { key: "data", label: "Data", value: (a) => a.criadoEm, format: "date" },
-    { key: "loja", label: "Loja", value: (a) => nomeLoja(a.codigoLoja) },
+    { key: "loja", label: "Filial", value: (a) => nomeLoja(a.codigoLoja) },
     { key: "tipo", label: "Tipo", value: (a) => a.tipo },
     { key: "descricao", label: "Descrição", value: (a) => a.descricao },
     { key: "lancadoPor", label: "Lançado por", value: (a) => a.lancadoPor ?? "" },
@@ -263,16 +263,16 @@ function AvaliacoesDaLoja({ contexto }: { contexto: Contexto }) {
         <Stack direction="row" align="end" gap="section" wrap>
           <SeletorPeriodo periodos={contexto.periodos} valor={periodoId} onChange={setPeriodoId} />
           <Stack gap="field">
-            <Label>Loja</Label>
+            <Label>Filial</Label>
             <Select value={loja} onValueChange={(v) => v && setLoja(v)}>
-              <SelectTrigger aria-label="Loja">
-                <SelectValue>{(v: string) => (v === TODAS ? "Todas as Lojas" : contexto.lojasGerenciadas.find((l) => String(l.codigo) === v)?.nome || `Loja ${v}`)}</SelectValue>
+              <SelectTrigger aria-label="Filial">
+                <SelectValue>{(v: string) => (v === TODAS ? "Todas as Filiais" : contexto.lojasGerenciadas.find((l) => String(l.codigo) === v)?.nome || `Filial ${v}`)}</SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={TODAS}>Todas as Lojas</SelectItem>
+                <SelectItem value={TODAS}>Todas as Filiais</SelectItem>
                 {contexto.lojasGerenciadas.map((l) => (
                   <SelectItem key={l.codigo} value={String(l.codigo)}>
-                    {l.nome || `Loja ${l.codigo}`}
+                    {l.nome || `Filial ${l.codigo}`}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -293,7 +293,7 @@ function AvaliacoesDaLoja({ contexto }: { contexto: Contexto }) {
         rows={linhas}
         getRowId={(l) => String(l.codigoColaborador)}
         loading={carregando}
-        title="Avaliações da Loja"
+        title="Avaliações da Filial"
         emptyMessage="Nenhuma Avaliação neste período."
         search={{ placeholder: "Buscar Colaborador" }}
         totals={(filtradas) => ({ quantidade: filtradas.reduce((n, l) => n + l.quantidade, 0), total: filtradas.reduce((n, l) => n + l.total, 0) })}
@@ -324,7 +324,7 @@ function AvaliacoesDaLoja({ contexto }: { contexto: Contexto }) {
   );
 }
 
-/** Tela Avaliações: o Colaborador vê as que recebeu; o gestor lança e gerencia as da sua Loja. */
+/** Tela Avaliações: o Colaborador vê as que recebeu; o gestor lança e gerencia as da sua Filial. */
 export function AvaliacoesPage() {
   const { contexto, falha, carregar } = useContexto<Contexto>(`${BASE}/contexto`, "Erro ao carregar as Avaliações.");
   const [aba, setAba] = useTabParam<"minhas" | "loja" | "tipos">(contexto ? [contexto.podeVer && "minhas", contexto.podeGerenciar && "loja", contexto.todasAsLojas && "tipos"] : []);
@@ -336,7 +336,7 @@ export function AvaliacoesPage() {
       <Tabs value={aba} onValueChange={setAba}>
         <TabsList>
           {contexto.podeVer && <TabsTrigger value="minhas">Minhas Avaliações</TabsTrigger>}
-          {contexto.podeGerenciar && <TabsTrigger value="loja">Avaliações da Loja</TabsTrigger>}
+          {contexto.podeGerenciar && <TabsTrigger value="loja">Avaliações da Filial</TabsTrigger>}
           {contexto.todasAsLojas && <TabsTrigger value="tipos">Tipos de Avaliação</TabsTrigger>}
         </TabsList>
       </Tabs>

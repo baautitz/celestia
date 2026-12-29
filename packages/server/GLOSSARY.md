@@ -46,12 +46,12 @@ _Avoid_: ERP type, connector type
 A person registered as an employee in an ERP, who may have sales attributed to them, whether or not they have sold anything yet. It is not the same as a User, who signs in to Celestia. In sales reports, a sale is attributed to the Colaborador of each item.
 _Avoid_: Vendedor, Funcionário, Seller
 
-**Loja** (en: Store):
-A branch of the business as registered in an ERP. A sale belongs to the Loja where it was made, which may differ from the Colaborador's Loja.
-_Avoid_: Filial, Empresa, Branch
+**Filial** (en: Store; `loja` in code):
+A branch of the business as registered in an ERP. A sale belongs to the Filial where it was made, which may differ from the Colaborador's Filial.
+_Avoid_: Loja, Empresa, Branch
 
 **Vínculo do Colaborador** (en: Collaborator Link):
-The optional association of a Colaborador with one User and with the Lojas where they work, which can be more than one. Each part is independent of the other, and a User can be linked to at most one Colaborador.
+The optional association of a Colaborador with one User and with the Filiais where they work, which can be more than one. Each part is independent of the other, and a User can be linked to at most one Colaborador.
 _Avoid_: Mapping, External
 
 **Pré-vencido** (en: Near-expiry Product):
@@ -59,11 +59,11 @@ A product, as registered in an ERP, whose expiry date is close enough that the b
 _Avoid_: Vencido, Próximo do vencimento
 
 **Estoque de Pré-vencidos** (en: Near-expiry Stock):
-The Itens de Pré-vencido of a Loja, kept by whoever looks after its stock. It is not tied to a Closing Period: Itens stay until sales use them up. The Colaborador declares nothing; the shelf puts Pré-vencidos up front, so sales are assumed to take them first.
+The Itens de Pré-vencido of a Filial, kept by whoever looks after its stock. It is not tied to a Closing Period: Itens stay until sales use them up. The Colaborador declares nothing; the shelf puts Pré-vencidos up front, so sales are assumed to take them first.
 _Avoid_: Contagem, Lançamento, Inventário
 
 **Item de Pré-vencido** (en: Near-expiry Item):
-A quantity of one Pré-vencido with a given expiry month in a Loja's Estoque de Pré-vencidos, with the date it was included. Only sales from that date on use it up. The inclusion date may be set back, but never before the start of the open Closing Period (the earliest one, even if it has already ended). The same product and expiry may be included more than once, each as its own Item.
+A quantity of one Pré-vencido with a given expiry month in a Filial's Estoque de Pré-vencidos, with the date it was included. Only sales from that date on use it up. The inclusion date may be set back, but never before the start of the open Closing Period (the earliest one, even if it has already ended). The same product and expiry may be included more than once, each as its own Item.
 _Avoid_: Lançamento, Registro
 
 **Restante** (en: Remaining):
@@ -71,7 +71,7 @@ What is left of an Item de Pré-vencido after its Baixas. An Item with nothing R
 _Avoid_: Saldo, Sobra
 
 **Baixa de Pré-vencido** (en: Near-expiry Write-off):
-The quantity of a sale in the ERP that used up Itens de Pré-vencido of the Loja where it was made, credited to the Colaborador who made the sale. A sale uses up the nearest expiry first, and among equal expiries the Item included first; it keeps doing so after the expiry passes, until the Item is used up. A cancelled sale loses its Baixa and gives the quantity back. Baixas of a closed Closing Period no longer change.
+The quantity of a sale in the ERP that used up Itens de Pré-vencido of the Filial where it was made, credited to the Colaborador who made the sale. A sale uses up the nearest expiry first, and among equal expiries the Item included first; it keeps doing so after the expiry passes, until the Item is used up. A cancelled sale loses its Baixa and gives the quantity back. Baixas of a closed Closing Period no longer change.
 _Avoid_: Venda de Pré-vencido, Lançamento, Ajuste
 
 **Correção de Baixa** (en: Write-off Correction):
@@ -83,11 +83,11 @@ A named group of Avaliações. Every Avaliação belongs to exactly one, and a M
 _Avoid_: Grupo de Avaliação, Categoria
 
 **Avaliação do Colaborador** (en: Collaborator Assessment):
-A record made by a manager about a Colaborador of one of their Lojas, within a Closing Period, with a description and an amount to discount from the Colaborador, which may be zero. It keeps the Loja it was made in, even if the Colaborador later changes Loja. A Colaborador can be assessed without a Vínculo or a User. Their Lojas are only those confirmed in their Vínculo; a Colaborador with no Loja confirmed appears only under all Lojas, never under the Loja the ERP gives them. The Colaborador sees their own Avaliações only through their linked User.
+A record made by a manager about a Colaborador of one of their Filiais, within a Closing Period, with a description and an amount to discount from the Colaborador, which may be zero. It keeps the Filial it was made in, even if the Colaborador later changes Filial. A Colaborador can be assessed without a Vínculo or a User. Their Filiais are only those confirmed in their Vínculo; a Colaborador with no Filial confirmed appears only under all Filiais, never under the Filial the ERP gives them. The Colaborador sees their own Avaliações only through their linked User.
 _Avoid_: Advertência, Desconto, Ocorrência
 
 **Ajuste de Estoque** (en: Stock Adjustment):
-A movement registered in an ERP that changes the quantity of one or more products in a Loja, up (+) or down (−), outside of sales and purchases. Celestia only reads it.
+A movement registered in an ERP that changes the quantity of one or more products in a Filial, up (+) or down (−), outside of sales and purchases. Celestia only reads it.
 _Avoid_: Acerto, Inventário, Movimentação
 
 **Justificativa do Ajuste** (en: Adjustment Justification):
@@ -113,17 +113,17 @@ The InovaFarma module where the buyer sees what to buy, quotes with suppliers an
 _Avoid_: Compras
 
 **Lançamento** (en: Order Entry):
-The Pedidos tab that shows, per product and per Loja, the current stock and the quantity sold in a date filter, with the monthly sales and purchases of the product in focus. The date filter is either a period (from–to) or from a date until today; it is independent of Closing Periods and opens on the previous day. The products ticked in its grid stay ticked while the filters change. Seeing it takes the Permission `inovafarma:pedidos-lancamento:ver`.
+The Pedidos tab that shows, per product and per Filial, the current stock and the quantity sold in a date filter, with the monthly sales and purchases of the product in focus. The date filter is either a period (from–to) or from a date until today; it is independent of Closing Periods and opens on the previous day. The products ticked in its grid stay ticked while the filters change. Seeing it takes the Permission `inovafarma:pedidos-lancamento:ver`.
 _Avoid_: Lançamentos (the menu Seção), Sugestão
 
 **Estoque Atual** (en: Current Stock):
-The quantity of a product in a Loja right now, as `Produto_Estoque.Estoque` in the ERP; across Lojas it is their sum.
+The quantity of a product in a Filial right now, as `Produto_Estoque.Estoque` in the ERP; across Filiais it is their sum.
 
 **Movimentação Mensal** (en: Monthly Movement):
-The quantity of a product sold (net sales rules) and bought (invoice entries) in each of the last twelve months, for the Lojas in the filter.
+The quantity of a product sold (net sales rules) and bought (invoice entries) in each of the last twelve months, for the Filiais in the filter.
 
 **Visão Salva** (en: Saved View):
-The Lojas, Filtro de produtos (Produtos, Grupos, Seções and Laboratórios) and "only with minimum" a buyer saved from the Lançamento filters, never the date (it always opens on the previous day). It is private to the User, and at most one is marked to open by default.
+The Filiais, Filtro de produtos (Produtos, Grupos, Seções and Laboratórios) and "only with minimum" a buyer saved from the Lançamento filters, never the date (it always opens on the previous day). It is private to the User, and at most one is marked to open by default.
 _Avoid_: Filtro salvo
 
 **Cotação** (en: Quote):
@@ -193,7 +193,7 @@ The calculation of the Realizado, % Atingido and Prêmio of every Participante o
 _Avoid_: Cálculo, Fechamento
 
 **Meta de Avaliações** (en: Assessment Goal):
-A Meta in which each Participante starts the Closing Period with an amount of money and the discounts of their Avaliações of one Tipo de Avaliação in that Closing Period are taken from it, whatever Loja they were made in. Its Prêmio is the Saldo, and it is Atingida while the Saldo is above zero.
+A Meta in which each Participante starts the Closing Period with an amount of money and the discounts of their Avaliações of one Tipo de Avaliação in that Closing Period are taken from it, whatever Filial they were made in. Its Prêmio is the Saldo, and it is Atingida while the Saldo is above zero.
 _Avoid_: Meta de conduta
 
 **Saldo** (en: Balance):
@@ -211,7 +211,7 @@ A named group of Permissions assigned to users. A user has exactly one Role.
 _Avoid_: Perfil, Perfil de Acesso, profile
 
 **Visualização** (en: View):
-A scope in which a Plugin report can be seen, such as general, by Loja or individual. A Plugin declares each Visualização as a Permission, and the customer decides which Roles have it.
+A scope in which a Plugin report can be seen, such as general, by Filial or individual. A Plugin declares each Visualização as a Permission, and the customer decides which Roles have it.
 _Avoid_: Filtro, Modo
 
 **Deactivate** (a User):

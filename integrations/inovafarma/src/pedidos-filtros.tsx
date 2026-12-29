@@ -16,9 +16,9 @@ export interface FiltrosPedidos {
   /** Dias `AAAA-MM-DD` de criação; null sem filtro. */
   periodo: { de: string; ate: string } | null;
   situacoes: Pedido["status"][];
-  /** Lojas de destino. */
+  /** Filiais de destino. */
   lojas: number[];
-  /** Código da distribuidora, ou o negativo do código da Loja fornecedora. */
+  /** Código da distribuidora, ou o negativo do código da Filial fornecedora. */
   fornecedor: number | null;
   entradas: EntradaLista[];
 }
@@ -55,7 +55,7 @@ export const resumoDosFiltros = (f: FiltrosPedidos, situacoes: Record<Pedido["st
   [
     f.periodo ? `Criados de ${data(f.periodo.de).toLocaleDateString("pt-BR")} a ${data(f.periodo.ate).toLocaleDateString("pt-BR")}` : null,
     f.situacoes.length ? f.situacoes.map((s) => situacoes[s]).join(", ") : null,
-    f.lojas.length ? `${f.lojas.length} ${f.lojas.length === 1 ? "Loja" : "Lojas"}` : null,
+    f.lojas.length ? `${f.lojas.length} ${f.lojas.length === 1 ? "Filial" : "Filiais"}` : null,
     f.fornecedor !== null ? (fornecedores.find((x) => x.codigo === f.fornecedor)?.nome ?? "Fornecedor") : null,
     f.entradas.length ? "Filtro de produtos" : null,
   ]

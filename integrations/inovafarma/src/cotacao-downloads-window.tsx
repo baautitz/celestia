@@ -7,7 +7,7 @@ import { Tabs, TabsList, TabsTrigger } from "@platform/ui/components/tabs";
 import { usePreference } from "@platform/ui/hooks/use-preference";
 import { WindowActions, WindowCancelButton } from "@platform/ui/imperative/use-window";
 
-/** Como o arquivo sai: com as Lojas somadas, ou separado por Loja (seção no PDF, aba extra na planilha). */
+/** Como o arquivo sai: com as Filiais somadas, ou separado por Filial (seção no PDF, aba extra na planilha). */
 export type ModoDownload = "consolidado" | "loja";
 const aceita = (v: unknown): v is ModoDownload => v === "consolidado" || v === "loja";
 
@@ -40,7 +40,7 @@ export function CotacaoDownloadsWindow({ distribuidoras, tipo, semModo = false, 
           <Tabs value={modo} onValueChange={(v) => { if (aceita(v)) salvarModo(v); }}>
             <TabsList aria-label="Como separar o arquivo">
               <TabsTrigger value="consolidado">Consolidado</TabsTrigger>
-              <TabsTrigger value="loja">Separado por Loja</TabsTrigger>
+              <TabsTrigger value="loja">Separado por Filial</TabsTrigger>
             </TabsList>
           </Tabs>
         )}

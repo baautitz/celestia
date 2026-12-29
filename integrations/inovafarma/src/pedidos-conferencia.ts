@@ -20,7 +20,7 @@ export function estadoDaLinha(pedida: number, recebida: number): EstadoDaLinha {
   return recebida === pedida ? "recebido" : "excedente";
 }
 
-/** Entra na conferência o que outras Lojas fornecem e, do produto com fornecedor escolhido, a linha inteira. */
+/** Entra na conferência o que outras Filiais fornecem e, do produto com fornecedor escolhido, a linha inteira. */
 export function conferir(pedido: Pick<Pedido, "itens" | "escolhas">, recebidas: Map<string, number>): LinhaConferida[] {
   return pedido.itens.flatMap((i) =>
     i.quantidades.flatMap((q) => {

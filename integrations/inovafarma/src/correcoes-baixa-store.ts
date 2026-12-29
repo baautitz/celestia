@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-/** Correção de Baixa de uma linha de venda (venda + produto) de uma Loja. */
+/** Correção de Baixa de uma linha de venda (venda + produto) de uma Filial. */
 export interface CorrecaoBaixa {
   id: string;
   /** Período da venda: só se corrige no Closing Period aberto. */
@@ -28,7 +28,7 @@ export interface CorrecaoBaixaStore {
   /** Lança `CorrecaoDuplicadaError` se a linha de venda já tem Correção. */
   criar(nova: NovaCorrecaoBaixa): Promise<CorrecaoBaixa>;
   get(id: string): Promise<CorrecaoBaixa | null>;
-  /** Correções das vendas de uma Loja. */
+  /** Correções das vendas de uma Filial. */
   daLoja(codigoLoja: number): Promise<CorrecaoBaixa[]>;
   /** Compare-and-set pela `version`; null se a Correção mudou ou sumiu. */
   atualizar(id: string, valores: EdicaoCorrecaoBaixa, expectedVersion: number): Promise<CorrecaoBaixa | null>;

@@ -19,7 +19,7 @@ export interface PedidoStore {
   marcarCotado(id: string): Promise<Pedido | null>;
   /** Compare-and-set pela `version`: cotado -> confirmado com o fornecedor escolhido por produto; null se mudou ou não está cotado. */
   confirmar(id: string, escolhas: Escolhas, expectedVersion: number): Promise<Pedido | null>;
-  /** Compare-and-set pela `version`: o Pedido só de Lojas é confirmado sem cotação, de qualquer situação antes da confirmação. */
+  /** Compare-and-set pela `version`: o Pedido só de Filiais é confirmado sem cotação, de qualquer situação antes da confirmação. */
   confirmarSemCotacao(id: string, expectedVersion: number): Promise<Pedido | null>;
   /** Grava o resultado da conferência com a NF em um Pedido confirmado ou já em recebimento; null se o Pedido não está nessa fase. */
   registrarRecebimento(id: string, status: "confirmado" | "parcialmente_recebido" | "recebido"): Promise<Pedido | null>;

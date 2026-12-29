@@ -69,7 +69,7 @@ describe("FériasPage", () => {
     contexto = { ...contexto, podeGerenciar: false };
     renderizar();
     expect(await screen.findByRole("tab", { name: "Minhas Férias" })).toBeTruthy();
-    expect(screen.queryByRole("tab", { name: "Férias da Loja" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Férias da Filial" })).toBeNull();
   });
 
   it("o Colaborador vê suas Férias com a contagem de dias", async () => {

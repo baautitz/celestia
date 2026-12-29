@@ -72,7 +72,7 @@ describe("PontualidadePage", () => {
     contexto = { ...contexto, podeGerenciar: false };
     renderizar();
     expect(await screen.findByRole("tab", { name: "Minha Pontualidade" })).toBeTruthy();
-    expect(screen.queryByRole("tab", { name: "Pontualidade da Loja" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Pontualidade da Filial" })).toBeNull();
   });
 
   it("o Colaborador vê suas ocorrências de Pontualidade", async () => {

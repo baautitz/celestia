@@ -25,7 +25,7 @@ describe("Store do Falteiro", () => {
     const store = new MemoryFalteiroStore();
     await store.criar({ produtoId: "p-1", codigoLoja: 1, quantidade: 2, observacao: null }, autor);
     await store.criar({ produtoId: "p-1", codigoLoja: 2, quantidade: 5, observacao: null }, autor);
-    await store.criar({ produtoId: "p-1", codigoLoja: null, quantidade: 10, observacao: "Todas as Lojas" }, autor);
+    await store.criar({ produtoId: "p-1", codigoLoja: null, quantidade: 10, observacao: "Todas as Filiais" }, autor);
 
     await expect(store.criar({ produtoId: "p-1", codigoLoja: 1, quantidade: 4, observacao: null }, autor)).rejects.toBeInstanceOf(FaltaDuplicadaError);
     await expect(store.criar({ produtoId: "p-1", codigoLoja: null, quantidade: 1, observacao: null }, autor)).rejects.toBeInstanceOf(FaltaDuplicadaError);

@@ -28,8 +28,8 @@ async function montar({ todas = false, lojas }: { todas?: boolean; lojas?: numbe
   return { app, gerar, cancelar, deLoja1, deDuas };
 }
 
-describe("recorte de Pedidos por Loja", () => {
-  it("gera e cancela só quando todas as Lojas do Pedido são do Vínculo; consultar é livre", async () => {
+describe("recorte de Pedidos por Filial", () => {
+  it("gera e cancela só quando todas as Filiais do Pedido são do Vínculo; consultar é livre", async () => {
     const { app, gerar, cancelar, deLoja1, deDuas } = await montar({ lojas: [1] });
     expect((await gerar(1)).status).toBe(200);
     expect((await gerar(1, 2)).status).toBe(403);
@@ -38,7 +38,7 @@ describe("recorte de Pedidos por Loja", () => {
     expect((await app.request(`/pedidos/${deDuas.id}`)).status).toBe(200);
   });
 
-  it("sem Vínculo não altera nada, e a Permission de todas as Lojas libera", async () => {
+  it("sem Vínculo não altera nada, e a Permission de todas as Filiais libera", async () => {
     expect((await (await montar({})).gerar(1)).status).toBe(403);
     expect((await (await montar({ todas: true })).gerar(1, 2)).status).toBe(200);
   });

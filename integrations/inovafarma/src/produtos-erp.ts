@@ -11,7 +11,7 @@ export const parametrosBusca = (q: string) => ({ busca: q, buscaLike: `%${q.repl
 
 /**
  * Produtos pelo código de barras (principal ou alternativo) ou por parte do nome, sem os eliminados. Com `somenteAtivos`,
- * só os ativos em ao menos uma Loja (o ERP guarda o "ativo" por Loja, em `Produto_Estoque.Ativo`).
+ * só os ativos em ao menos uma Filial (o ERP guarda o "ativo" por Filial, em `Produto_Estoque.Ativo`).
  * Colunas: `produtoId` (Produto.rowguid), `nome` e `codigoBarra`.
  */
 export const buscaProdutosSql = ({ somenteAtivos }: { somenteAtivos: boolean }) => `

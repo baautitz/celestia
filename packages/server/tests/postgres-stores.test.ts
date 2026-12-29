@@ -389,7 +389,7 @@ describe.skipIf(!dbTestsEnabled)("stores contra Postgres real", () => {
         abrangenciaEm: "2027-04-10T13:00:00.000Z",
       };
 
-      it("cria, lista pela Loja na ordem de inclusão, edita e exclui com a version", async () => {
+      it("cria, lista pela Filial na ordem de inclusão, edita e exclui com a version", async () => {
         const store = new PostgresEstoquePreVencidoStore(db);
         const depois = await store.criar({ ...novo, abrangenciaEm: "2027-04-11T09:00:00.000Z" });
         const criado = await store.criar(novo);
@@ -405,7 +405,7 @@ describe.skipIf(!dbTestsEnabled)("stores contra Postgres real", () => {
         expect(await store.get(criado.id)).toBeNull();
       });
 
-      it("grava as Baixas congeladas do Período por Loja, substitui ao gravar de novo e descarta na reabertura", async () => {
+      it("grava as Baixas congeladas do Período por Filial, substitui ao gravar de novo e descarta na reabertura", async () => {
         const store = new PostgresBaixasCongeladasStore(db);
         const venda = { vendaId: 1, data: "2027-04-12 10:00:00", cancelada: false, codigoColaborador: 7, nomeColaborador: "ANA", produtoId: "guid-1", quantidade: 2 };
         const congelada = (periodoId: string, codigoLoja: number, ate: string) => ({
@@ -427,7 +427,7 @@ describe.skipIf(!dbTestsEnabled)("stores contra Postgres real", () => {
         expect(await store.doPeriodo("abril")).toEqual([]);
       });
 
-      it("cria uma Correção de Baixa por linha de venda, lista pela Loja, edita e exclui com a version", async () => {
+      it("cria uma Correção de Baixa por linha de venda, lista pela Filial, edita e exclui com a version", async () => {
         const store = new PostgresCorrecaoBaixaStore(db);
         const nova = { periodoId: "p1", codigoLoja: 1, vendaId: 10, produtoId: "guid-1", quantidade: 1, motivo: "Sem desconto", autorId: "gil", autorNome: "Gil" };
         const criada = await store.criar(nova);
@@ -446,7 +446,7 @@ describe.skipIf(!dbTestsEnabled)("stores contra Postgres real", () => {
     describe("Avaliações do Colaborador", () => {
       const nova = { periodoId: "p1", codigoColaborador: 7, nomeColaborador: "ANA", codigoLoja: 1, tipoAvaliacaoId: "tav_padrao", descricao: "Atraso", valorCentavos: 1250, criadoPor: "gil" };
 
-      it("cria, lista pelo período e pelas Lojas, edita e exclui com a version", async () => {
+      it("cria, lista pelo período e pelas Filiais, edita e exclui com a version", async () => {
         const store = new PostgresAvaliacaoStore(db);
         const criada = await store.criar(nova);
         await store.criar({ ...nova, codigoLoja: 2, valorCentavos: 0 });
@@ -478,7 +478,7 @@ describe.skipIf(!dbTestsEnabled)("stores contra Postgres real", () => {
     });
 
     describe("Férias e Pontualidade", () => {
-      it("persiste, lista por Loja/Colaborador, edita e exclui com version", async () => {
+      it("persiste, lista por Filial/Colaborador, edita e exclui com version", async () => {
         const ferias = new PostgresFeriasStore(db);
         const f = await ferias.criar({
           codigoColaborador: 7,

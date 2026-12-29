@@ -89,7 +89,7 @@ describe("Confirmação do Pedido", () => {
     expect(linhas.filter((l) => l.produtoId === "p-1" && l.codigoLoja === loja).map((l) => [l.fornecedor, l.pedida > 0, l.recebida])).toEqual([["BETA", true, 0], ["ALFA", false, 1]]);
   });
 
-  it("aceita o produto dividido por Loja e distribuidora, e recusa distribuidora sem preço ou Loja fora do produto", async () => {
+  it("aceita o produto dividido por Filial e distribuidora, e recusa distribuidora sem preço ou Filial fora do produto", async () => {
     const b = await boot();
     const loja = dipirona.quantidades[0]?.codigoLoja ?? 0;
     const dividir = (...parcelas: [number, number][]) => ({ escolhas: { "p-1": parcelas.map(([codigoLoja, codigoFornecedor]) => ({ codigoLoja, codigoFornecedor, quantidade: 1 })), "p-2": 7 }, version: b.version });
@@ -169,7 +169,7 @@ describe("PDF por fornecedor", () => {
 });
 
 describe("Conferência com a NF", () => {
-  it("consulta Compra/Compra_Produto do produto e da Loja, não eliminadas, desde a data do Pedido", async () => {
+  it("consulta Compra/Compra_Produto do produto e da Filial, não eliminadas, desde a data do Pedido", async () => {
     const b = await boot();
     await confirmar(b);
     await conferir(b);
@@ -182,7 +182,7 @@ describe("Conferência com a NF", () => {
     expect(String(compra?.params?.desde)).toMatch(/^\d{4}-\d{2}-\d{2} 00:00:00$/);
   });
 
-  it("calcula os estados por produto e Loja e leva o Pedido a parcialmente recebido", async () => {
+  it("calcula os estados por produto e Filial e leva o Pedido a parcialmente recebido", async () => {
     const b = await boot({ entradas: [{ produtoId: "p-1", codigoLoja: 1, recebida: 10 }, { produtoId: "p-2", codigoLoja: 1, recebida: 5 }] });
     await confirmar(b);
     const res = await conferir(b);

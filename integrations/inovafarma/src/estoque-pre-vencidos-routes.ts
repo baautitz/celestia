@@ -46,7 +46,7 @@ const FiltroLoja = z.object({ codigoLoja: CodigoEmTexto });
 /** O que a API devolve: nunca o código do produto no ERP. */
 export const itemPublico = ({ codigoProduto: _codigoProduto, ...resto }: ItemPreVencido) => resto;
 
-/** Rotas do Estoque de Pré-vencidos: incluir, listar, editar e excluir Itens nas Lojas do Vínculo. */
+/** Rotas do Estoque de Pré-vencidos: incluir, listar, editar e excluir Itens nas Filiais do Vínculo. */
 export function registerEstoquePreVencidosRoutes({ routes, permissions, auth, vinculos, periods, audit, ...baixasDeps }: EstoquePreVencidosRoutesDeps): void {
   const { erpClient, store } = baixasDeps;
   const gerir = INOVAFARMA_PERMISSIONS.ref("pre-vencidos-estoque:manage");
@@ -148,7 +148,7 @@ export function registerEstoquePreVencidosRoutes({ routes, permissions, auth, vi
     return c.json({ ...itemPublico(criado), restante: criado.quantidade }, 201);
   });
 
-  /** Item de uma Loja do Vínculo de quem pede; senão devolve a resposta de recusa. */
+  /** Item de uma Filial do Vínculo de quem pede; senão devolve a resposta de recusa. */
   const itemDaLoja = async (c: AuthContext) => {
     if (!pode(c)) return { recusa: c.json({ error: gerir.deniedMessage }, 403) } as const;
     const item = await store.get(c.req.param("id") ?? "");

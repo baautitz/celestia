@@ -6,7 +6,7 @@ import { Switch } from "@platform/ui/components/switch";
 import { WindowActions, WindowCancelButton, useWindow } from "@platform/ui/imperative/use-window";
 import type { LojaOpcao } from "./loja-opcao";
 
-/** Escolha das Lojas de um Colaborador: uma chave por Loja. Resolve com os códigos marcados, em ordem. */
+/** Escolha das Filiais de um Colaborador: uma chave por Filial. Resolve com os códigos marcados, em ordem. */
 export function LojasColaboradorWindow({ opcoes, lojas }: { opcoes: LojaOpcao[]; lojas: number[] }) {
   const { resolve } = useWindow<number[]>();
   const [marcadas, setMarcadas] = useState<ReadonlySet<number>>(() => new Set(lojas));
@@ -35,7 +35,7 @@ export function LojasColaboradorWindow({ opcoes, lojas }: { opcoes: LojaOpcao[];
   return (
     <>
       <Stack gap="group">
-        {opcoes.length > 8 && <Input aria-label="Buscar Loja" placeholder="Buscar Loja" value={busca} onChange={(e) => setBusca(e.target.value)} />}
+        {opcoes.length > 8 && <Input aria-label="Buscar Filial" placeholder="Buscar Filial" value={busca} onChange={(e) => setBusca(e.target.value)} />}
         <Stack direction="row" align="center" justify="between" gap="group">
           <Text variant="caption" tone="muted">
             {marcadas.size} de {opcoes.length} selecionadas
@@ -58,7 +58,7 @@ export function LojasColaboradorWindow({ opcoes, lojas }: { opcoes: LojaOpcao[];
           ))}
           {visiveis.length === 0 && (
             <Text variant="small" tone="muted">
-              Nenhuma Loja encontrada.
+              Nenhuma Filial encontrada.
             </Text>
           )}
         </Stack>

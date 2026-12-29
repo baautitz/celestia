@@ -131,7 +131,7 @@ interface LojaLancamento {
   sugestao: number;
   /** Pedido aberto menos as entradas de NF. */
   aChegar: number;
-  /** 0 enquanto a Loja não tem mínimo/máximo gravado. */
+  /** 0 enquanto a Filial não tem mínimo/máximo gravado. */
   version: number;
 }
 
@@ -160,7 +160,7 @@ interface LinhaMes {
   comprada: number | null;
 }
 
-/** Os códigos de Loja por parâmetro (`@loja0`…); sem Lojas, todas. */
+/** Os códigos de Filial por parâmetro (`@loja0`…); sem Filiais, todas. */
 function filtroDeLojas(coluna: string, lojas: number[] | undefined, params: Record<string, unknown>): string {
   if (!lojas?.length) return "";
   lojas.forEach((codigo, i) => {
@@ -170,7 +170,7 @@ function filtroDeLojas(coluna: string, lojas: number[] | undefined, params: Reco
 }
 
 /**
- * Vendas do período por produto e Loja (regras da Venda Líquida), com o estoque atual da Loja. Os filtros entram por
+ * Vendas do período por produto e Filial (regras da Venda Líquida), com o estoque atual da Filial. Os filtros entram por
  * parâmetro, nunca no SQL.
  */
 export const produtosSql = (filtroVenda: string) => `
@@ -191,7 +191,7 @@ export const produtosSql = (filtroVenda: string) => `
   ORDER BY p.NomeProduto, g.codigoLoja
 `;
 
-/** Dados e estoques por Loja dos produtos em falta que não tiveram venda no período mas passam nos filtros de produto. */
+/** Dados e estoques por Filial dos produtos em falta que não tiveram venda no período mas passam nos filtros de produto. */
 const faltantesSemVendaSql = (n: number, filtroProduto: string, filtroLojasEstoque: string) => {
   const ids = Array.from({ length: n }, (_, i) => `@faltante${i}`).join(", ");
   return `
@@ -243,9 +243,9 @@ const movimentacaoSql = (filtroVenda: string, filtroCompra: string) => `
   ORDER BY mes
 `;
 
-/** Quantas distribuidoras (as de entrada mais recente) a janela de uma Loja já traz preenchidas. */
+/** Quantas distribuidoras (as de entrada mais recente) a janela de uma Filial já traz preenchidas. */
 const MAX_ENTRADAS_POR_LOJA = 3;
-/** As distribuidoras que já deram entrada de NF nos produtos (todo o histórico), por Loja, a mais recente primeiro. */
+/** As distribuidoras que já deram entrada de NF nos produtos (todo o histórico), por Filial, a mais recente primeiro. */
 const entradasSql = (produtos: string) => `
   SELECT produtoId, codigoLoja, codigoFornecedor
   FROM (
@@ -263,7 +263,7 @@ const entradasSql = (produtos: string) => `
   WHERE y.n <= ${MAX_ENTRADAS_POR_LOJA}
   ORDER BY y.produtoId, y.codigoLoja, y.n`;
 
-/** O valor unitário da última compra (entrada de NF) do produto em cada Loja. */
+/** O valor unitário da última compra (entrada de NF) do produto em cada Filial. */
 const ULTIMAS_COMPRAS_SQL = `
   SELECT codigoLoja, CAST(preco AS float) AS preco
   FROM (
@@ -275,7 +275,7 @@ const ULTIMAS_COMPRAS_SQL = `
   ) x
   WHERE x.n = 1`;
 
-/** O estoque atual do produto em cada Loja, tenha ou não venda no período. */
+/** O estoque atual do produto em cada Filial, tenha ou não venda no período. */
 const ESTOQUES_SQL = `
   SELECT pe.CodigoEmpresa AS codigoLoja, CAST(pe.Estoque AS float) AS estoque
   FROM Produto_Estoque pe
@@ -283,7 +283,7 @@ const ESTOQUES_SQL = `
   WHERE CONVERT(varchar(36), p.rowguid) = @produtoId`;
 
 const MAX_PRODUTOS_ESTOQUE = 500;
-/** Estoque atual por Loja de um lote de produtos, para preencher Lojas sem venda no período. */
+/** Estoque atual por Filial de um lote de produtos, para preencher Filiais sem venda no período. */
 const estoquesDosProdutosSql = (n: number, filtroLojasEstoque: string) => {
   const ids = Array.from({ length: n }, (_, i) => `@est${i}`).join(", ");
   return `
@@ -344,7 +344,7 @@ export async function aChegarDosPedidos(client: ErpQuery, pedidos: PedidoStore):
 const hojeNoErp = () => horaDoErp(new Date().toISOString()).slice(0, 10);
 const diaAnterior = (dia: string) => new Date(Date.parse(`${dia}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
-/** Lançamento de Pedidos: filtros, grade de produtos por Loja e movimentação mensal. Só leitura no ERP. */
+/** Lançamento de Pedidos: filtros, grade de produtos por Filial e movimentação mensal. Só leitura no ERP. */
 export function registerPedidosLancamentoRoutes({ routes, permissions, auth, erpClient, minimos, limites, audit, pedidos, falteiro, vinculos }: PedidosLancamentoRoutesDeps): void {
   const recusa = (c: AuthContext) => (permissions.has(c.get("user")?.permissions, VER.key) ? null : c.json({ error: VER.deniedMessage }, 403));
 
@@ -516,7 +516,7 @@ export function registerPedidosLancamentoRoutes({ routes, permissions, auth, erp
         produto.aChegar += aChegar;
       };
 
-      // Preenche o estoque atual das Lojas que não tiveram venda no período e o último distribuidor de cada produto.
+      // Preenche o estoque atual das Filiais que não tiveram venda no período e o último distribuidor de cada produto.
       const idsProdutos = [...porProduto.keys()];
       for (let i = 0; i < idsProdutos.length; i += MAX_PRODUTOS_ESTOQUE) {
         const lote = idsProdutos.slice(i, i + MAX_PRODUTOS_ESTOQUE);
@@ -547,7 +547,7 @@ export function registerPedidosLancamentoRoutes({ routes, permissions, auth, erp
         }
       }
 
-      // A Loja com mínimo gravado mas sem venda nem linha em Produto_Estoque entra com o que está gravado (e a version dele),
+      // A Filial com mínimo gravado mas sem venda nem linha em Produto_Estoque entra com o que está gravado (e a version dele),
       // senão a grade a mostraria vazia e a próxima edição seria recusada como conflito.
       for (const produto of porProduto.values()) {
         for (const d of definidos.values()) {

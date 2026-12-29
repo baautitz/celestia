@@ -23,7 +23,7 @@ export interface DesempenhoRoutesDeps {
 
 const COLUNAS_MANAGE = INOVAFARMA_PERMISSIONS.ref("colunas-desempenho:manage").key;
 
-/** A Loja filtra as vendas feitas nela, ou os Colaboradores vinculados a ela com as vendas deles em todas as Lojas. */
+/** A Filial filtra as vendas feitas nela, ou os Colaboradores vinculados a ela com as vendas deles em todas as Filiais. */
 const FILTROS_POR = ["vendas", "colaboradores"] as const;
 
 const DATAS_OBRIGATORIAS = "Parâmetros 'dataInicio' e 'dataFim' são obrigatórios no formato YYYY-MM-DD.";
@@ -40,7 +40,7 @@ const Consulta = z
       .object({ dataInicio: z.string(), dataFim: z.string(), codigoEmpresa: z.number().optional(), filtrarPor: z.enum(FILTROS_POR) })
       .refine(({ dataInicio, dataFim }) => dataInicio <= dataFim, { error: "A data final não pode ser anterior à data inicial.", path: ["dataFim"] })
       .refine(({ filtrarPor, codigoEmpresa }) => filtrarPor === "vendas" || codigoEmpresa !== undefined, {
-        error: "Escolha uma Loja para filtrar pelos Colaboradores dela.",
+        error: "Escolha uma Filial para filtrar pelos Colaboradores dela.",
         path: ["codigoEmpresa"],
       }),
   );
@@ -88,7 +88,7 @@ const medidas = (t: TotalColuna, totalLiquido: number, comTicket: boolean) => ({
 export function registerDesempenhoRoutes({ routes, permissions, auth, erpClient, vinculos, periods, colunas }: DesempenhoRoutesDeps): void {
   const visualizacoesDe = (c: AuthContext) => visualizacoesDoContexto(c, permissions, vinculos, VISUALIZACAO_PERMISSION);
 
-  // A tela decide o que mostrar por aqui: os Períodos, as Visualizações disponíveis e as Lojas que cada uma permite filtrar.
+  // A tela decide o que mostrar por aqui: os Períodos, as Visualizações disponíveis e as Filiais que cada uma permite filtrar.
   routes.get("/relatorios/vendas-colaborador/visualizacoes", auth, async (c: AuthContext) => {
     const { disponiveis, lojas } = await visualizacoesDe(c);
     const lojasErp = disponiveis.some((v) => v !== "individual") ? (await lojasDoErp(erpClient())).map(({ codigo, nome }) => ({ codigoEmpresa: codigo, nome })) : [];
@@ -124,15 +124,15 @@ export function registerDesempenhoRoutes({ routes, permissions, auth, erpClient,
       dataFim: `${dataFim} 23:59:59`,
     };
 
-    // Loja: toda venda feita nas Lojas do vínculo, de qualquer vendedor. Individual: toda venda do
-    // Colaborador, em qualquer Loja: quem vendeu fora das suas Lojas continua no próprio Individual.
-    // Filtrar por Colaboradores troca as vendas da Loja pelos Colaboradores vinculados a ela, em todas as Lojas.
+    // Filial: toda venda feita nas Filiais do vínculo, de qualquer vendedor. Individual: toda venda do
+    // Colaborador, em qualquer Filial: quem vendeu fora das suas Filiais continua no próprio Individual.
+    // Filtrar por Colaboradores troca as vendas da Filial pelos Colaboradores vinculados a ela, em todas as Filiais.
     let filtroEmpresa = "";
     if (visualizacao === "loja" && lojaPedida !== undefined && !lojasVinculo.includes(lojaPedida)) {
-      return c.json({ error: "A Loja informada não está vinculada ao seu Colaborador." }, 403);
+      return c.json({ error: "A Filial informada não está vinculada ao seu Colaborador." }, 403);
     }
     if (visualizacao !== "individual" && filtrarPor === "colaboradores" && lojaPedida !== undefined) {
-      // Colaboradores vinculados à Loja, com as vendas deles em qualquer Loja; sem nenhum, o relatório vem vazio.
+      // Colaboradores vinculados à Filial, com as vendas deles em qualquer Filial; sem nenhum, o relatório vem vazio.
       const daLoja = (await vinculos.list()).filter((v) => v.lojas.includes(lojaPedida)).map((v) => v.codigoColaborador);
       filtroEmpresa = daLoja.length ? `AND vp.CodigoFuncionario IN (${daLoja.map((_, i) => `@colaborador${i}`).join(", ")})` : "AND 1 = 0";
       daLoja.forEach((codigo, i) => {

@@ -4,11 +4,11 @@ import type { ParticipanteMeta } from "./metas-store.js";
 import { alvoComFerias } from "./ferias.js";
 import { faixasPorValor, indicadorDoTipo, reduzAlvoEmFerias, reduzPremioEmFerias, type DadosTipoMeta, type RegraPremio } from "./tipos-meta.js";
 
-/** O que o Período tem de um Colaborador, somado em todas as Lojas. */
+/** O que o Período tem de um Colaborador, somado em todas as Filiais. */
 export interface DadosColaborador {
   /** Realizado de cada Indicador de vendas, na unidade do Indicador (R$ em centavos); a Lista de Produtos é a do Tipo de Meta apurado. */
   indicadores: Partial<Record<IndicadorId, number>>;
-  /** Descontos das Avaliações do Período, de qualquer Loja, do Tipo de Avaliação da Meta. */
+  /** Descontos das Avaliações do Período, de qualquer Filial, do Tipo de Avaliação da Meta. */
   descontosCentavos: number;
 }
 

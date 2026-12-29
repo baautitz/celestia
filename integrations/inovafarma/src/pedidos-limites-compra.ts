@@ -5,7 +5,7 @@ import { consumoDoLimite, daLista, produtosDaLista, type DepsDoConsumo } from ".
 import type { RegraLimite, ValorLimite } from "./pedidos-limites.js";
 import type { MinimoMaximoStore } from "./pedidos-minimos-store.js";
 
-/** Uma compra que se pretende fazer: quanto de um produto, para qual Loja, de qual fornecedor, a que preço. */
+/** Uma compra que se pretende fazer: quanto de um produto, para qual Filial, de qual fornecedor, a que preço. */
 export interface CompraPretendida {
   produtoId: string;
   codigoLoja: number;
@@ -17,7 +17,7 @@ export interface CompraPretendida {
 /** Um saldo de Limite que o Pedido ultrapassa. */
 export interface Estouro {
   regra: string;
-  /** null: o saldo único de todas as Lojas. */
+  /** null: o saldo único de todas as Filiais. */
   codigoLoja: number | null;
   saldoCentavos: number;
   pedidoCentavos: number;
@@ -79,7 +79,7 @@ const ultimosPrecosSql = (filtro: string) => `
   WHERE x.n = 1`;
 
 /**
- * O que comprar da lista da Regra: por Loja, o que vendeu na vigência mais o mínimo, menos o estoque e o que está a
+ * O que comprar da lista da Regra: por Filial, o que vendeu na vigência mais o mínimo, menos o estoque e o que está a
  * chegar. Os mais vendidos vêm primeiro e ocupam o saldo nessa ordem.
  */
 export async function sugestaoDoLimite(deps: DepsDoConsumo & { hoje: string; minimos: MinimoMaximoStore }, regra: RegraLimite, valor: ValorLimite, codigoLoja: number | null): Promise<SugestaoDoLimite> {

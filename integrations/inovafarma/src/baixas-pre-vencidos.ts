@@ -1,5 +1,5 @@
 /**
- * Motor de Baixas de Pré-vencido: função pura, sem I/O. Recebe o Estoque de uma Loja e as vendas do ERP feitas nela
+ * Motor de Baixas de Pré-vencido: função pura, sem I/O. Recebe o Estoque de uma Filial e as vendas do ERP feitas nela
  * e devolve as Baixas por venda e o Restante de cada Item.
  *
  * Datas (`abrangenciaEm` e `data`) vêm no mesmo formato comparável como texto, a hora do ERP `AAAA-MM-DD HH:MM:SS`.

@@ -129,7 +129,7 @@ export function registerCotacaoRoutes({ routes, permissions, auth, erpClient, pe
         nome: i.nome,
         codigoBarra: i.codigoBarra,
         quantidade: totalDoItem(i),
-        // O que cada Loja leva da cotação: a base da divisão entre distribuidoras.
+        // O que cada Filial leva da cotação: a base da divisão entre distribuidoras.
         lojas: i.quantidades.filter((q) => q.quantidade > 0).map((q) => ({ codigoLoja: q.codigoLoja, quantidade: q.quantidade, definidas: q.quantidadesDistribuidoras ?? [] })),
         // O que o Pedido pede a cada fornecedor e o que ele confirmou na planilha (null = não mexeu na quantidade).
         pedidas: Object.fromEntries(lista.map((c) => [c.codigoFornecedor, itensDoFornecedor(pedido, c.codigoFornecedor).find((x) => x.item.produtoId === i.produtoId)?.quantidade ?? 0])),
@@ -208,10 +208,10 @@ export function registerCotacaoRoutes({ routes, permissions, auth, erpClient, pe
     const detalhes = await detalhesDosProdutos(erpClient(), pedido);
     const anteriores = await ultimasCompras(erpClient(), pedido, [cotacao.codigoFornecedor]);
     const nomeFornecedor = (await nomes([cotacao.codigoFornecedor])).get(cotacao.codigoFornecedor) ?? fallback(cotacao.codigoFornecedor);
-    // `?modo=loja`: abas extras com a quantidade de cada Loja; a primeira aba (a que se importa) não muda.
+    // `?modo=loja`: abas extras com a quantidade de cada Filial; a primeira aba (a que se importa) não muda.
     const porLoja = c.req.query("modo") === "loja";
     const nomesLojas = porLoja ? new Map((await lojasDoErp(erpClient())).map((l) => [l.codigo, l.nome])) : new Map<number, string>();
-    const lojasDaPlanilha = porLoja ? lojasDaDistribuidora(pedido, cotacao.codigoFornecedor, (codigo) => nomesLojas.get(codigo) ?? `Loja ${codigo}`) : undefined;
+    const lojasDaPlanilha = porLoja ? lojasDaDistribuidora(pedido, cotacao.codigoFornecedor, (codigo) => nomesLojas.get(codigo) ?? `Filial ${codigo}`) : undefined;
     const arquivo = await gerarPlanilha({
       porLoja: lojasDaPlanilha,
       fornecedor: nomeFornecedor,
@@ -220,7 +220,7 @@ export function registerCotacaoRoutes({ routes, permissions, auth, erpClient, pe
       codigoFornecedor: cotacao.codigoFornecedor,
       linhas: itensDoFornecedor(pedido, cotacao.codigoFornecedor).map(({ item: i, quantidade }) => ({ produtoId: i.produtoId, codigoBarra: i.codigoBarra, nome: i.nome, fabricante: detalhes.get(i.produtoId)?.fabricante ?? null, quantidade, precoAnterior: anteriores.get(`${i.produtoId}|${cotacao.codigoFornecedor}`)?.preco ?? null, dataAnterior: anteriores.get(`${i.produtoId}|${cotacao.codigoFornecedor}`)?.dia ?? null })),
     });
-        return c.json({ nome: `${nomeDoArquivo(`Cotação ${nomeFornecedor} ${pedido.criadoEm.slice(0, 10)}${porLoja ? " por Loja" : ""}`)}.xlsx`, conteudo: arquivo.toString("base64") });
+        return c.json({ nome: `${nomeDoArquivo(`Cotação ${nomeFornecedor} ${pedido.criadoEm.slice(0, 10)}${porLoja ? " por Filial" : ""}`)}.xlsx`, conteudo: arquivo.toString("base64") });
   });
 
   /** O arquivo enviado (multipart) já lido e conferido contra o Pedido; senão a recusa. */
@@ -270,7 +270,7 @@ export function registerCotacaoRoutes({ routes, permissions, auth, erpClient, pe
   });
 }
 
-/** As Lojas que o Pedido pede a esta distribuidora e, de cada uma, os produtos e quantidades (abas extras da planilha). */
+/** As Filiais que o Pedido pede a esta distribuidora e, de cada uma, os produtos e quantidades (abas extras da planilha). */
 function lojasDaDistribuidora(pedido: Pedido, codigoFornecedor: number, nomeLoja: (codigo: number) => string) {
   const porLoja = new Map<number, { codigoBarra: string | null; nome: string; quantidade: number }[]>();
   for (const l of linhasPorLoja(pedido, codigoFornecedor)) porLoja.set(l.codigoLoja, [...(porLoja.get(l.codigoLoja) ?? []), { codigoBarra: l.codigoBarra, nome: l.nome, quantidade: l.quantidade }]);
@@ -278,7 +278,7 @@ function lojasDaDistribuidora(pedido: Pedido, codigoFornecedor: number, nomeLoja
 }
 
 /**
- * A planilha de um fornecedor leva só o que o Pedido pede a ele: as linhas (produto, Loja) com esse fornecedor, somando as
+ * A planilha de um fornecedor leva só o que o Pedido pede a ele: as linhas (produto, Filial) com esse fornecedor, somando as
  * quantidades. Pedido sem fornecedor nas linhas (anterior à escolha por linha) manda tudo a todos.
  */
 function itensDoFornecedor(completo: Pedido, codigo: number): { item: Pedido["itens"][number]; quantidade: number }[] {

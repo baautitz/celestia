@@ -96,7 +96,7 @@ describe("Férias: rotas", () => {
     expect(registros).toHaveLength(3);
   });
 
-  it("valida intervalo de datas, escopo de Loja e impede lançar para si mesmo", async () => {
+  it("valida intervalo de datas, escopo de Filial e impede lançar para si mesmo", async () => {
     const { request } = await boot();
 
     const invertida = await request("POST", "/ferias", {

@@ -129,7 +129,7 @@ describe("Cotação: fornecedores", () => {
 });
 
 describe("Cotação: planilha e importação", () => {
-  it("baixa a planilha com a quantidade total de cada produto, sem dividir por Loja", async () => {
+  it("baixa a planilha com a quantidade total de cada produto, sem dividir por Filial", async () => {
     const b = await boot();
     await iniciar(b);
     const wb = new ExcelJS.Workbook();

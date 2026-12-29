@@ -19,7 +19,7 @@ const Valor = z.object({ regra: z.string(), inicio: z.string(), fim: z.string(),
 const dia = (d: string) => d.split("-").reverse().join("/");
 const reais = (centavos: number) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).replace(/ /g, " ");
 const doValor = (a: z.infer<typeof Valor>) =>
-  `da Regra "${a.regra}", de ${dia(a.inicio)} a ${dia(a.fim)}: ${reais(a.totalCentavos)} ${a.lojas.length ? `divididos entre as Lojas ${a.lojas.join(", ")}` : "para todas as Lojas"}`;
+  `da Regra "${a.regra}", de ${dia(a.inicio)} a ${dia(a.fim)}: ${reais(a.totalCentavos)} ${a.lojas.length ? `divididos entre as Filiais ${a.lojas.join(", ")}` : "para todas as Filiais"}`;
 
 export function declareLimitesAudit(audit: AuditService): void {
   const base = { plugin: PEDIDOS_PLUGIN, schemaVersion: 1 };

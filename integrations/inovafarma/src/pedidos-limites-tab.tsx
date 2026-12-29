@@ -16,7 +16,7 @@ import { ValorLimiteWindow } from "./pedidos-limites-valor-window";
 import { SugestaoLimiteWindow } from "./pedidos-limites-sugestao-window";
 import { useLatestFetch } from "./use-latest-fetch";
 
-/** Uma linha por saldo: o Valor "Por Loja" ocupa uma linha por Loja. */
+/** Uma linha por saldo: o Valor "Por Filial" ocupa uma linha por Filial. */
 interface Linha {
   id: string;
   valor: ValorLimite;
@@ -95,7 +95,7 @@ export function PedidosLimitesTab() {
   const excluir = async (valor: ValorLimite, regra: string) => {
     const ok = await windows.confirm({
       title: "Excluir Valor do Limite",
-      description: `Excluir o Valor da Regra "${regra}" de ${dataBr(valor.inicio)} a ${dataBr(valor.fim)}${valor.distribuicao.tipo === "porLoja" ? ", de todas as Lojas dele" : ""}?`,
+      description: `Excluir o Valor da Regra "${regra}" de ${dataBr(valor.inicio)} a ${dataBr(valor.fim)}${valor.distribuicao.tipo === "porLoja" ? ", de todas as Filiais dele" : ""}?`,
       confirmLabel: "Excluir",
       destructive: true,
     });
@@ -114,7 +114,7 @@ export function PedidosLimitesTab() {
       surface: "dialog",
       size: "screen",
       title: `Sugestão de compra: ${l.regra}`,
-      description: `${l.codigoLoja === null ? "Todas as Lojas" : nomeDaLoja(cadastro.lojas, l.codigoLoja)}. Vendas da vigência mais o mínimo, menos o estoque e o que está a chegar.`,
+      description: `${l.codigoLoja === null ? "Todas as Filiais" : nomeDaLoja(cadastro.lojas, l.codigoLoja)}. Vendas da vigência mais o mínimo, menos o estoque e o que está a chegar.`,
       content: () => <SugestaoLimiteWindow valorId={l.valor.id} codigoLoja={l.codigoLoja} />,
     });
   const emVigencia = (v: ValorLimite) => v.inicio <= cadastro.hoje && cadastro.hoje <= v.fim;
@@ -123,7 +123,7 @@ export function PedidosLimitesTab() {
   const colunas: DataTableColumn<Linha>[] = [
     { key: "regra", label: "Regra", value: (l) => l.regra, searchable: true, sortable: true, mobileRole: "primary" },
     { key: "vigencia", label: "Vigência", value: (l) => `${dataBr(l.valor.inicio)} a ${dataBr(l.valor.fim)}`, nowrap: true },
-    { key: "loja", label: "Loja", value: (l) => (l.codigoLoja === null ? "Todas as Lojas" : nomeDaLoja(cadastro.lojas, l.codigoLoja)), searchable: true },
+    { key: "loja", label: "Filial", value: (l) => (l.codigoLoja === null ? "Todas as Filiais" : nomeDaLoja(cadastro.lojas, l.codigoLoja)), searchable: true },
     dinheiro("valor", "Valor", (l) => l.valorCentavos),
     dinheiro("entradas", "Entradas", (l) => l.saldo?.entradasCentavos),
     dinheiro("comprometido", "Comprometido", (l) => l.saldo?.comprometidoCentavos),
@@ -157,7 +157,7 @@ export function PedidosLimitesTab() {
         columns={colunas}
         rows={linhasDe(cadastro, consumos)}
         getRowId={(l) => l.id}
-        search={{ placeholder: "Buscar Regra ou Loja" }}
+        search={{ placeholder: "Buscar Regra ou Filial" }}
         emptyMessage={cadastro.regras.length === 0 ? "Nenhuma Regra de Limite. Comece pelo botão Regras." : "Nenhum Valor lançado. Use Novo valor."}
         rowActions={(l) => (
           <Stack direction="row" gap="tight">

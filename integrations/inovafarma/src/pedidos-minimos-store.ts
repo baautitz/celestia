@@ -1,8 +1,8 @@
-/** Estoque Mínimo e máximo do Celestia por produto e Loja. Nunca vem do ERP. */
+/** Estoque Mínimo e máximo do Celestia por produto e Filial. Nunca vem do ERP. */
 export interface MinimoMaximo {
   /** Identificador opaco do produto (`Produto.rowguid`). */
   produtoId: string;
-  /** Código da Loja no ERP, sem FK. */
+  /** Código da Filial no ERP, sem FK. */
   codigoLoja: number;
   minimo: number;
   maximo: number | null;

@@ -149,7 +149,7 @@ describe("Pedidos: aba Falteiro", () => {
     renderizar();
     expect(await screen.findByText("DIPIRONA 500MG")).toBeDefined();
     expect(screen.getByText("AAS 100MG")).toBeDefined();
-    expect(screen.getByText("Todas as Lojas")).toBeDefined();
+    expect(screen.getByText("Todas as Filiais")).toBeDefined();
     // Sugestão clara para remover quando estoque > 0 e entrada pós-criação
     expect(screen.getByText("Reposto · Sugerir remoção")).toBeDefined();
     expect(screen.getByText("Em falta")).toBeDefined();

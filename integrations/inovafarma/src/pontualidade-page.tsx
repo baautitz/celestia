@@ -89,12 +89,12 @@ function MinhaPontualidade({ contexto }: { contexto: Contexto }) {
   }
   if (contexto.periodos.length === 0) return <SemPeriodo />;
 
-  const nomeLoja = (codigo: number) => contexto.lojas.find((l) => l.codigo === codigo)?.nome || `Loja ${codigo}`;
+  const nomeLoja = (codigo: number) => contexto.lojas.find((l) => l.codigo === codigo)?.nome || `Filial ${codigo}`;
   const colunas: DataTableColumn<PontualidadeRegistro>[] = [
     { key: "data", label: "Data", value: (p) => p.data, format: "date", sortable: true },
     { key: "tipo", label: "Tipo", value: (p) => TIPO_OCORRENCIA_LABEL[p.tipo], sortable: true },
     { key: "minutos", label: "Minutos", value: (p) => (p.minutos != null ? `${p.minutos} min` : "–") },
-    { key: "loja", label: "Loja", value: (p) => nomeLoja(p.codigoLoja), sortable: true },
+    { key: "loja", label: "Filial", value: (p) => nomeLoja(p.codigoLoja), sortable: true },
     { key: "observacao", label: "Observação", value: (p) => p.observacao ?? "–", searchable: true },
   ];
 
@@ -146,8 +146,8 @@ function PontualidadeDaLoja({ contexto }: { contexto: Contexto }) {
   if (!contexto.todasAsLojas && contexto.lojasGerenciadas.length === 0) {
     return (
       <Alert variant="destructive">
-        <AlertTitle>Sem Loja</AlertTitle>
-        <AlertDescription>Seu usuário não está vinculado a uma Loja. Peça o vínculo a quem administra os Colaboradores.</AlertDescription>
+        <AlertTitle>Sem Filial</AlertTitle>
+        <AlertDescription>Seu usuário não está vinculado a uma Filial. Peça o vínculo a quem administra os Colaboradores.</AlertDescription>
       </Alert>
     );
   }
@@ -159,7 +159,7 @@ function PontualidadeDaLoja({ contexto }: { contexto: Contexto }) {
       surface: "dialog",
       size: "small",
       title: ocorrencia ? "Editar ocorrência" : "Nova ocorrência de Pontualidade",
-      description: ocorrencia ? ocorrencia.nomeColaborador : "Registre um atraso ou falta de um Colaborador da sua Loja.",
+      description: ocorrencia ? ocorrencia.nomeColaborador : "Registre um atraso ou falta de um Colaborador da sua Filial.",
       content: () => <PontualidadeWindow periodoId={periodoId} lojas={contexto.lojasGerenciadas} ocorrencia={ocorrencia} />,
     });
     if (resultado.status === "confirmed") void carregar();
@@ -182,7 +182,7 @@ function PontualidadeDaLoja({ contexto }: { contexto: Contexto }) {
     void carregar();
   };
 
-  const nomeLoja = (codigo: number) => contexto.lojas.find((l) => l.codigo === codigo)?.nome || `Loja ${codigo}`;
+  const nomeLoja = (codigo: number) => contexto.lojas.find((l) => l.codigo === codigo)?.nome || `Filial ${codigo}`;
   const colunas: DataTableColumn<LinhaColaborador>[] = [
     { key: "colaborador", label: "Colaborador", value: (l) => l.nomeColaborador, searchable: true, sortable: true },
     { key: "atrasos", label: "Atrasos", value: (l) => l.atrasos, format: "number", sortable: true },
@@ -193,7 +193,7 @@ function PontualidadeDaLoja({ contexto }: { contexto: Contexto }) {
     { key: "data", label: "Data", value: (p) => p.data, format: "date" },
     { key: "tipo", label: "Tipo", value: (p) => TIPO_OCORRENCIA_LABEL[p.tipo] },
     { key: "minutos", label: "Minutos", value: (p) => (p.minutos != null ? `${p.minutos} min` : "–") },
-    { key: "loja", label: "Loja", value: (p) => nomeLoja(p.codigoLoja) },
+    { key: "loja", label: "Filial", value: (p) => nomeLoja(p.codigoLoja) },
     { key: "observacao", label: "Observação", value: (p) => p.observacao ?? "–" },
     { key: "lancadoPor", label: "Lançado por", value: (p) => p.lancadoPor ?? "" },
   ];
@@ -224,16 +224,16 @@ function PontualidadeDaLoja({ contexto }: { contexto: Contexto }) {
       <Stack direction="row" align="end" gap="section" wrap>
         <SeletorPeriodo periodos={contexto.periodos} valor={periodoId} onChange={setPeriodoId} />
         <Stack gap="field">
-          <Label>Loja</Label>
+          <Label>Filial</Label>
           <Select value={loja} onValueChange={(v) => v && setLoja(v)}>
-            <SelectTrigger aria-label="Loja">
-              <SelectValue>{(v: string) => (v === TODAS ? "Todas as Lojas" : contexto.lojasGerenciadas.find((l) => String(l.codigo) === v)?.nome || `Loja ${v}`)}</SelectValue>
+            <SelectTrigger aria-label="Filial">
+              <SelectValue>{(v: string) => (v === TODAS ? "Todas as Filiais" : contexto.lojasGerenciadas.find((l) => String(l.codigo) === v)?.nome || `Filial ${v}`)}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={TODAS}>Todas as Lojas</SelectItem>
+              <SelectItem value={TODAS}>Todas as Filiais</SelectItem>
               {contexto.lojasGerenciadas.map((l) => (
                 <SelectItem key={l.codigo} value={String(l.codigo)}>
-                  {l.nome || `Loja ${l.codigo}`}
+                  {l.nome || `Filial ${l.codigo}`}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -252,7 +252,7 @@ function PontualidadeDaLoja({ contexto }: { contexto: Contexto }) {
         rows={linhas}
         getRowId={(l) => String(l.codigoColaborador)}
         loading={carregando}
-        title="Pontualidade da Loja"
+        title="Pontualidade da Filial"
         emptyMessage="Nenhuma ocorrência neste período."
         search={{ placeholder: "Buscar Colaborador" }}
         totals={(filtradas) => ({
@@ -287,7 +287,7 @@ function PontualidadeDaLoja({ contexto }: { contexto: Contexto }) {
   );
 }
 
-/** Tela Pontualidade: o Colaborador consulta a própria; o gestor lança e gerencia atrasos e faltas da sua Loja. */
+/** Tela Pontualidade: o Colaborador consulta a própria; o gestor lança e gerencia atrasos e faltas da sua Filial. */
 export function PontualidadePage() {
   const { contexto, falha, carregar } = useContexto<Contexto>(`${BASE}/contexto`, "Erro ao carregar a Pontualidade.");
   const [aba, setAba] = useTabParam<"minhas" | "loja">(contexto ? [contexto.podeVer && "minhas", contexto.podeGerenciar && "loja"] : []);
@@ -299,7 +299,7 @@ export function PontualidadePage() {
       <Tabs value={aba} onValueChange={setAba}>
         <TabsList>
           {contexto.podeVer && <TabsTrigger value="minhas">Minha Pontualidade</TabsTrigger>}
-          {contexto.podeGerenciar && <TabsTrigger value="loja">Pontualidade da Loja</TabsTrigger>}
+          {contexto.podeGerenciar && <TabsTrigger value="loja">Pontualidade da Filial</TabsTrigger>}
         </TabsList>
       </Tabs>
       {aba === "minhas" ? <MinhaPontualidade contexto={contexto} /> : <PontualidadeDaLoja contexto={contexto} />}

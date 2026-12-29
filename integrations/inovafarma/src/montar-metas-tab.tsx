@@ -69,7 +69,7 @@ interface Colaborador {
   codigoColaborador: number;
   nome: string;
   ativo: boolean;
-  /** Lojas confirmadas no Vínculo; sem nenhuma, só aparece em "Todas as Lojas". */
+  /** Filiais confirmadas no Vínculo; sem nenhuma, só aparece em "Todas as Filiais". */
   lojas: number[];
 }
 
@@ -520,7 +520,7 @@ function MetaDoPeriodo({
       rows={linhas}
       getRowId={idDaLinha}
       title="Participantes"
-      emptyMessage="Nenhum Colaborador nesta Loja."
+      emptyMessage="Nenhum Colaborador nesta Filial."
       search={{ placeholder: "Buscar Colaborador" }}
       rowActions={acoes}
     />
@@ -822,7 +822,7 @@ function TabelaMontarMetas({
   editarPremio: (meta: MetaVista, codigo: number, valor: number | null) => void;
   reordenar?: (fromId: string, toId: string) => void;
   removerMeta: (meta: MetaVista) => void;
-  /** Subtítulo e nome do arquivo da impressão (Período, Loja e se há alterações não salvas). */
+  /** Subtítulo e nome do arquivo da impressão (Período, Filial e se há alterações não salvas). */
   impressao: { description: string; fileName: string };
 }) {
   const alterarPremio = useAlterarPremio(atualizar);
@@ -1003,7 +1003,7 @@ function TabelaMontarMetas({
           ? `Referência do período anterior: ${anterior.periodo.name}. Preencha as metas dos participantes ou arraste os cabeçalhos para reordenar as colunas.`
           : "Preencha as metas dos participantes ou arraste os cabeçalhos para reordenar as colunas."
       }
-      emptyMessage={metas.length === 0 ? "Nenhuma Meta. Use Adicionar Meta para escolher os Tipos de Meta deste Período." : "Nenhum Colaborador nesta Loja."}
+      emptyMessage={metas.length === 0 ? "Nenhuma Meta. Use Adicionar Meta para escolher os Tipos de Meta deste Período." : "Nenhum Colaborador nesta Filial."}
       search={{ placeholder: "Buscar Colaborador" }}
       frozenUntil="nome"
       striped
@@ -1107,7 +1107,7 @@ function PorColaboradorMontarMetas({ metas, colaboradores, somenteLeitura, estad
       getRowId={idDaLinha}
       loading={loading}
       title="Colaboradores"
-      emptyMessage="Nenhum Colaborador nesta Loja."
+      emptyMessage="Nenhum Colaborador nesta Filial."
       search={{ placeholder: "Buscar Colaborador" }}
       renderExpanded={metasDaLinha}
     />
@@ -1289,7 +1289,7 @@ export function MontarMetas({
 
   // Participações primeiro: um Colaborador que entra agora já existe quando o Prêmio dele é gravado.
   const alteracoes = [...alteracoesParticipacao, ...alteracoesPremio];
-  const lojaNome = loja === TODAS ? "Todas as Lojas" : lojas.find((l) => String(l.codigo) === loja)?.nome || `Loja ${loja}`;
+  const lojaNome = loja === TODAS ? "Todas as Filiais" : lojas.find((l) => String(l.codigo) === loja)?.nome || `Filial ${loja}`;
   const impressao = {
     description: `${periodo?.name ?? ""} · ${lojaNome}${anterior?.periodo ? ` · Anterior: ${anterior.periodo.name}` : ""}${alteracoes.length ? ` · Com ${alteracoes.length} alteraç${alteracoes.length === 1 ? "ão" : "ões"} ainda não salva${alteracoes.length === 1 ? "" : "s"}` : ""}`,
     fileName: `Metas - ${periodo?.name ?? ""} - ${lojaNome}`,
@@ -1429,23 +1429,23 @@ export function MontarMetas({
         )}
         <SeletorPeriodo periodos={periodos} valor={periodoId} onChange={setPeriodoId} />
         <Stack gap="field">
-          <Label>Loja</Label>
+          <Label>Filial</Label>
           <Select value={loja} onValueChange={(v) => v && setLoja(v)}>
-            <SelectTrigger aria-label="Loja">
+            <SelectTrigger aria-label="Filial">
               <SelectValue>
                 {(v: string) =>
                   v === TODAS
-                    ? "Todas as Lojas"
+                    ? "Todas as Filiais"
                     : lojas.find((l) => String(l.codigo) === v)?.nome ||
-                      `Loja ${v}`
+                      `Filial ${v}`
                 }
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={TODAS}>Todas as Lojas</SelectItem>
+              <SelectItem value={TODAS}>Todas as Filiais</SelectItem>
               {lojas.map((l) => (
                 <SelectItem key={l.codigo} value={String(l.codigo)}>
-                  {l.nome || `Loja ${l.codigo}`}
+                  {l.nome || `Filial ${l.codigo}`}
                 </SelectItem>
               ))}
             </SelectContent>

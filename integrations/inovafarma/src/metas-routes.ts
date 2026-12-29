@@ -56,7 +56,7 @@ export function registerMetasRoutes({ routes, permissions, auth, erpClient, tipo
 
   const periodosOrdenados = async () => (await periods.list()).sort((a, b) => b.startDate.localeCompare(a.startDate));
 
-  /** Lojas confirmadas no Vínculo de cada Colaborador; sem Loja confirmada, ele só aparece em "Todas as Lojas". */
+  /** Filiais confirmadas no Vínculo de cada Colaborador; sem Filial confirmada, ele só aparece em "Todas as Filiais". */
   const lojasConfirmadas = async () => new Map((await vinculos.list()).filter((v) => !vinculoDesfeito(v)).map((v) => [v.codigoColaborador, v.lojas]));
 
   const comTipo = (meta: Meta, tipo: TipoMeta) => ({ ...meta, tipo: { ...tipo, premio: descreverPremio(tipo) }, pendentes: pendentes(meta, tipo).length });
@@ -72,7 +72,7 @@ export function registerMetasRoutes({ routes, permissions, auth, erpClient, tipo
     };
     if (!abas.tipos && !abas.montar && !abas.acompanhamento && !abas.minhas) return c.json({ error: SEM_METAS }, 403);
     const lojas = abas.montar || abas.acompanhamento ? await lojasDoErp(erpClient()) : [];
-    // Visualizações do Acompanhamento: Geral filtra todas as Lojas; Loja, só as do Vínculo do Usuário.
+    // Visualizações do Acompanhamento: Geral filtra todas as Filiais; Filial, só as do Vínculo do Usuário.
     const visualizacoes = [
       ...(acompanhamento.geral ? [{ id: "geral" as const, lojas }] : []),
       ...(acompanhamento.lojas ? [{ id: "loja" as const, lojas: acompanhamento.lojas.map((codigo) => lojas.find((l) => l.codigo === codigo) ?? { codigo, nome: "" }) }] : []),

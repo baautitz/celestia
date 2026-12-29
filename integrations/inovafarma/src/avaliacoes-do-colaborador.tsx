@@ -7,7 +7,7 @@ import { WindowActions, WindowCancelButton } from "@platform/ui/imperative/use-w
 import { apiFetch } from "@platform/ui/lib/api";
 import { API } from "./inovafarma-api";
 
-/** Quem pode ler as Avaliações: quem gerencia (as das Lojas dele) ou o próprio Colaborador (as dele). */
+/** Quem pode ler as Avaliações: quem gerencia (as das Filiais dele) ou o próprio Colaborador (as dele). */
 export type AcessoAvaliacoes = "gerenciar" | "minhas";
 
 interface AvaliacaoLida {
@@ -40,7 +40,7 @@ function AvaliacoesDoColaboradorWindow({ periodoId, codigoColaborador, tipoAvali
 
   const colunas: DataTableColumn<AvaliacaoLida>[] = [
     { key: "data", label: "Data", value: (a) => a.criadoEm, format: "date", sortable: true },
-    { key: "loja", label: "Loja", value: (a) => `Loja ${a.codigoLoja}` },
+    { key: "loja", label: "Filial", value: (a) => `Filial ${a.codigoLoja}` },
     { key: "tipo", label: "Tipo", value: (a) => a.tipo, cellClassName: "whitespace-normal" },
     { key: "descricao", label: "Descrição", value: (a) => a.descricao, cellClassName: "min-w-64 whitespace-normal", mobileRole: "primary" },
     { key: "valor", label: "Valor", value: (a) => a.valor, format: "currency", sortable: true },

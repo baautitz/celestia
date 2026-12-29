@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 export const TIPOS_PONTUALIDADE = ["atraso", "falta"] as const;
 export type TipoOcorrenciaPontualidade = (typeof TIPOS_PONTUALIDADE)[number];
 
-/** Ocorrência de Pontualidade (atraso ou falta) do Colaborador num Closing Period e numa Loja. */
+/** Ocorrência de Pontualidade (atraso ou falta) do Colaborador num Closing Period e numa Filial. */
 export interface Pontualidade {
   id: string;
   periodoId: string;
@@ -26,7 +26,7 @@ export type EdicaoPontualidade = Pick<Pontualidade, "tipo" | "data" | "minutos" 
 export interface FiltroPontualidade {
   periodoId: string;
   codigoColaborador?: number;
-  /** Só as ocorrências destas Lojas; ausente, todas. */
+  /** Só as ocorrências destas Filiais; ausente, todas. */
   lojas?: number[];
 }
 

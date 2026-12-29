@@ -58,7 +58,7 @@ describe("Desempenho de Vendas", () => {
     consoleError.mockRestore();
   });
 
-  it("filtra pelos Colaboradores da Loja escolhida, e o filtro some ao voltar para Todas as Filiais", async () => {
+  it("filtra pelos Colaboradores da Filial escolhida, e o filtro some ao voltar para Todas as Filiais", async () => {
     const periodos = [{ id: "p1", name: "Outubro", startDate: "2026-10-01", endDate: "2026-10-31", status: "open" }];
     const resumo = { totalVendasGeral: 1, totalLiquidoGeral: 0, totalBrutoGeral: 0, totalDescontoGeral: 0, totalCmvGeral: 0, descontoPercentGeral: 0, cmvPercentGeral: 0, cadastroPercentGeral: 0, totalColaboradores: 0, colunas: [] };
     apiFetch.mockImplementation(async (url: string) =>
@@ -82,10 +82,10 @@ describe("Desempenho de Vendas", () => {
     expect(consultas().at(-1)?.get("filtrarPor")).toBeNull();
 
     apiFetch.mockClear();
-    await escolher("Vendas da loja", "Colaboradores da loja");
+    await escolher("Vendas da Filial", "Colaboradores da Filial");
     await waitFor(() => expect(consultas().at(-1)?.get("filtrarPor")).toBe("colaboradores"));
     expect(consultas().at(-1)?.get("codigoEmpresa")).toBe("2");
-    expect((await screen.findAllByText(/Colaboradores de Centro, vendas em todas as Lojas/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/Colaboradores de Centro, vendas em todas as Filiais/)).length).toBeGreaterThan(0);
 
     await escolher("Centro", "Todas as Filiais");
     await waitFor(() => expect(screen.queryByText("Filtrar por")).toBeNull());

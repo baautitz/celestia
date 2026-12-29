@@ -68,7 +68,7 @@ async function boot() {
   // Total vendido da Lista de Produtos por Colaborador (unidades e valor líquido em R$), e os parâmetros de cada consulta.
   const listaVendas: { codigoColaborador: number; quantidade: number; valor: number }[] = [];
   const consultasLista: Record<string, unknown>[] = [];
-  // Linhas de venda de cada Loja no ERP, para as Baixas de Pré-vencido.
+  // Linhas de venda de cada Filial no ERP, para as Baixas de Pré-vencido.
   const vendasDaLoja: { codigoLoja: number; vendaId: number; data: string; cancelada: boolean; codigoColaborador: number; nomeColaborador: string; produtoId: string; quantidade: number }[] = [];
   const estoque = new MemoryEstoquePreVencidoStore();
   const correcoes = new MemoryCorrecaoBaixaStore();
@@ -190,7 +190,7 @@ describe("Acompanhamento das Metas", () => {
       { codigoColaborador: 2, nome: "BIA", premioCentavos: 0, comissaoCentavos: 0, incentivoCentavos: 0 },
       { codigoColaborador: 9, nome: "LIA", premioCentavos: 250, comissaoCentavos: 250, incentivoCentavos: 0 },
     ]);
-    // Na Loja, só quem tem a Loja confirmada no Vínculo: ANA e LIA (BIA não tem Vínculo).
+    // Na Filial, só quem tem a Filial confirmada no Vínculo: ANA e LIA (BIA não tem Vínculo).
     expect((await ver("gil", "&codigoEmpresa=10")).totais.map((t) => t.codigoColaborador)).toEqual([1, 9]);
   });
 
@@ -238,7 +238,7 @@ describe("Acompanhamento das Metas", () => {
     expect(Object.fromEntries(linhas.map((l) => [l.tipo.nome, l.premioCentavos]))).toMatchObject({ Atendimento: 15000, Organização: 19000 });
   });
 
-  it("filtra pelas Lojas confirmadas no Vínculo: na Visualização Loja, só as do Usuário", async () => {
+  it("filtra pelas Filiais confirmadas no Vínculo: na Visualização Filial, só as do Usuário", async () => {
     const { ver, res } = await boot();
     expect((await ver("gil", "&codigoEmpresa=10")).linhas.map((l) => l.nome)).toEqual(["ANA"]);
     expect((await ver("lia", "&visualizacao=loja")).linhas.map((l) => l.nome)).toEqual(["ANA"]);
@@ -247,7 +247,7 @@ describe("Acompanhamento das Metas", () => {
     expect((await res("zé", "")).status).toBe(403);
   });
 
-  it("recusa a Visualização inexistente e a Loja que não é um código inteiro com o corpo de validação da plataforma, antes da Permission", async () => {
+  it("recusa a Visualização inexistente e a Filial que não é um código inteiro com o corpo de validação da plataforma, antes da Permission", async () => {
     const { res } = await boot();
     for (const who of ["gil", "lia", "zé"]) {
       const visualizacao = await res(who, "&visualizacao=individual");
@@ -460,13 +460,13 @@ describe("Acompanhamento de Pré-vencidos vendidos", () => {
       venda(10, 101, "2027-05-03 10:00:00", 1, 2),
       // Cancelada no ERP: não baixa.
       venda(10, 102, "2027-05-04 10:00:00", 1, 3, true),
-      // Em outra Loja: soma no mesmo Colaborador; só há 4 no Estoque dela.
+      // Em outra Filial: soma no mesmo Colaborador; só há 4 no Estoque dela.
       venda(20, 200, "2027-05-05 10:00:00", 1, 6),
     );
     return ctx;
   }
 
-  it("o Realizado é a soma das Baixas do Participante no Período, em todas as Lojas", async () => {
+  it("o Realizado é a soma das Baixas do Participante no Período, em todas as Filiais", async () => {
     const { ver } = await comPreVencidos();
     const linhas = (await ver("gil")).linhas.filter((l) => l.tipo.nome === "Pré-vencidos");
     expect(linhas.map((l) => [l.nome, l.atingimento, l.premioCentavos, l.resultado])).toEqual([

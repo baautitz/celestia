@@ -108,7 +108,7 @@ function boot({
 }
 
 describe("Lançamento de Pedidos: contexto", () => {
-  it("devolve as Lojas, mais ontem e hoje", async () => {
+  it("devolve as Filiais, mais ontem e hoje", async () => {
     const res = await boot().get("/pedidos/lancamento/contexto");
     expect(res.status).toBe(200);
     const corpo = (await res.json()) as Record<string, unknown>;
@@ -129,7 +129,7 @@ describe("Lançamento de Pedidos: contexto", () => {
 });
 
 describe("Lançamento de Pedidos: produtos", () => {
-  it("agrupa por produto, com as linhas por Loja e o total vendido", async () => {
+  it("agrupa por produto, com as linhas por Filial e o total vendido", async () => {
     const { get, consultas } = boot();
     const res = await get("/pedidos/lancamento/produtos?modo=periodo&de=2027-04-01&ate=2027-04-02&lojas=1,2");
     expect(res.status).toBe(200);
@@ -152,7 +152,7 @@ describe("Lançamento de Pedidos: produtos", () => {
     expect(sql).not.toContain("44");
   });
 
-  it("traz o valor da última compra do produto em cada Loja", async () => {
+  it("traz o valor da última compra do produto em cada Filial", async () => {
     const { get, consultas } = boot();
     const res = await get("/pedidos/lancamento/ultimas-compras?produtoId=p-1");
     expect(res.status).toBe(200);
@@ -161,7 +161,7 @@ describe("Lançamento de Pedidos: produtos", () => {
     expect((await get("/pedidos/lancamento/ultimas-compras")).status).toBe(400);
   });
 
-  it("traz as distribuidoras que já deram entrada nos produtos, por Loja", async () => {
+  it("traz as distribuidoras que já deram entrada nos produtos, por Filial", async () => {
     const { get, consultas } = boot();
     const res = await get("/pedidos/lancamento/entradas?produtoIds=p-1,p-2");
     expect(res.status).toBe(200);
@@ -184,7 +184,7 @@ describe("Lançamento de Pedidos: produtos", () => {
     expect(String(consultas[0]?.params?.dataFim)).toMatch(/^\d{4}-\d{2}-\d{2} 23:59:59$/);
   });
 
-  it("recusa datas inválidas, período invertido e lojas fora do formato", async () => {
+  it("recusa datas inválidas, período invertido e Filiais fora do formato", async () => {
     const { get } = boot();
     expect((await get("/pedidos/lancamento/produtos?modo=periodo&de=2027-13-01&ate=2027-04-02")).status).toBe(400);
     expect((await get("/pedidos/lancamento/produtos?modo=periodo&de=2027-04-05&ate=2027-04-02")).status).toBe(400);
@@ -196,7 +196,7 @@ describe("Lançamento de Pedidos: produtos", () => {
     expect(res.status).toBe(503);
   });
 
-  it("inclui estoque de Lojas sem venda no período e respeita o filtro de lojas", async () => {
+  it("inclui estoque de Filiais sem venda no período e respeita o filtro de Filiais", async () => {
     const { get, put } = boot({
       estoquesExtras: [
         { produtoId: "p-2", codigoLoja: 2, estoque: 7 },
@@ -249,7 +249,7 @@ describe("Lançamento de Pedidos: movimentação mensal", () => {
 describe("Lançamento de Pedidos: estoque mínimo e máximo", () => {
   const PRODUTOS = "/pedidos/lancamento/produtos?modo=apartir&de=2027-04-01";
 
-  it("grava o mínimo e o máximo da Loja, com version, e registra no Audit Log", async () => {
+  it("grava o mínimo e o máximo da Filial, com version, e registra no Audit Log", async () => {
     const { put, log } = boot();
     const res = await put({ produtoId: "p-1", codigoLoja: 1, minimo: 20, maximo: 50, version: 0 });
     expect(res.status).toBe(200);
@@ -298,7 +298,7 @@ describe("Lançamento de Pedidos: a chegar", () => {
   const item = (produtoId: string, quantidades: { codigoLoja: number; quantidade: number }[]) => ({ produtoId, nome: produtoId, codigoBarra: null, quantidades });
   const consulta = "/pedidos/lancamento/produtos?modo=periodo&de=2027-04-01&ate=2027-04-30";
 
-  it("mostra o pedido aberto menos as entradas de NF, por Loja e por produto", async () => {
+  it("mostra o pedido aberto menos as entradas de NF, por Filial e por produto", async () => {
     const { get, pedidos } = boot();
     const p = await pedidos.criar({ itens: [item("p-1", [{ codigoLoja: 1, quantidade: 10 }, { codigoLoja: 2, quantidade: 4 }])] }, { id: "u", nome: "U" });
     await pedidos.iniciarCotacao(p.id, 1);
@@ -361,7 +361,7 @@ describe("Lançamento de Pedidos: Falteiro", () => {
     });
   });
 
-  it("filtra por modo do Falteiro (incluir, somente, excluir) e casa falta global com qualquer filtro de Loja", async () => {
+  it("filtra por modo do Falteiro (incluir, somente, excluir) e casa falta global com qualquer filtro de Filial", async () => {
     const { get, falteiro } = boot({ permissions: [PERMISSAO, FALTEIRO] });
     await falteiro.criar({ produtoId: "p-1", codigoLoja: 1, quantidade: 2, observacao: null }, { id: "u", nome: "Ana" });
     await falteiro.criar({ produtoId: "p-3", codigoLoja: null, quantidade: 5, observacao: "Global" }, { id: "u", nome: "Ana" });
@@ -370,7 +370,7 @@ describe("Lançamento de Pedidos: Falteiro", () => {
     const somente = (await (await get("/pedidos/lancamento/produtos?modo=periodo&de=2027-04-01&ate=2027-04-02&falteiro=somente")).json()) as { produtoId: string }[];
     expect(somente.map((p) => p.produtoId)).toEqual(["p-1", "p-3"]);
 
-    // Somente em falta filtrando pela Loja 2: p-1 (falta só na Loja 1) sai; p-3 (falta global, Todas as Lojas) permanece
+    // Somente em falta filtrando pela Filial 2: p-1 (falta só na Filial 1) sai; p-3 (falta global, Todas as Filiais) permanece
     const somenteLoja2 = (await (await get("/pedidos/lancamento/produtos?modo=periodo&de=2027-04-01&ate=2027-04-02&lojas=2&falteiro=somente")).json()) as { produtoId: string }[];
     expect(somenteLoja2.map((p) => p.produtoId)).toEqual(["p-3"]);
 

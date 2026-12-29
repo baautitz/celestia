@@ -73,13 +73,13 @@ describe.skipIf(!dbTestsEnabled)("Vínculos do Colaborador contra Postgres real"
     await expect(gravar(9, "ana", 1)).rejects.toBeInstanceOf(UsuarioJaVinculadoError);
   });
 
-  it("grava várias Lojas em vínculos sem Usuário, sem Usuário repetido", async () => {
+  it("grava várias Filiais em vínculos sem Usuário, sem Usuário repetido", async () => {
     await gravar(7, null, 0, [1, 2]);
     await gravar(9, null, 0, [2]);
     expect((await store.list()).map((v) => v.lojas).sort((a, b) => b.length - a.length)).toEqual([[1, 2], [2]]);
   });
 
-  it("altera as Lojas pelo compare-and-set e aceita ficar sem nenhuma", async () => {
+  it("altera as Filiais pelo compare-and-set e aceita ficar sem nenhuma", async () => {
     await gravar(7, "ana", 0, [1, 2, 3]);
     expect(await gravar(7, "ana", 1, [3])).toMatchObject({ lojas: [3], version: 2 });
     await expect(gravar(7, "ana", 1, [9])).rejects.toBeInstanceOf(VersaoDesatualizadaError);

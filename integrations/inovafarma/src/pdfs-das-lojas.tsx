@@ -5,13 +5,13 @@ import { PEDIDOS_BASE } from "./pedido-rascunho-window";
 
 type Ui = ReturnType<typeof useUi>;
 
-/** A janela dos PDFs por Loja fornecedora (o que cada uma deve transferir); vale antes e depois da confirmação. */
+/** A janela dos PDFs por Filial fornecedora (o que cada uma deve transferir); vale antes e depois da confirmação. */
 export async function abrirPdfsDasLojas({ windows, feedback }: Pick<Ui, "windows" | "feedback">, pedidoId: string, lojas: { codigo: number; nome: string }[], baixar: (nome: string, conteudo: string, tipo: string) => void) {
   await windows.open({
     surface: "dialog",
     size: "large",
-    title: "PDFs do Pedido por Loja fornecedora",
-    description: "O que cada Loja deve transferir, com uma página por Loja de destino.",
+    title: "PDFs do Pedido por Filial fornecedora",
+    description: "O que cada Filial deve transferir, com uma página por Filial de destino.",
     content: () => (
       <CotacaoDownloadsWindow
         distribuidoras={lojas}

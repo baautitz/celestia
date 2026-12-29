@@ -8,7 +8,7 @@ import { VISUALIZACAO_PERMISSION } from "./visualizacoes";
 async function boot() {
   const app = new Hono();
   const vinculos = new MemoryVinculoStore();
-  // Ana e Bruno trabalham na Loja 2 (Bruno também na 3); Carla, na 3; o gerente "gil" tem a Loja 2.
+  // Ana e Bruno trabalham na Filial 2 (Bruno também na 3); Carla, na 3; o gerente "gil" tem a Filial 2.
   await vinculos.gravar({ codigoColaborador: 10, usuarioId: null, lojas: [2], atualizadoPor: "t" }, 0);
   await vinculos.gravar({ codigoColaborador: 11, usuarioId: null, lojas: [2, 3], atualizadoPor: "t" }, 0);
   await vinculos.gravar({ codigoColaborador: 12, usuarioId: "gil", lojas: [3], atualizadoPor: "t" }, 0);
@@ -39,8 +39,8 @@ async function boot() {
   return { get, ultimoFiltro };
 }
 
-describe("Desempenho de Vendas filtrado pelos Colaboradores da Loja", () => {
-  it("lista os Colaboradores vinculados à Loja, com as vendas deles em todas as Lojas", async () => {
+describe("Desempenho de Vendas filtrado pelos Colaboradores da Filial", () => {
+  it("lista os Colaboradores vinculados à Filial, com as vendas deles em todas as Filiais", async () => {
     const { get, ultimoFiltro } = await boot();
     expect((await get("visualizacao=geral&codigoEmpresa=2&filtrarPor=colaboradores")).status).toBe(200);
     const { sql, params } = ultimoFiltro() ?? {};
@@ -49,19 +49,19 @@ describe("Desempenho de Vendas filtrado pelos Colaboradores da Loja", () => {
     expect(params).toMatchObject({ colaborador0: 10, colaborador1: 11 });
   });
 
-  it("sem filtrarPor, continua filtrando as vendas feitas na Loja", async () => {
+  it("sem filtrarPor, continua filtrando as vendas feitas na Filial", async () => {
     const { get, ultimoFiltro } = await boot();
     expect((await get("visualizacao=geral&codigoEmpresa=2")).status).toBe(200);
     expect(ultimoFiltro()?.sql).toContain("v.CodigoEmpresa = @codigoEmpresa");
   });
 
-  it("Loja sem Colaborador vinculado não traz ninguém", async () => {
+  it("Filial sem Colaborador vinculado não traz ninguém", async () => {
     const { get, ultimoFiltro } = await boot();
     expect((await get("visualizacao=geral&codigoEmpresa=9&filtrarPor=colaboradores")).status).toBe(200);
     expect(ultimoFiltro()?.sql).toContain("AND 1 = 0");
   });
 
-  it("exige a Loja e, na Visualização Loja, que ela esteja no vínculo", async () => {
+  it("exige a Filial e, na Visualização Filial, que ela esteja no vínculo", async () => {
     const { get } = await boot();
     expect((await get("visualizacao=geral&filtrarPor=colaboradores")).status).toBe(400);
     expect((await get("visualizacao=geral&codigoEmpresa=2&filtrarPor=todos")).status).toBe(400);

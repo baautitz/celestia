@@ -21,7 +21,7 @@ const Atributos = z.object({
 });
 export type AtributosCorrecaoBaixa = z.infer<typeof Atributos>;
 
-const linha = (a: AtributosCorrecaoBaixa) => `a Baixa da venda ${a.vendaId} de "${a.nomeProduto}" (${a.nomeColaborador}, Loja ${a.codigoLoja})`;
+const linha = (a: AtributosCorrecaoBaixa) => `a Baixa da venda ${a.vendaId} de "${a.nomeProduto}" (${a.nomeColaborador}, Filial ${a.codigoLoja})`;
 const motivoAnterior = (a: AtributosCorrecaoBaixa) => (a.antes.motivo ? ` (antes: ${a.antes.motivo})` : "");
 
 export function declareCorrecaoBaixaAudit(audit: AuditService): void {

@@ -14,7 +14,7 @@ export interface ProdutoCotacao {
   codigoProduto?: number | null;
   nome: string;
   quantidade: number;
-  /** O que cada Loja leva da cotação. */
+  /** O que cada Filial leva da cotação. */
   lojas?: { codigoLoja: number; quantidade: number; /** Quantidades já definidas no Lançamento. */ definidas?: { codigoFornecedor: number; quantidade: number }[] }[];
   /** Código do fornecedor -> preço; null = sem oferta. */
   precos: Record<string, number | null>;
@@ -25,7 +25,7 @@ export interface ProdutoCotacao {
   ultimas?: Record<string, { preco: number; dia: string; embalagem?: string | null } | null>;
 }
 
-/** Os fornecedores marcados no produto, cada um com a quantidade por Loja. Marcado com zero continua marcado. */
+/** Os fornecedores marcados no produto, cada um com a quantidade por Filial. Marcado com zero continua marcado. */
 export type Marcados = Record<number, Record<number, number>>;
 
 const numero = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -34,7 +34,7 @@ const ofereceu = (p: ProdutoCotacao, codigo: number) => (p.precos[codigo] ?? nul
 const somaDe = (porLoja: Record<number, number> | undefined) => Object.values(porLoja ?? {}).reduce((t, n) => t + n, 0);
 const escolhidaDe = (marcados: Marcados) => Object.values(marcados).reduce((t, porLoja) => t + somaDe(porLoja), 0);
 
-/** Reparte o total de uma distribuidora entre as Lojas, na ordem; o excedente fica na última. */
+/** Reparte o total de uma distribuidora entre as Filiais, na ordem; o excedente fica na última. */
 function repartir(lojas: NonNullable<ProdutoCotacao["lojas"]>, total: number): Record<number, number> {
   let resta = total;
   return Object.fromEntries(
@@ -61,7 +61,7 @@ export function marcadosDa(p: ProdutoCotacao, escolha: Escolhas[string] | undefi
   return { [escolha]: ofertada === null || ofertada === undefined ? Object.fromEntries(lojas.map((l) => [l.codigoLoja, l.quantidade])) : repartir(lojas, ofertada) };
 }
 
-/** Marca (recebendo o que falta em cada Loja) ou desmarca um fornecedor. */
+/** Marca (recebendo o que falta em cada Filial) ou desmarca um fornecedor. */
 export function alternar(p: ProdutoCotacao, marcados: Marcados, codigo: number): Marcados {
   const { [codigo]: atual, ...outros } = marcados;
   if (atual) return outros;
@@ -113,8 +113,8 @@ interface Oferta {
 }
 
 /**
- * No desenho do Gerar pedido: produtos à esquerda, as Lojas do produto em foco à direita e, embaixo,
- * os fornecedores dele, onde se marca e se digita a quantidade para a Loja em foco.
+ * No desenho do Gerar pedido: produtos à esquerda, as Filiais do produto em foco à direita e, embaixo,
+ * os fornecedores dele, onde se marca e se digita a quantidade para a Filial em foco.
  */
 export function CotacaoComparacao({ produtos, fornecedores, marcados, editavel, confirmado, nomeLoja, onChange }: Props) {
   const [visao, salvarVisao] = usePreference<Visao>("inovafarma:cotacao:view", "produto", aceita);
@@ -152,7 +152,7 @@ export function CotacaoComparacao({ produtos, fornecedores, marcados, editavel, 
   ];
 
   const colunasLoja: DataTableColumn<Loja>[] = [
-    { key: "loja", label: "Loja", value: (l) => nomeLoja(l.codigoLoja), mobileRole: "primary" },
+    { key: "loja", label: "Filial", value: (l) => nomeLoja(l.codigoLoja), mobileRole: "primary" },
     { key: "pedida", label: "Pedida", format: "decimal", value: (l) => l.quantidade },
     {
       key: "total",
@@ -163,9 +163,9 @@ export function CotacaoComparacao({ produtos, fornecedores, marcados, editavel, 
     },
   ];
 
-  /** O que o fornecedor disse na planilha; sem mexer na quantidade, o que se pediu a ele. Vale para o produto, não por Loja. */
+  /** O que o fornecedor disse na planilha; sem mexer na quantidade, o que se pediu a ele. Vale para o produto, não por Filial. */
   const daPlanilha = (p: ProdutoCotacao, codigo: number) => p.ofertadas?.[codigo] ?? p.pedidas?.[codigo] ?? null;
-  /** A quantidade do fornecedor para a Loja em foco: é aqui que se digita. */
+  /** A quantidade do fornecedor para a Filial em foco: é aqui que se digita. */
   const campoDaLoja = (p: ProdutoCotacao, codigo: number, nome: string) => {
     const doProduto = marcadosDe(p);
     const q = loja ? (doProduto[codigo]?.[loja.codigoLoja] ?? 0) : 0;
@@ -292,7 +292,7 @@ export function CotacaoComparacao({ produtos, fornecedores, marcados, editavel, 
 
   const tabelaLojas = (
     <Stack grow>
-      <DataTable scroll="fill" title={`Lojas${sufixo}`} columns={colunasLoja} rows={emFoco?.lojas ?? []} getRowId={(l) => String(l.codigoLoja)} activeRowId={loja ? String(loja.codigoLoja) : null} onActiveRowChange={setLojaAtiva} emptyMessage="Nenhuma Loja." />
+      <DataTable scroll="fill" title={`Filiais${sufixo}`} columns={colunasLoja} rows={emFoco?.lojas ?? []} getRowId={(l) => String(l.codigoLoja)} activeRowId={loja ? String(loja.codigoLoja) : null} onActiveRowChange={setLojaAtiva} emptyMessage="Nenhuma Filial." />
     </Stack>
   );
 

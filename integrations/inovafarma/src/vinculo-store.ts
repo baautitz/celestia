@@ -1,12 +1,12 @@
 /**
- * Vínculo do Colaborador. Um registro com Usuário ou Lojas torna o Colaborador "Confirmado".
+ * Vínculo do Colaborador. Um registro com Usuário ou Filiais torna o Colaborador "Confirmado".
  * Desfazer mantém o registro vazio, só para a `version` continuar crescendo: recriar o vínculo não a reinicia.
  */
 export interface VinculoColaborador {
   codigoColaborador: number;
   /** Referência lógica a `iam.users`, sem FK entre Modules. */
   usuarioId: string | null;
-  /** Códigos das Lojas onde trabalha, em ordem crescente; zero ou mais, sem Loja principal. */
+  /** Códigos das Filiais onde trabalha, em ordem crescente; zero ou mais, sem Filial principal. */
   lojas: number[];
   version: number;
   atualizadoPor: string;
@@ -23,7 +23,7 @@ export interface GravarVinculo {
 /** Registro de um vínculo desfeito: para todos os efeitos o Colaborador está "Pendente". */
 export const vinculoDesfeito = ({ usuarioId, lojas }: Pick<VinculoColaborador, "usuarioId" | "lojas">): boolean => usuarioId === null && lojas.length === 0;
 
-/** Compara listas de códigos de Lojas, ambas em ordem crescente. */
+/** Compara listas de códigos de Filiais, ambas em ordem crescente. */
 export const mesmasLojas = (a: number[], b: number[]): boolean => a.join() === b.join();
 
 /** A `version` armazenada não é a esperada (compare-and-set falhou). */

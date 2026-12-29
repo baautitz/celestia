@@ -23,7 +23,7 @@ export type AtributosItemPreVencido = z.infer<typeof Atributos>;
 
 /** Dia (na hora do ERP) de um instante ISO, `DD/MM/AAAA`. */
 const diaBr = (iso: string) => dataBr(horaDoErp(iso).slice(0, 10));
-const loja = (a: AtributosItemPreVencido) => a.nomeLoja || `Loja ${a.codigoLoja}`;
+const loja = (a: AtributosItemPreVencido) => a.nomeLoja || `Filial ${a.codigoLoja}`;
 const descricao = (a: AtributosItemPreVencido) => `${a.quantidade} un. de "${a.nomeProduto}" (validade ${a.validade}) no Estoque de Pré-vencidos da ${loja(a)}`;
 
 export function declareItemPreVencidoAudit(audit: AuditService): void {

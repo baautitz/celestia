@@ -43,9 +43,9 @@ const inteiroEmTexto = (mensagem: string) =>
     .transform(Number)
     .pipe(z.number().int().min(1, mensagem).max(MAX_INT, mensagem));
 
-/** Código (de Colaborador ou de Loja) recebido como parâmetro de rota ou de query. */
+/** Código (de Colaborador ou de Filial) recebido como parâmetro de rota ou de query. */
 export const CodigoEmTexto = inteiroEmTexto("Informe um código inteiro maior que zero.");
-/** Código (de Colaborador ou de Loja) recebido no corpo JSON. */
+/** Código (de Colaborador ou de Filial) recebido no corpo JSON. */
 export const Codigo = z.number().int().min(1).max(MAX_INT);
 /** `version` no corpo JSON. */
 export const Version = z.number().int().min(1);

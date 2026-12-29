@@ -45,7 +45,7 @@ const vendasSql = (filtroVenda: string) => `
   ORDER BY mes, codigoLoja
 `;
 
-/** As entradas de NF do produto por mês, Loja e distribuidora, com a quantidade e o valor. */
+/** As entradas de NF do produto por mês, Filial e distribuidora, com a quantidade e o valor. */
 const COMPRAS_SQL = `
   SELECT CONVERT(varchar(7), c.DataNota, 120) AS mes, c.CodigoEmpresa AS codigoLoja, f.CodigoFornecedor AS codigoFornecedor,
          CAST(SUM(${UNIDADES_COMPRADAS}) AS float) AS quantidade, CAST(SUM(cp.Quantidade * cp.Preco) AS float) AS valor
@@ -67,7 +67,7 @@ async function nomesDosFornecedores(client: ErpQuery, codigos: number[]): Promis
   return nomes;
 }
 
-/** Estudo de produto: vendas por Loja e compras por distribuidora dos últimos meses. Só leitura no ERP; cada bloco falha sozinho (`null`). */
+/** Estudo de produto: vendas por Filial e compras por distribuidora dos últimos meses. Só leitura no ERP; cada bloco falha sozinho (`null`). */
 export function registerPedidosEstudoRoutes({ routes, permissions, auth, erpClient }: PedidosEstudoRoutesDeps): void {
   routes.get("/pedidos/lancamento/estudo", auth, async (c: AuthContext) => {
     if (!permissions.has(c.get("user")?.permissions, VER.key)) return c.json({ error: VER.deniedMessage }, 403);

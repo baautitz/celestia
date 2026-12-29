@@ -55,14 +55,14 @@ const renderizar = () => render(<UiProvider><HeaderActionsProvider><PedidosPage 
 const chamadas = (metodo: string) => apiFetch.mock.calls.filter(([, init]) => init?.method === metodo);
 
 describe("Pedido em rascunho", () => {
-  it("gera o Pedido a partir dos produtos marcados, com a quantidade digitada por Loja", async () => {
+  it("gera o Pedido a partir dos produtos marcados, com a quantidade digitada por Filial", async () => {
     renderizar();
     const gerar = await screen.findByRole("button", { name: "Gerar pedido" });
     expect((gerar as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(await screen.findByLabelText("Selecionar DIPIRONA"));
-    fireEvent.change(await screen.findByLabelText("Quantidade a pedir da Loja Centro"), { target: { value: "12" } });
-    fireEvent.blur(screen.getByLabelText("Quantidade a pedir da Loja Centro"));
-    fireEvent.click(screen.getByRole("button", { name: "Remover a Loja Norte" }));
+    fireEvent.change(await screen.findByLabelText("Quantidade a pedir da Filial Centro"), { target: { value: "12" } });
+    fireEvent.blur(screen.getByLabelText("Quantidade a pedir da Filial Centro"));
+    fireEvent.click(screen.getByRole("button", { name: "Remover a Filial Norte" }));
     fireEvent.click(screen.getByRole("button", { name: "Gerar pedido" }));
     await waitFor(() => expect(chamadas("POST")).toHaveLength(1));
     const [url, init] = chamadas("POST")[0] as [string, RequestInit];
@@ -72,87 +72,87 @@ describe("Pedido em rascunho", () => {
     });
   });
 
-  it("digitar a quantidade a pedir na grade de Lojas marca o produto e preenche o rascunho", async () => {
+  it("digitar a quantidade a pedir na grade de Filiais marca o produto e preenche o rascunho", async () => {
     renderizar();
     const caixa = (await screen.findByLabelText("Selecionar DIPIRONA")) as HTMLInputElement;
     fireEvent.click(await screen.findByText("DIPIRONA"));
-    const campo = await screen.findByLabelText("Quantidade a pedir da Loja Centro");
+    const campo = await screen.findByLabelText("Quantidade a pedir da Filial Centro");
     fireEvent.change(campo, { target: { value: "5" } });
     fireEvent.blur(campo);
     await waitFor(() => expect(screen.getByLabelText("Selecionar DIPIRONA").getAttribute("aria-checked") ?? String(caixa.checked)).toBe("true"));
-    fireEvent.click(screen.getByRole("button", { name: "Remover a Loja Norte" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remover a Filial Norte" }));
     fireEvent.click(screen.getByRole("button", { name: "Gerar pedido" }));
     await waitFor(() => expect(chamadas("POST")).toHaveLength(1));
     expect(JSON.parse(String((chamadas("POST")[0] as [string, RequestInit])[1].body)).itens[0].quantidades[0]).toMatchObject({ codigoLoja: 1, quantidade: 5 });
   });
 
-  it("leva a quantidade digitada numa Loja sem venda do produto, que a grade mostra zerada", async () => {
+  it("leva a quantidade digitada numa Filial sem venda do produto, que a grade mostra zerada", async () => {
     const base = apiFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<unknown>;
     apiFetch.mockImplementation(async (url: string, init?: RequestInit) => (url.includes("/pedidos/lancamento/produtos") ? [{ ...dipirona, lojas: [] }] : base(url, init)));
     renderizar();
     fireEvent.click(await screen.findByText("DIPIRONA"));
-    const campo = await screen.findByLabelText("Quantidade a pedir da Loja Norte");
+    const campo = await screen.findByLabelText("Quantidade a pedir da Filial Norte");
     fireEvent.change(campo, { target: { value: "200" } });
     fireEvent.blur(campo);
-    fireEvent.click(screen.getByRole("button", { name: "Remover a Loja Centro" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remover a Filial Centro" }));
     fireEvent.click(screen.getByRole("button", { name: "Gerar pedido" }));
     await waitFor(() => expect(chamadas("POST")).toHaveLength(1));
     expect(JSON.parse(String((chamadas("POST")[0] as [string, RequestInit])[1].body)).itens[0].quantidades).toMatchObject([{ codigoLoja: 2, quantidade: 200 }]);
   });
 
-  it("cobra também a Loja sem movimento que aparece zerada na grade", async () => {
+  it("cobra também a Filial sem movimento que aparece zerada na grade", async () => {
     const base = apiFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<unknown>;
     apiFetch.mockImplementation(async (url: string, init?: RequestInit) => (url.includes("/pedidos/lancamento/produtos") ? [{ ...dipirona, lojas: [] }] : base(url, init)));
     renderizar();
     fireEvent.click(await screen.findByText("DIPIRONA"));
-    const campo = await screen.findByLabelText("Quantidade a pedir da Loja Norte");
+    const campo = await screen.findByLabelText("Quantidade a pedir da Filial Norte");
     fireEvent.change(campo, { target: { value: "200" } });
     fireEvent.blur(campo);
     fireEvent.click(screen.getByRole("button", { name: "Gerar pedido" }));
     const janela = await screen.findByRole("dialog");
-    expect(await within(janela).findByLabelText("Quantidade a pedir da Loja Centro")).toBeTruthy();
+    expect(await within(janela).findByLabelText("Quantidade a pedir da Filial Centro")).toBeTruthy();
     expect(chamadas("POST")).toHaveLength(0);
   });
 
-  it("a janela das distribuidoras da Loja já traz a que deu entrada no produto, e o rascunho a leva", async () => {
+  it("a janela das distribuidoras da Filial já traz a que deu entrada no produto, e o rascunho a leva", async () => {
     renderizar();
     fireEvent.click(await screen.findByText("DIPIRONA"));
-    fireEvent.click(await screen.findByRole("button", { name: "Fornecedor da Loja Centro" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Fornecedor da Filial Centro" }));
     const janela = await screen.findByRole("dialog");
     expect(await within(janela).findByText("DISTRIBUIDORA SETE")).toBeDefined();
     fireEvent.click(within(janela).getByRole("button", { name: "Concluir" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Fornecedor da Loja Centro" }).textContent).toBe("DISTRIBUIDORA SETE"));
-    fireEvent.change(screen.getByLabelText("Quantidade a pedir da Loja Centro"), { target: { value: "4" } });
-    fireEvent.blur(screen.getByLabelText("Quantidade a pedir da Loja Centro"));
-    fireEvent.click(screen.getByRole("button", { name: "Remover a Loja Norte" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Fornecedor da Filial Centro" }).textContent).toBe("DISTRIBUIDORA SETE"));
+    fireEvent.change(screen.getByLabelText("Quantidade a pedir da Filial Centro"), { target: { value: "4" } });
+    fireEvent.blur(screen.getByLabelText("Quantidade a pedir da Filial Centro"));
+    fireEvent.click(screen.getByRole("button", { name: "Remover a Filial Norte" }));
     fireEvent.click(screen.getByRole("button", { name: "Gerar pedido" }));
     await waitFor(() => expect(chamadas("POST")).toHaveLength(1));
     const [, init] = chamadas("POST")[0] as [string, RequestInit];
     expect(JSON.parse(String(init.body)).itens[0].quantidades[0]).toEqual({ codigoLoja: 1, quantidade: 4, codigosFornecedor: [7] });
   });
 
-  it("o Pedir informado na janela do fornecedor volta para a grade de Lojas", async () => {
+  it("o Pedir informado na janela do fornecedor volta para a grade de Filiais", async () => {
     renderizar();
     fireEvent.click(await screen.findByText("DIPIRONA"));
-    fireEvent.click(await screen.findByRole("button", { name: "Fornecedor da Loja Centro" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Fornecedor da Filial Centro" }));
     const janela = await screen.findByRole("dialog");
-    fireEvent.change(within(janela).getByLabelText("Pedir nesta Loja"), { target: { value: "9" } });
+    fireEvent.change(within(janela).getByLabelText("Pedir nesta Filial"), { target: { value: "9" } });
     fireEvent.click(within(janela).getByRole("button", { name: "Concluir" }));
-    await waitFor(() => expect((screen.getByLabelText("Quantidade a pedir da Loja Centro") as HTMLInputElement).value).toBe("9"));
+    await waitFor(() => expect((screen.getByLabelText("Quantidade a pedir da Filial Centro") as HTMLInputElement).value).toBe("9"));
   });
 
-  it("não gera com Loja em zero: abre o Lançamento só com o que falta, e salvar de novo confere outra vez", async () => {
+  it("não gera com Filial em zero: abre o Lançamento só com o que falta, e salvar de novo confere outra vez", async () => {
     renderizar();
     fireEvent.click(await screen.findByLabelText("Selecionar DIPIRONA"));
-    fireEvent.change(await screen.findByLabelText("Quantidade a pedir da Loja Centro"), { target: { value: "12" } });
-    fireEvent.blur(screen.getByLabelText("Quantidade a pedir da Loja Centro"));
+    fireEvent.change(await screen.findByLabelText("Quantidade a pedir da Filial Centro"), { target: { value: "12" } });
+    fireEvent.blur(screen.getByLabelText("Quantidade a pedir da Filial Centro"));
     fireEvent.click(screen.getByRole("button", { name: "Gerar pedido" }));
     const janela = await screen.findByRole("dialog");
     expect(within(janela).getByText("Completar o Pedido")).toBeDefined();
-    // Só a Loja que falta; a Centro já tem quantidade e fica fora.
-    expect(within(janela).queryByLabelText("Quantidade a pedir da Loja Centro")).toBeNull();
+    // Só a Filial que falta; a Centro já tem quantidade e fica fora.
+    expect(within(janela).queryByLabelText("Quantidade a pedir da Filial Centro")).toBeNull();
     fireEvent.click(within(janela).getByText("DIPIRONA"));
-    fireEvent.click(await within(janela).findByRole("button", { name: "Remover a Loja Norte" }));
+    fireEvent.click(await within(janela).findByRole("button", { name: "Remover a Filial Norte" }));
     fireEvent.click(within(janela).getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(screen.queryByText("Completar o Pedido")).toBeNull());
     expect(chamadas("POST")).toHaveLength(0);
@@ -168,7 +168,7 @@ describe("Pedido em rascunho", () => {
     fireEvent.click(screen.getByRole("button", { name: "Editar Pedido de 10/04/2027" }));
     // A mesma tela do Lançamento, já com o que o rascunho tem.
     const janela = await screen.findByRole("dialog");
-    const campo = await within(janela).findByLabelText("Quantidade a pedir da Loja Centro");
+    const campo = await within(janela).findByLabelText("Quantidade a pedir da Filial Centro");
     await waitFor(() => expect((campo as HTMLInputElement).value).toBe("10"));
     fireEvent.change(campo, { target: { value: "7" } });
     fireEvent.blur(campo);

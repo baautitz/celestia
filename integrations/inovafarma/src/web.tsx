@@ -46,15 +46,15 @@ type Visualizacao = "geral" | "loja" | "individual";
 
 interface VisualizacaoDisponivel {
   id: Visualizacao;
-  /** Lojas que a Visualização permite filtrar; vazio em Individual. */
+  /** Filiais que a Visualização permite filtrar; vazio em Individual. */
   lojas: Loja[];
 }
 
-const VISUALIZACAO_LABEL: Record<Visualizacao, string> = { geral: "Geral", loja: "Loja", individual: "Individual" };
+const VISUALIZACAO_LABEL: Record<Visualizacao, string> = { geral: "Geral", loja: "Filial", individual: "Individual" };
 
-/** O que a Loja escolhida filtra: as vendas feitas nela, ou os Colaboradores vinculados a ela com as vendas deles em todas as Lojas. */
+/** O que a Filial escolhida filtra: as vendas feitas nela, ou os Colaboradores vinculados a ela com as vendas deles em todas as Filiais. */
 type FiltrarPor = "vendas" | "colaboradores";
-const FILTRAR_POR_LABEL: Record<FiltrarPor, string> = { vendas: "Vendas da loja", colaboradores: "Colaboradores da loja" };
+const FILTRAR_POR_LABEL: Record<FiltrarPor, string> = { vendas: "Vendas da Filial", colaboradores: "Colaboradores da Filial" };
 
 const SEM_VISUALIZACAO = "Seu perfil não possui nenhuma visualização disponível.";
 
@@ -358,7 +358,7 @@ interface Intervalo {
 interface Filtros {
   periodId: string;
   loja: string;
-  /** Só vale com uma Loja escolhida, fora da Visualização Individual. */
+  /** Só vale com uma Filial escolhida, fora da Visualização Individual. */
   filtrarPor: FiltrarPor;
   visualizacao: Visualizacao;
   /** Datas escolhidas pelo Usuário; `null` usa as do Período selecionado. */
@@ -366,7 +366,7 @@ interface Filtros {
 }
 
 const lojaLabel = (lojas: Loja[], loja: string, visualizacao: Visualizacao = "geral") =>
-  loja === "all" ? (visualizacao === "loja" ? "Todas as minhas Lojas" : "Todas as Filiais") : lojas.find((l) => String(l.codigoEmpresa) === loja)?.nome || `Filial ${loja}`;
+  loja === "all" ? (visualizacao === "loja" ? "Todas as minhas Filiais" : "Todas as Filiais") : lojas.find((l) => String(l.codigoEmpresa) === loja)?.nome || `Filial ${loja}`;
 
 function StatusBadge({ status }: { status: ClosingPeriod["status"] }) {
   return (
@@ -441,7 +441,7 @@ function FiltrosCampos({
       )}
 
       {value.visualizacao !== "individual" && (
-        <FiltroSelect icon={<Store />} label="Filial / Loja">
+        <FiltroSelect icon={<Store />} label="Filial">
           <Select value={value.loja} onValueChange={(val) => val && onChange({ ...value, loja: val, filtrarPor: val === "all" ? "vendas" : value.filtrarPor })}>
             <SelectTrigger>
               <SelectValue placeholder="Todas as Filiais">{lojaLabel(lojas, value.loja, value.visualizacao)}</SelectValue>
@@ -523,7 +523,7 @@ export function VendasComissoesPage() {
       setPeriods(periodos);
       setPodeGerenciarColunas(Boolean(contexto.podeGerenciarColunas));
       setVisualizacoes(visualizacoesData);
-      // A mais ampla que o Usuário tem; o servidor entrega em ordem Geral, Loja, Individual.
+      // A mais ampla que o Usuário tem; o servidor entrega em ordem Geral, Filial, Individual.
       if (visualizacoesData[0]) setVisualizacao(visualizacoesData[0].id);
       else setLoading(false);
 
@@ -599,11 +599,11 @@ export function VendasComissoesPage() {
   }, [selectedPeriodId, fetchRelatorio]);
 
   const lojas = visualizacoes?.find((v) => v.id === visualizacao)?.lojas ?? [];
-  // Individual não filtra por Loja: o rótulo mostra o escopo da Visualização.
+  // Individual não filtra por Filial: o rótulo mostra o escopo da Visualização.
   const selectedLojaLabel = visualizacao === "individual" ? "Individual" : lojaLabel(lojas, selectedLoja, visualizacao);
   const porColaboradores = filtrarPor === "colaboradores" && visualizacao !== "individual" && selectedLoja !== "all";
-  // Filtrando pelos Colaboradores da Loja, os números deles somam todas as Lojas: o escopo diz isso por extenso.
-  const escopoLabel = porColaboradores ? `Colaboradores de ${selectedLojaLabel}, vendas em todas as Lojas` : selectedLojaLabel;
+  // Filtrando pelos Colaboradores da Filial, os números deles somam todas as Filiais: o escopo diz isso por extenso.
+  const escopoLabel = porColaboradores ? `Colaboradores de ${selectedLojaLabel}, vendas em todas as Filiais` : selectedLojaLabel;
   const arquivoLabel = porColaboradores ? `${selectedLojaLabel} - Colaboradores` : selectedLojaLabel;
 
   const filtros: Filtros = { periodId: selectedPeriodId, loja: selectedLoja, filtrarPor, visualizacao, intervalo };
@@ -1112,7 +1112,7 @@ export const inovafarmaWebModule = defineWebModule({
       order: 10,
       permission: "inovafarma:vendas-geral:view",
       component: VendasComissoesPage,
-      // Quem só tem Loja ou Individual também abre a tela; ela mostra a Visualização que o servidor liberar.
+      // Quem só tem Filial ou Individual também abre a tela; ela mostra a Visualização que o servidor liberar.
       variants: [
         { permission: "inovafarma:vendas-loja:view", component: VendasComissoesPage },
         { permission: "inovafarma:vendas-individual:view", component: VendasComissoesPage },

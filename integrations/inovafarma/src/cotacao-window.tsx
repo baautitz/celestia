@@ -26,7 +26,7 @@ interface FornecedorCotacao {
 interface DetalheCotacao {
   pedido: { id: string; status: string; version: number; escolhas: Escolhas };
   podeConfirmar: boolean;
-  /** Lojas que fornecem parte do Pedido, por transferência. */
+  /** Filiais que fornecem parte do Pedido, por transferência. */
   lojasFornecedoras?: number[];
   fornecedores: FornecedorCotacao[];
   produtos: ProdutoCotacao[];
@@ -143,7 +143,7 @@ function EnvioPlanilha({ rotulo, onArquivos }: { rotulo: string; onArquivos: (ar
   );
 }
 
-/** O que cada Loja já recebeu do Pedido, conforme as entradas de NF. */
+/** O que cada Filial já recebeu do Pedido, conforme as entradas de NF. */
 function ConferenciaNf({ linhas, codigoDe, nomeLoja }: { linhas: LinhaConferida[]; codigoDe: (produtoId: string) => number | string; nomeLoja: (codigo: number) => string }) {
   return (
     <>
@@ -151,7 +151,7 @@ function ConferenciaNf({ linhas, codigoDe, nomeLoja }: { linhas: LinhaConferida[
         columns={[
           { key: "codigo", label: "Código", value: (l: LinhaConferida) => codigoDe(l.produtoId), searchable: true, sortable: true, cellClassName: "font-mono text-xs" },
           { key: "nome", label: "Produto", value: (l: LinhaConferida) => l.nome, searchable: true, mobileRole: "primary" },
-          { key: "loja", label: "Loja", value: (l: LinhaConferida) => nomeLoja(l.codigoLoja) },
+          { key: "loja", label: "Filial", value: (l: LinhaConferida) => nomeLoja(l.codigoLoja) },
           { key: "pedida", label: "Pedida", format: "decimal", value: (l: LinhaConferida) => l.pedida },
           { key: "recebida", label: "Recebida", format: "decimal", value: (l: LinhaConferida) => l.recebida },
           { key: "estado", label: "Situação", value: (l: LinhaConferida) => ESTADOS[l.estado] },
@@ -253,7 +253,7 @@ export function CotacaoWindow({ pedidoId, lojas = [] }: { pedidoId: string; loja
         surface: "dialog",
         size: "screen",
         title: "Conferência com a NF",
-        content: () => <ConferenciaNf linhas={conferidas} codigoDe={(id) => novo.produtos.find((p) => p.produtoId === id)?.codigoProduto ?? ""} nomeLoja={(codigo) => lojas.find((l) => l.codigo === codigo)?.nome ?? `Loja ${codigo}`} />,
+        content: () => <ConferenciaNf linhas={conferidas} codigoDe={(id) => novo.produtos.find((p) => p.produtoId === id)?.codigoProduto ?? ""} nomeLoja={(codigo) => lojas.find((l) => l.codigo === codigo)?.nome ?? `Filial ${codigo}`} />,
       });
     } catch (err: unknown) {
       erro(err, "Erro ao conferir com a NF.");
@@ -284,11 +284,11 @@ export function CotacaoWindow({ pedidoId, lojas = [] }: { pedidoId: string; loja
     // Confirmado: já abre o download do PDF de cada distribuidora.
     if (CONFIRMADOS.includes(novo.pedido.status)) await abrirDownloads("PDF", novo);
   };
-  const nomeLoja = (codigo: number) => lojas.find((l) => l.codigo === codigo)?.nome ?? `Loja ${codigo}`;
+  const nomeLoja = (codigo: number) => lojas.find((l) => l.codigo === codigo)?.nome ?? `Filial ${codigo}`;
   const lojasFornecedoras = (detalhe.lojasFornecedoras ?? []).map((codigo) => ({ codigo, nome: nomeLoja(codigo) }));
   const botaoDasLojas = lojasFornecedoras.length > 0 && detalhe.podeConfirmar ? (
     <Button type="button" variant="outline" onClick={() => void abrirPdfsDasLojas({ windows, feedback }, pedidoId, lojasFornecedoras, baixar)}>
-      <FileText /> PDFs das Lojas
+      <FileText /> PDFs das Filiais
     </Button>
   ) : null;
 

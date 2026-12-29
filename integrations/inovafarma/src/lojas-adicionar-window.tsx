@@ -8,9 +8,9 @@ import { DataTable, type DataTableColumn } from "@platform/ui/data-table/data-ta
 import { WindowActions, WindowCancelButton, useWindow } from "@platform/ui/imperative/use-window";
 import type { LojaOpcao } from "./loja-opcao";
 
-const nomeDe = (l: LojaOpcao) => l.nome || `Loja ${l.codigo}`;
+const nomeDe = (l: LojaOpcao) => l.nome || `Filial ${l.codigo}`;
 
-/** Janela para devolver Lojas à grade: a busca em cima e as escolhidas embaixo, como nas distribuidoras. Concluir devolve os códigos. */
+/** Janela para devolver Filiais à grade: a busca em cima e as escolhidas embaixo, como nas distribuidoras. Concluir devolve os códigos. */
 export function LojasAdicionarWindow({ removidas }: { removidas: LojaOpcao[] }) {
   const { resolve } = useWindow<number[]>();
   const [codigos, setCodigos] = useState<number[]>([]);
@@ -18,7 +18,7 @@ export function LojasAdicionarWindow({ removidas }: { removidas: LojaOpcao[] }) 
   const livres = useMemo(() => removidas.filter((l) => !codigos.includes(l.codigo)), [removidas, codigos]);
 
   const colunas: DataTableColumn<LojaOpcao>[] = [
-    { key: "nome", label: "Loja", value: (l) => nomeDe(l), mobileRole: "primary" },
+    { key: "nome", label: "Filial", value: (l) => nomeDe(l), mobileRole: "primary" },
     {
       key: "remover",
       label: "",
@@ -37,7 +37,7 @@ export function LojasAdicionarWindow({ removidas }: { removidas: LojaOpcao[] }) 
     <>
       <Stack gap="section">
         <Stack gap="field">
-          <Label htmlFor="lojas-busca">Adicionar Loja</Label>
+          <Label htmlFor="lojas-busca">Adicionar Filial</Label>
           <Combobox
             autoHighlight
             items={livres}
@@ -47,9 +47,9 @@ export function LojasAdicionarWindow({ removidas }: { removidas: LojaOpcao[] }) 
             itemToStringValue={(l: LojaOpcao) => String(l.codigo)}
             isItemEqualToValue={(a: LojaOpcao, b: LojaOpcao) => a.codigo === b.codigo}
           >
-            <ComboboxInput id="lojas-busca" autoFocus showTrigger={false} placeholder="Buscar Loja" />
+            <ComboboxInput id="lojas-busca" autoFocus showTrigger={false} placeholder="Buscar Filial" />
             <ComboboxContent>
-              <ComboboxEmpty>Nenhuma Loja encontrada.</ComboboxEmpty>
+              <ComboboxEmpty>Nenhuma Filial encontrada.</ComboboxEmpty>
               <ComboboxList>
                 {(l: LojaOpcao) => (
                   <ComboboxItem key={l.codigo} value={l}>
@@ -60,7 +60,7 @@ export function LojasAdicionarWindow({ removidas }: { removidas: LojaOpcao[] }) 
             </ComboboxContent>
           </Combobox>
         </Stack>
-        <DataTable columns={colunas} rows={escolhidas} getRowId={(l) => String(l.codigo)} emptyMessage="Nenhuma Loja escolhida." />
+        <DataTable columns={colunas} rows={escolhidas} getRowId={(l) => String(l.codigo)} emptyMessage="Nenhuma Filial escolhida." />
       </Stack>
       <WindowActions>
         <WindowCancelButton>Cancelar</WindowCancelButton>

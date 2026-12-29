@@ -115,8 +115,8 @@ function AjustesDoPeriodo({ contexto, motivos }: { contexto: Contexto; motivos: 
   if (!contexto.todasAsLojas && contexto.lojasGerenciadas.length === 0) {
     return (
       <Alert variant="destructive">
-        <AlertTitle>Sem Loja</AlertTitle>
-        <AlertDescription>Seu usuário não está vinculado a uma Loja. Peça o vínculo a quem administra os Colaboradores.</AlertDescription>
+        <AlertTitle>Sem Filial</AlertTitle>
+        <AlertDescription>Seu usuário não está vinculado a uma Filial. Peça o vínculo a quem administra os Colaboradores.</AlertDescription>
       </Alert>
     );
   }
@@ -129,7 +129,7 @@ function AjustesDoPeriodo({ contexto, motivos }: { contexto: Contexto; motivos: 
     );
   }
   const aberto = contexto.periodos.find((p) => p.id === periodoId)?.status !== "closed";
-  const nomeLoja = (codigo: number) => contexto.lojas.find((l) => l.codigo === codigo)?.nome || `Loja ${codigo}`;
+  const nomeLoja = (codigo: number) => contexto.lojas.find((l) => l.codigo === codigo)?.nome || `Filial ${codigo}`;
 
   const justificar = async (ajuste: Ajuste) => {
     const resultado = await windows.open<true>({
@@ -176,7 +176,7 @@ function AjustesDoPeriodo({ contexto, motivos }: { contexto: Contexto; motivos: 
   const colunas: DataTableColumn<Ajuste>[] = [
     { key: "data", centered: true, label: "Data", value: (a) => a.data, render: (a) => dataHora(a.data), sortable: true, nowrap: true, mobileRole: "secondary" },
     { key: "codigoMovimento", label: "Ajuste", tooltip: "Número da movimentação no InovaFarma.", value: (a) => a.codigoMovimento, searchable: true, sortable: true, cellClassName: "font-mono text-xs" },
-    { key: "loja", label: "Loja", value: (a) => nomeLoja(a.codigoLoja), sortable: true },
+    { key: "loja", label: "Filial", value: (a) => nomeLoja(a.codigoLoja), sortable: true },
     { key: "colaborador", label: "Lançado por", tooltip: "Colaborador informado no Ajuste, no InovaFarma.", value: (a) => a.colaborador, searchable: true, sortable: true },
     { key: "quantidade", label: "Qtde", value: (a) => a.quantidade, format: "number", sortable: true },
     {
@@ -224,16 +224,16 @@ function AjustesDoPeriodo({ contexto, motivos }: { contexto: Contexto; motivos: 
       <Stack direction="row" align="end" gap="section" wrap>
         <SeletorPeriodo periodos={contexto.periodos} valor={periodoId} onChange={setPeriodoId} />
         <Stack gap="field">
-          <Label>Loja</Label>
+          <Label>Filial</Label>
           <Select value={loja} onValueChange={(v) => v && setLoja(v)}>
-            <SelectTrigger aria-label="Loja">
-              <SelectValue>{(v: string) => (v === TODAS ? "Todas as Lojas" : contexto.lojasGerenciadas.find((l) => String(l.codigo) === v)?.nome || `Loja ${v}`)}</SelectValue>
+            <SelectTrigger aria-label="Filial">
+              <SelectValue>{(v: string) => (v === TODAS ? "Todas as Filiais" : contexto.lojasGerenciadas.find((l) => String(l.codigo) === v)?.nome || `Filial ${v}`)}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={TODAS}>Todas as Lojas</SelectItem>
+              <SelectItem value={TODAS}>Todas as Filiais</SelectItem>
               {contexto.lojasGerenciadas.map((l) => (
                 <SelectItem key={l.codigo} value={String(l.codigo)}>
-                  {l.nome || `Loja ${l.codigo}`}
+                  {l.nome || `Filial ${l.codigo}`}
                 </SelectItem>
               ))}
             </SelectContent>

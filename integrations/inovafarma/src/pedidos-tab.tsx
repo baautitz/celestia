@@ -26,7 +26,7 @@ const COR_DA_SITUACAO = { rascunho: "secondary", aguardando_precos: "warning", c
 const ABERTOS: Pedido["status"][] = ["confirmado", "parcialmente_recebido"];
 interface Recebimento { pedidoId: string; pedida: number; recebida: number; produtos: number; produtosOk: number }
 const lojasFornecedoras = (p: Pedido) => [...new Set(p.itens.flatMap((i) => i.quantidades.flatMap((q) => (q.lojasFornecedoras ?? []).map((l) => l.codigoLoja))))];
-/** Tudo vem de outras Lojas: não há cotação. */
+/** Tudo vem de outras Filiais: não há cotação. */
 const soDeLojas = (p: Pedido) => p.itens.every((i) => i.quantidades.every((q) => q.quantidade === (q.lojasFornecedoras ?? []).reduce((t, l) => t + l.quantidade, 0)));
 const dia = (iso: string) => new Date(iso).toLocaleDateString("pt-BR");
 
@@ -34,7 +34,7 @@ const dia = (iso: string) => new Date(iso).toLocaleDateString("pt-BR");
 export function PedidosTab() {
   const { windows, feedback } = useUi();
   const novaConsulta = useLatestFetch();
-  const { contexto } = useContexto<{ lojas: LojaOpcao[] }>(`${API}/pedidos/lancamento/contexto`, "Erro ao carregar as Lojas.");
+  const { contexto } = useContexto<{ lojas: LojaOpcao[] }>(`${API}/pedidos/lancamento/contexto`, "Erro ao carregar as Filiais.");
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [falha, setFalha] = useState<string | null>(null);
@@ -107,7 +107,7 @@ export function PedidosTab() {
     // As distribuidoras já foram decididas no Lançamento: a cotação parte das que estão nas linhas do Pedido.
     const fornecedores = [...new Set(pedido.itens.flatMap((i) => i.quantidades.flatMap((q) => q.codigosFornecedor ?? [])))];
     if (fornecedores.length === 0) {
-      feedback.notifyError(new Error("Escolha a distribuidora de ao menos uma Loja, pelo Editar, antes de cotar."));
+      feedback.notifyError(new Error("Escolha a distribuidora de ao menos uma Filial, pelo Editar, antes de cotar."));
       return;
     }
     try {
@@ -146,7 +146,7 @@ export function PedidosTab() {
   const confirmarSoDeLojas = async (pedido: Pedido) => {
     const ok = await windows.confirm({
       title: "Confirmar Pedido",
-      description: `Confirmar o Pedido de ${dia(pedido.criadoEm)}? Ele é só de Lojas e não passa por cotação.`,
+      description: `Confirmar o Pedido de ${dia(pedido.criadoEm)}? Ele é só de Filiais e não passa por cotação.`,
       confirmLabel: "Confirmar Pedido",
     });
     if (!ok) return;
@@ -160,11 +160,11 @@ export function PedidosTab() {
   };
 
   const pdfDasLojas = async (pedido: Pedido) => {
-    const lojas = lojasFornecedoras(pedido).map((codigo) => ({ codigo, nome: contexto?.lojas.find((l) => l.codigo === codigo)?.nome ?? `Loja ${codigo}` }));
+    const lojas = lojasFornecedoras(pedido).map((codigo) => ({ codigo, nome: contexto?.lojas.find((l) => l.codigo === codigo)?.nome ?? `Filial ${codigo}` }));
     await abrirPdfsDasLojas({ windows, feedback }, pedido.id, lojas, baixar);
   };
 
-  /** As Lojas em que o Usuário mexe; `null` = todas. O servidor é quem recusa: aqui só se escondem as ações. */
+  /** As Filiais em que o Usuário mexe; `null` = todas. O servidor é quem recusa: aqui só se escondem as ações. */
   const [minhasLojas, setMinhasLojas] = useState<number[] | null>(null);
   useEffect(() => {
     apiFetch<{ lojas?: number[] | null }>(`${API}/pedidos/meu-escopo`)
@@ -282,7 +282,7 @@ export function PedidosTab() {
                 </Button>
               )}
               {lojasFornecedoras(p).length > 0 && (
-                <Button size="icon" variant="outline" aria-label={`PDF das Lojas do Pedido de ${dia(p.criadoEm)}`} onClick={() => void pdfDasLojas(p)}>
+                <Button size="icon" variant="outline" aria-label={`PDF das Filiais do Pedido de ${dia(p.criadoEm)}`} onClick={() => void pdfDasLojas(p)}>
                   <FileDown />
                 </Button>
               )}
@@ -308,7 +308,7 @@ export function PedidosTab() {
                 </Button>
               )}
               {lojasFornecedoras(p).length > 0 && (
-                <Button size="icon" variant="outline" aria-label={`PDF das Lojas do Pedido de ${dia(p.criadoEm)}`} onClick={() => void pdfDasLojas(p)}>
+                <Button size="icon" variant="outline" aria-label={`PDF das Filiais do Pedido de ${dia(p.criadoEm)}`} onClick={() => void pdfDasLojas(p)}>
                   <FileDown />
                 </Button>
               )}

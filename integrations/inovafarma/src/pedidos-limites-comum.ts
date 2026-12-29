@@ -21,5 +21,5 @@ export interface Fornecedor {
   nome: string;
 }
 
-export const nomeDaLoja = (lojas: LojaOpcao[], codigo: number) => lojas.find((l) => l.codigo === codigo)?.nome ?? `Loja ${codigo}`;
+export const nomeDaLoja = (lojas: LojaOpcao[], codigo: number) => lojas.find((l) => l.codigo === codigo)?.nome ?? `Filial ${codigo}`;
 export const nomeDoFornecedor = (lista: Fornecedor[], codigo: number) => lista.find((f) => f.codigo === codigo)?.nome ?? `Distribuidora ${codigo}`;

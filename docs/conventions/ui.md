@@ -18,7 +18,7 @@ Regras de interface do `@platform/ui` e do `@platform/web`. Resumo em [AGENTS.md
   - `Stack surface="banner"`: faixa de título sem borda, com fundo suave.
   - `Stack narrow`: limita a largura a `max-w-sm` para formulários e blocos estreitos.
   - `Grid columns="split"`: duas colunas a partir de `lg` e uma embaixo da outra abaixo dele (ex.: formulário em duas colunas num diálogo `size: "full"`, que ocupa a tela toda no celular e rola quando passa da altura).
-  - `MultiValueButton`: botão de seleção múltipla que mostra um valor por linha, como o seletor de Lojas em célula de tabela.
+  - `MultiValueButton`: botão de seleção múltipla que mostra um valor por linha, como o seletor de Filiais em célula de tabela.
   - `ComboboxInput inTableCell`: fixa a largura do combobox para edição dentro de uma célula de tabela (no celular, ocupa a largura toda).
   - `CenteredNotice`: aviso centralizado dentro da área autenticada (ex.: acesso negado); `CenteredScreen` é para telas cheias fora dela.
 - Tema: somente claro (sem theme provider).
@@ -71,7 +71,7 @@ Regras de interface do `@platform/ui` e do `@platform/web`. Resumo em [AGENTS.md
 
 - `DataTable` de `@platform/ui/data-table/data-table`: desktop renderiza `<Table>`, mobile renderiza `<MobileCard>` via `useIsMobile()`.
 - Busca (`search`): procura nas colunas `searchable` por palavras, em qualquer ordem, sem diferenciar maiúsculas e acentos. Cada palavra digitada precisa ser exatamente uma palavra do texto ou o começo dela, sem tolerar erro de digitação (nomes parecidos não se misturam); só códigos e ids casam também no meio. Os resultados vêm do mais relevante ao menos relevante (palavra inteira, começo de palavra, meio de um código), e o empate mantém a ordem original. Uma ordenação escolhida no cabeçalho prevalece, e a relevância desempata. A lógica fica em `@platform/ui/lib/word-search`.
-- Coluna com controle editável (combobox, seletor de Lojas) usa `mobileWide: true`: no `MobileCard` ocupa a linha inteira em vez de meia coluna. No celular, a busca ocupa a largura do card.
+- Coluna com controle editável (combobox, seletor de Filiais) usa `mobileWide: true`: no `MobileCard` ocupa a linha inteira em vez de meia coluna. No celular, a busca ocupa a largura do card.
 - Campos de texto têm 16px no celular (12px do `md` para cima): abaixo disso o Safari do iPhone dá zoom ao focar. Não reduza a fonte de `Input`/`Textarea` por `className`. O E2E `packages/e2e/tests/mobile.e2e.ts` confere isso e que nenhuma página fica mais larga que a tela.
 - Tooltip: nunca o do navegador (`title` em elemento HTML). O `title` do `Button` já abre o tooltip do app; em outros elementos, use `<WithTooltip text={...}>`. Texto cortado pela largura da célula aparece inteiro num tooltip do `DataTable`, sem nada a configurar.
 - Impressão: a prop opcional `print={{ orientation?, description? }}` liga o botão "Imprimir". Use em relatórios e registros (ex.: relatório InovaFarma, Audit Log), não em cadastros. O papel traz todas as linhas da busca e da ordenação atuais, sem paginação, sempre como tabela, com fundos, cabeçalho repetido por folha e rodapé "Emitido em" / "Página X de Y" (este só no Chrome/Edge). A escala reduz a tabela até caber na largura da folha A4. `orientation` padrão é `"portrait"`; use `"landscape"` para tabelas largas. `description` substitui a descrição no papel, por exemplo com os filtros ativos que a tela mostra fora da tabela. O botão fica desabilitado durante o carregamento, sem linhas ou com paginação no servidor.

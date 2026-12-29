@@ -81,7 +81,7 @@ describe("Pedidos: Lançamento", () => {
     expect(url).not.toContain("grupo=");
   });
 
-  it("o cursor começa na primeira linha e as Lojas e a movimentação seguem o cursor, não os marcados", async () => {
+  it("o cursor começa na primeira linha e as Filiais e a movimentação seguem o cursor, não os marcados", async () => {
     renderizar();
     expect(await screen.findByText("Movimentação mensal: DIPIRONA")).toBeDefined();
     expect(await screen.findByText("03/2027")).toBeDefined();
@@ -122,12 +122,12 @@ describe("Pedidos: Lançamento", () => {
     await waitFor(() => expect(linha().getAttribute("data-marked")).toBeNull());
   });
 
-  it("a movimentação mensal usa só a Loja selecionada, e todas quando o campo é desmarcado", async () => {
+  it("a movimentação mensal usa só a Filial selecionada, e todas quando o campo é desmarcado", async () => {
     renderizar();
     await screen.findByText("03/2027");
     const chamadas = () => apiFetch.mock.calls.map((c) => String(c[0])).filter((u) => u.includes("/movimentacao"));
     await waitFor(() => expect(chamadas().at(-1)).toContain("lojas=1"));
-    const marca = screen.getByRole("checkbox", { name: "Apenas a Loja selecionada" });
+    const marca = screen.getByRole("checkbox", { name: "Apenas a Filial selecionada" });
     expect(marca.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(marca);
     await waitFor(() => expect(chamadas().at(-1)).not.toContain("lojas="));
@@ -145,7 +145,7 @@ describe("Pedidos: Lançamento", () => {
     renderizar();
     await screen.findByLabelText("Selecionar AAS");
     fireEvent.click(await screen.findByText("AAS", { selector: "td, td span" }));
-    await screen.findByLabelText("Estoque mínimo da Loja Centro");
+    await screen.findByLabelText("Estoque mínimo da Filial Centro");
     expect(screen.getAllByText("Sug.").length).toBeGreaterThan(0);
     expect(screen.getAllByText("A chegar").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Mín.").length).toBeGreaterThan(0);
@@ -161,13 +161,13 @@ describe("Pedidos: Lançamento", () => {
     await waitFor(() => expect(apiFetch.mock.calls.some(([u]) => String(u).includes("/produtos") && String(u).includes("apenasMinimo=1"))).toBe(true));
   });
 
-  it("edita o mínimo da Loja na célula e grava com a version", async () => {
+  it("edita o mínimo da Filial na célula e grava com a version", async () => {
     renderizar();
     // A grade seleciona o primeiro produto ao carregar: clicar antes disso perde a seleção para ele.
     await screen.findByText("Movimentação mensal: DIPIRONA");
     fireEvent.click(await screen.findByText("AAS", { selector: "td, td span" }));
     await screen.findByText("Movimentação mensal: AAS");
-    const campo = screen.getByLabelText("Estoque mínimo da Loja Centro") as HTMLInputElement;
+    const campo = screen.getByLabelText("Estoque mínimo da Filial Centro") as HTMLInputElement;
     await waitFor(() => expect(campo.value).toBe("8"));
     fireEvent.change(campo, { target: { value: "12" } });
     fireEvent.blur(campo);
@@ -183,20 +183,20 @@ describe("Pedidos: Lançamento", () => {
     await screen.findByText("Movimentação mensal: DIPIRONA");
     fireEvent.click(await screen.findByText("AAS", { selector: "td, td span" }));
     await screen.findByText("Movimentação mensal: AAS");
-    const campo = screen.getByLabelText("Estoque mínimo da Loja Centro") as HTMLInputElement;
+    const campo = screen.getByLabelText("Estoque mínimo da Filial Centro") as HTMLInputElement;
     await waitFor(() => expect(campo.value).toBe("8"));
     const consultas = () => apiFetch.mock.calls.filter(([u]) => String(u).includes("/pedidos/lancamento/produtos")).length;
     const antes = consultas();
     fireEvent.change(campo, { target: { value: "12" } });
     fireEvent.blur(campo);
-    // Sugestão = mínimo (12) - estoque (4) = 8, na linha da Loja.
-    const linhaLoja = screen.getByLabelText("Estoque mínimo da Loja Centro").closest("tr") as HTMLElement;
+    // Sugestão = mínimo (12) - estoque (4) = 8, na linha da Filial.
+    const linhaLoja = screen.getByLabelText("Estoque mínimo da Filial Centro").closest("tr") as HTMLElement;
     await waitFor(() => expect(linhaLoja.querySelector('td[data-col="sugestao"]')?.textContent).toBe("8,00"));
-    expect((screen.getByLabelText("Estoque mínimo da Loja Centro") as HTMLInputElement).value).toBe("12");
+    expect((screen.getByLabelText("Estoque mínimo da Filial Centro") as HTMLInputElement).value).toBe("12");
     expect(consultas()).toBe(antes);
     // A version devolvida vale para a próxima edição.
-    fireEvent.change(screen.getByLabelText("Estoque mínimo da Loja Centro"), { target: { value: "15" } });
-    fireEvent.blur(screen.getByLabelText("Estoque mínimo da Loja Centro"));
+    fireEvent.change(screen.getByLabelText("Estoque mínimo da Filial Centro"), { target: { value: "15" } });
+    fireEvent.blur(screen.getByLabelText("Estoque mínimo da Filial Centro"));
     await waitFor(() => {
       const puts = apiFetch.mock.calls.filter(([, init]) => init?.method === "PUT");
       expect(puts).toHaveLength(2);
@@ -210,7 +210,7 @@ describe("Pedidos: Lançamento", () => {
     // A grade seleciona o primeiro produto ao carregar: clicar antes disso perde a seleção para ele.
     await screen.findByText("Movimentação mensal: DIPIRONA");
     fireEvent.click(await screen.findByText("AAS", { selector: "td, td span" }));
-    const campo = await screen.findByLabelText("Estoque mínimo da Loja Centro");
+    const campo = await screen.findByLabelText("Estoque mínimo da Filial Centro");
     await waitFor(() => expect((campo as HTMLInputElement).value).toBe("8"));
     const consultas = () => apiFetch.mock.calls.filter(([u]) => String(u).includes("/pedidos/lancamento/produtos")).length;
     const antes = consultas();
@@ -227,7 +227,7 @@ describe("Pedidos: Lançamento", () => {
     await screen.findByText("Movimentação mensal: DIPIRONA");
     fireEvent.click(await screen.findByText("AAS", { selector: "td, td span" }));
     await screen.findByText("Movimentação mensal: AAS");
-    expect(screen.queryByLabelText("Estoque mínimo da Loja Centro")).toBeNull();
+    expect(screen.queryByLabelText("Estoque mínimo da Filial Centro")).toBeNull();
   });
 
   it("não oferece filtro por Listas de produtos", async () => {
@@ -239,7 +239,7 @@ describe("Pedidos: Lançamento", () => {
 });
 
 describe("Pedidos: tela", () => {
-  it("mostra a grade, as Lojas e a movimentação mensal de uma vez, sem filtros na tela", async () => {
+  it("mostra a grade, as Filiais e a movimentação mensal de uma vez, sem filtros na tela", async () => {
     renderizar();
     fireEvent.click(await screen.findByLabelText("Selecionar DIPIRONA"));
     expect(await screen.findByText("Movimentação mensal: DIPIRONA")).toBeDefined();
@@ -261,8 +261,8 @@ describe("Pedidos: filtros", () => {
     const visao = screen.getByLabelText("Visão");
     expect(antes(screen.getByLabelText("Modo da data"), visao)).toBe(true);
     expect(antes(visao, screen.getByText("Filtro de produtos"))).toBe(true);
-    expect(antes(visao, screen.getByLabelText("Lojas"))).toBe(true);
-    expect(antes(screen.getByLabelText("Lojas"), screen.getByText("Filtro de produtos"))).toBe(true);
+    expect(antes(visao, screen.getByLabelText("Filiais"))).toBe(true);
+    expect(antes(screen.getByLabelText("Filiais"), screen.getByText("Filtro de produtos"))).toBe(true);
   });
 
   it("só aplica os filtros ao clicar em Filtrar, que fecha o sheet", async () => {
@@ -331,7 +331,7 @@ describe("Pedidos: visões salvas", () => {
 });
 
 describe("Pedidos: Falteiro no Lançamento", () => {
-  it("destaca o produto em falta com badge Em falta e linha destacada, e exibe detalhe por Loja sem alterar o cálculo do campo Pedir", async () => {
+  it("destaca o produto em falta com badge Em falta e linha destacada, e exibe detalhe por Filial sem alterar o cálculo do campo Pedir", async () => {
     const faltaDipirona = {
       id: "flt_1",
       produtoId: "p-1",
@@ -355,10 +355,10 @@ describe("Pedidos: Falteiro no Lançamento", () => {
     const linhaAas = screen.getByText("AAS", { selector: "td, td span" }).closest("tr") as HTMLElement;
     expect(linhaAas.getAttribute("data-highlight")).toBeNull();
 
-    // No detalhe de Lojas de DIPIRONA, mostra a quantidade desejada (25) e a observação, mas o campo Pedir continua com o cálculo padrão (0, pois mínimo=0 e estoque=10)
+    // No detalhe de Filiais de DIPIRONA, mostra a quantidade desejada (25) e a observação, mas o campo Pedir continua com o cálculo padrão (0, pois mínimo=0 e estoque=10)
     expect((await screen.findAllByText(/25 un\./)).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Cliente aguardando/).length).toBeGreaterThan(0);
-    const campoPedir = screen.getByLabelText("Quantidade a pedir da Loja Centro") as HTMLInputElement;
+    const campoPedir = screen.getByLabelText("Quantidade a pedir da Filial Centro") as HTMLInputElement;
     expect(campoPedir.value).toBe("0");
   });
 
@@ -433,13 +433,13 @@ describe("Pedidos: Falteiro no Lançamento", () => {
     await screen.findByLabelText("Selecionar DIPIRONA");
 
     // Sem cobertura preenchida e sem mínimo, Pedir da DIPIRONA começa em 0 e Média/dia mostra 2,50 (5 / 2 dias).
-    await screen.findByLabelText("Quantidade a pedir da Loja Centro");
+    await screen.findByLabelText("Quantidade a pedir da Filial Centro");
     const linhaDipirona = screen.getByText("DIPIRONA", { selector: "td, td span" }).closest("tr") as HTMLElement;
     expect(linhaDipirona.querySelector('td[data-col="mediaDia"]')?.textContent).toBe("2,50");
     expect(linhaDipirona.querySelector('td[data-col="sugestao"]')?.textContent).toBe("0,00");
-    const linhaCentro = screen.getByLabelText("Estoque mínimo da Loja Centro").closest("tr") as HTMLElement;
+    const linhaCentro = screen.getByLabelText("Estoque mínimo da Filial Centro").closest("tr") as HTMLElement;
     expect(linhaCentro.querySelector('td[data-col="mediaDia"]')?.textContent).toBe("2,50");
-    const pedirDipirona = () => screen.getByLabelText("Quantidade a pedir da Loja Centro") as HTMLInputElement;
+    const pedirDipirona = () => screen.getByLabelText("Quantidade a pedir da Filial Centro") as HTMLInputElement;
     expect(pedirDipirona().value).toBe("0");
 
     // Período padrão é ontem..hoje (2 dias: 2027-04-09..2027-04-10); DIPIRONA vendeu 5 e tem estoque 10.

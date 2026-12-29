@@ -15,10 +15,10 @@ const LOJAS = [
 ];
 const COLABORADORES = [
   { codigoColaborador: 7, nome: "ANA SOUZA", ativo: true, codigoEmpresa: 1 },
-  // Vinculada à Loja 2: o Vínculo vale mais que a Loja do ERP.
+  // Vinculada à Filial 2: o Vínculo vale mais que a Filial do ERP.
   { codigoColaborador: 8, nome: "BIA LIMA", ativo: true, codigoEmpresa: 1 },
   { codigoColaborador: 9, nome: "GIL GERENTE", ativo: true, codigoEmpresa: 1 },
-  // Sem Vínculo: a Loja do ERP não vale, só aparecem em Todas as Lojas.
+  // Sem Vínculo: a Filial do ERP não vale, só aparecem em Todas as Filiais.
   { codigoColaborador: 10, nome: "CAIO SEM VINCULO", ativo: true, codigoEmpresa: 1 },
   { codigoColaborador: 11, nome: "DORA INATIVA", ativo: false, codigoEmpresa: 1 },
 ];
@@ -75,7 +75,7 @@ async function boot() {
 type Avaliacao = { id: string; version: number; valor: number; descricao: string; [k: string]: unknown };
 
 describe("Avaliações do Colaborador", () => {
-  it("o gestor lança para um Colaborador da sua Loja e o Colaborador vê só as suas", async () => {
+  it("o gestor lança para um Colaborador da sua Filial e o Colaborador vê só as suas", async () => {
     const { req, lancar, abril } = await boot();
     const res = await lancar("gil");
     expect(res.status).toBe(201);
@@ -137,7 +137,7 @@ describe("Avaliações do Colaborador", () => {
     expect(await (await req("gil", "GET", `/api/m/inovafarma/avaliacoes?periodoId=${abril.id}`)).json()).toEqual([]);
   });
 
-  it("o gestor só lança e vê nas suas Lojas e não avalia a si mesmo", async () => {
+  it("o gestor só lança e vê nas suas Filiais e não avalia a si mesmo", async () => {
     const { req, lancar, abril } = await boot();
     expect((await lancar("gil", { codigoColaborador: 8, codigoLoja: 2 })).status).toBe(403);
     expect((await lancar("gil", { codigoColaborador: 9 })).status).toBe(403);
@@ -153,7 +153,7 @@ describe("Avaliações do Colaborador", () => {
     expect(await (await req("rh", "GET", `/api/m/inovafarma/avaliacoes?periodoId=${abril.id}`)).json()).toMatchObject([{ nomeColaborador: "BIA LIMA", lancadoPor: "rh" }]);
   });
 
-  it("Colaborador sem Loja confirmada só aparece e é avaliado em Todas as Lojas, na Loja escolhida", async () => {
+  it("Colaborador sem Filial confirmada só aparece e é avaliado em Todas as Filiais, na Filial escolhida", async () => {
     const { req, lancar } = await boot();
     expect((await lancar("gil", { codigoColaborador: 10 })).status).toBe(403);
     const todos = (await (await req("rh", "GET", "/api/m/inovafarma/avaliacoes/colaboradores")).json()) as { codigoColaborador: number; lojas: number[] }[];

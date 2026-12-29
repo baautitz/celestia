@@ -36,7 +36,7 @@ function boot() {
 const criar = async (req: ReturnType<typeof boot>["req"], itens: unknown[] = [dipirona, aas]) => (await (await req("gil", "POST", "/pedidos/pedidos", { itens })).json()) as Pedido;
 
 describe("Pedidos em rascunho", () => {
-  it("gera o Pedido em rascunho com as quantidades por produto e Loja e registra no Audit Log", async () => {
+  it("gera o Pedido em rascunho com as quantidades por produto e Filial e registra no Audit Log", async () => {
     const { req, log } = boot();
     const res = await req("gil", "POST", "/pedidos/pedidos", { itens: [dipirona, aas] });
     expect(res.status).toBe(201);
@@ -54,7 +54,7 @@ describe("Pedidos em rascunho", () => {
     expect((await req("ana", "POST", "/pedidos/pedidos", { itens: [aas] })).status).toBe(403);
   });
 
-  it("recusa Pedido sem itens, produto ou Loja repetidos e quantidade inválida", async () => {
+  it("recusa Pedido sem itens, produto ou Filial repetidos e quantidade inválida", async () => {
     const { req } = boot();
     expect((await req("gil", "POST", "/pedidos/pedidos", { itens: [] })).status).toBe(400);
     expect((await req("gil", "POST", "/pedidos/pedidos", { itens: [aas, aas] })).status).toBe(400);

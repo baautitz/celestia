@@ -32,7 +32,7 @@ interface LinhaColaborador {
   codigoEmpresa: number;
 }
 
-/** Colaborador que pode receber Avaliação, com as Lojas que contam para quem gerencia. */
+/** Colaborador que pode receber Avaliação, com as Filiais que contam para quem gerencia. */
 interface Elegivel {
   codigoColaborador: number;
   nome: string;
@@ -43,7 +43,7 @@ const VERSAO_DESATUALIZADA = versaoDesatualizada("A Avaliação foi alterada por
 const PERIODO_FECHADO = "O Período de Fechamento está fechado: não é possível lançar, alterar nem excluir.";
 const NAO_ENCONTRADA = "Avaliação não encontrada.";
 const TIPO_INVALIDO = "Escolha um Tipo de Avaliação do cadastro.";
-const LOJA_FORA = "A Loja informada não está entre as Lojas que você gerencia.";
+const LOJA_FORA = "A Filial informada não está entre as Filiais que você gerencia.";
 
 const Descricao = z.string().trim().min(1, "Informe a descrição.").max(500, "A descrição deve ter no máximo 500 caracteres.");
 // Em reais, com até 2 casas: 0,001 viraria 0 centavos. Zero continua aceito (uma Avaliação sem desconto).
@@ -78,13 +78,13 @@ export function registerAvaliacoesRoutes({ routes, permissions, auth, erpClient,
     return sub ? vinculoDoUsuario(vinculos, sub) : null;
   };
 
-  /** Lojas que o Usuário gerencia: todas (undefined) com a Permission geral, senão as do seu Vínculo. */
+  /** Filiais que o Usuário gerencia: todas (undefined) com a Permission geral, senão as do seu Vínculo. */
   const lojasGerenciadas = async (c: AuthContext): Promise<number[] | undefined> => (pode(c, geral) ? undefined : ((await vinculoDe(c))?.lojas ?? []));
   const gerencia = (lojas: number[] | undefined, codigoLoja: number) => lojas === undefined || lojas.includes(codigoLoja);
 
   /**
-   * Colaboradores que o Usuário pode avaliar, menos ele mesmo: os de uma Loja que ele gerencia.
-   * As Lojas são só as confirmadas no Vínculo; quem não tem Loja confirmada só aparece para quem vê todas as Lojas.
+   * Colaboradores que o Usuário pode avaliar, menos ele mesmo: os de uma Filial que ele gerencia.
+   * As Filiais são só as confirmadas no Vínculo; quem não tem Filial confirmada só aparece para quem vê todas as Filiais.
    * `null` quando o ERP não responde.
    */
   const elegiveis = async (c: AuthContext, lojas: number[] | undefined): Promise<Elegivel[] | null> => {
@@ -134,7 +134,7 @@ export function registerAvaliacoesRoutes({ routes, permissions, auth, erpClient,
 
   const periodosOrdenados = async () => (await periods.list()).sort((a, b) => b.startDate.localeCompare(a.startDate));
 
-  // O que a tela precisa para abrir: Closing Periods, Lojas e as abas que a Permission libera.
+  // O que a tela precisa para abrir: Closing Periods, Filiais e as abas que a Permission libera.
   routes.get("/avaliacoes/contexto", auth, async (c: AuthContext) => {
     const podeVer = pode(c, individual);
     const gerenciar = podeGerenciar(c);
@@ -150,7 +150,7 @@ export function registerAvaliacoesRoutes({ routes, permissions, auth, erpClient,
       periodos: await periodosOrdenados(),
       // Os Tipos de Avaliação que recebem lançamento.
       tipos: (await tipos.listar()).filter((t) => !t.excluido).map(({ id, nome }) => ({ id, nome })),
-      // Nomes de todas as Lojas, para exibir; `lojasGerenciadas` são as do filtro e do formulário.
+      // Nomes de todas as Filiais, para exibir; `lojasGerenciadas` são as do filtro e do formulário.
       lojas: lojasErp,
       lojasGerenciadas: lojas === undefined ? lojasErp : lojas.map((codigo) => ({ codigo, nome: lojasErp.find((l) => l.codigo === codigo)?.nome ?? "" })),
     });
@@ -212,8 +212,8 @@ export function registerAvaliacoesRoutes({ routes, permissions, auth, erpClient,
     const lista = await elegiveis(c, lojas);
     if (lista === null) return c.json({ error: ERP_INDISPONIVEL }, 503);
     const colaborador = lista.find((v) => v.codigoColaborador === codigoColaborador);
-    // Sem Loja confirmada, quem vê todas as Lojas escolhe a Loja da Avaliação.
-    if (!colaborador || (colaborador.lojas.length > 0 && !colaborador.lojas.includes(codigoLoja))) return c.json({ error: "O Colaborador não é da Loja informada." }, 403);
+    // Sem Filial confirmada, quem vê todas as Filiais escolhe a Filial da Avaliação.
+    if (!colaborador || (colaborador.lojas.length > 0 && !colaborador.lojas.includes(codigoLoja))) return c.json({ error: "O Colaborador não é da Filial informada." }, 403);
 
     const cadastro = await tipos.listar();
     if (!cadastro.some((t) => t.id === tipoAvaliacaoId && !t.excluido)) return c.json({ error: TIPO_INVALIDO }, 400);
@@ -237,7 +237,7 @@ export function registerAvaliacoesRoutes({ routes, permissions, auth, erpClient,
     return c.json(publico(criada, cadastro), 201);
   });
 
-  /** Avaliação de uma Loja que o Usuário gerencia, em Closing Period aberto; senão devolve a resposta de recusa. */
+  /** Avaliação de uma Filial que o Usuário gerencia, em Closing Period aberto; senão devolve a resposta de recusa. */
   const gerenciavelEmPeriodoAberto = async (c: AuthContext) => {
     if (!podeGerenciar(c)) return { recusa: c.json({ error: porLoja.deniedMessage }, 403) } as const;
     const avaliacao = await store.get(c.req.param("id") ?? "");

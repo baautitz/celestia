@@ -19,7 +19,7 @@ export interface PeriodoDasBaixas {
   status?: "open" | "closed";
 }
 
-/** Uma Baixa de Pré-vencido de um Closing Period: a venda, a Loja e o produto, como a aba Baixas e o Indicador usam. */
+/** Uma Baixa de Pré-vencido de um Closing Period: a venda, a Filial e o produto, como a aba Baixas e o Indicador usam. */
 export interface BaixaDoPeriodo {
   codigoLoja: number;
   venda: VendaDaLoja;
@@ -76,14 +76,14 @@ const cliente = (erpClient: BaixasDoPeriodoDeps["erpClient"]) => {
   return client;
 };
 
-/** As Correções da Loja pela `chaveDaLinha`. */
+/** As Correções da Filial pela `chaveDaLinha`. */
 async function correcoesDaLoja(correcoes: CorrecaoBaixaStore, codigoLoja: number) {
   return new Map((await correcoes.daLoja(codigoLoja)).map((c) => [chaveDaLinha(c), c]));
 }
 const quantidades = (porLinha: Map<string, CorrecaoBaixa>) => Object.fromEntries([...porLinha].map(([chave, c]) => [chave, c.quantidade]));
 
 /**
- * Baixas da Loja ao vivo nas vendas do Período e Restante de cada Item no fim dele, partindo do último congelamento
+ * Baixas da Filial ao vivo nas vendas do Período e Restante de cada Item no fim dele, partindo do último congelamento
  * anterior ao Período (as vendas até ele já estão contadas). `semCorrecao` (uma `chaveDaLinha`) calcula aquela linha
  * como se não tivesse Correção.
  */
@@ -110,7 +110,7 @@ async function aoVivo({ erpClient, congeladas, correcoes }: BaixasDoPeriodoDeps,
 }
 
 /**
- * Baixas de Pré-vencido das vendas feitas no Closing Period, Loja a Loja (todas as Lojas com Itens, ou só as pedidas).
+ * Baixas de Pré-vencido das vendas feitas no Closing Period, Filial a Filial (todas as Filiais com Itens, ou só as pedidas).
  * Único lugar que diz quais são as Baixas de um Período: a aba Baixas e o Indicador "Pré-vencidos vendidos" leem daqui.
  * Fechado, valem só as gravadas no fechamento (nenhuma, se nada foi gravado): o Período fechado nunca é recalculado.
  * Aberto, o motor calcula com as vendas do ERP a partir do último congelamento. Lança `SEM_CONEXAO` sem conexão e o
@@ -139,7 +139,7 @@ export async function tetoDaCorrecao(deps: BaixasDoPeriodoDeps, periodo: Periodo
   return baixas.find((b) => chaveDaLinha(b.venda) === chave)?.quantidade ?? 0;
 }
 
-/** Restante de agora de cada Item da Loja, a partir do último congelamento. Lança como `baixasDoPeriodo`. */
+/** Restante de agora de cada Item da Filial, a partir do último congelamento. Lança como `baixasDoPeriodo`. */
 export async function restanteDoEstoque({ erpClient, congeladas, correcoes }: BaixasDoPeriodoDeps, codigoLoja: number, itens: readonly ItemPreVencido[]): Promise<Record<string, number>> {
   if (itens.length === 0) return {};
   const base = (await congeladas.daLoja(codigoLoja)).at(-1) ?? null;
@@ -147,7 +147,7 @@ export async function restanteDoEstoque({ erpClient, congeladas, correcoes }: Ba
   return (await baixasDaLoja(cliente(erpClient), codigoLoja, itens, { base, correcoes: correcoesDeAgora })).restante;
 }
 
-/** O que o fechamento do Período grava: em cada Loja com Itens, as Baixas dele e o Restante no seu fim. Só lê. */
+/** O que o fechamento do Período grava: em cada Filial com Itens, as Baixas dele e o Restante no seu fim. Só lê. */
 export async function congelamentoDoPeriodo(deps: BaixasDoPeriodoDeps, periodo: PeriodoDasBaixas): Promise<BaixasCongeladas[]> {
   const congeladoEm = new Date().toISOString();
   const resultado: BaixasCongeladas[] = [];
@@ -162,7 +162,7 @@ export async function congelamentoDoPeriodo(deps: BaixasDoPeriodoDeps, periodo: 
 }
 
 const FECHAMENTO_SEM_BAIXAS = "ERP InovaFarma indisponível: não foi possível calcular as Baixas de Pré-vencido, e o Período não pode ser fechado agora. Tente novamente em instantes.";
-/** O fechamento consulta as vendas de todas as Lojas com Estoque: mais que os 2 s padrão de um handler. */
+/** O fechamento consulta as vendas de todas as Filiais com Estoque: mais que os 2 s padrão de um handler. */
 const TEMPO_CONGELAMENTO_MS = 120_000;
 
 export interface CongelamentoBaixasDeps extends BaixasDoPeriodoDeps {

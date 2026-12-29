@@ -6,7 +6,7 @@ export interface ItemCongelado {
   restante: number;
 }
 
-/** Baixas de Pré-vencido de uma Loja num Closing Period fechado, gravadas no fechamento. */
+/** Baixas de Pré-vencido de uma Filial num Closing Period fechado, gravadas no fechamento. */
 export interface BaixasCongeladas {
   periodoId: string;
   codigoLoja: number;
@@ -20,9 +20,9 @@ export interface BaixasCongeladas {
 }
 
 export interface BaixasCongeladasStore {
-  /** As Baixas congeladas de um Período, de todas as Lojas. */
+  /** As Baixas congeladas de um Período, de todas as Filiais. */
   doPeriodo(periodoId: string): Promise<BaixasCongeladas[]>;
-  /** Os congelamentos de uma Loja, o mais antigo primeiro. */
+  /** Os congelamentos de uma Filial, o mais antigo primeiro. */
   daLoja(codigoLoja: number): Promise<BaixasCongeladas[]>;
   /** Grava o congelamento do Período, substituindo o que houver dele. */
   gravar(periodoId: string, congeladas: BaixasCongeladas[]): Promise<void>;

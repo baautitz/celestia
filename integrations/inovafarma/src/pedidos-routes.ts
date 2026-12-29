@@ -16,7 +16,7 @@ export interface PedidosRoutesDeps {
   auth: MiddlewareHandler;
   store: PedidoStore;
   audit: AuditService;
-  /** Para dizer à tela as Lojas em que o Usuário mexe; sem ele, só a Permission de todas as Lojas conta. */
+  /** Para dizer à tela as Filiais em que o Usuário mexe; sem ele, só a Permission de todas as Filiais conta. */
   vinculos?: VinculoStore;
 }
 

@@ -155,7 +155,7 @@ describe.each([
 describe("busca", () => {
   type Item = { id: string; name: string };
   const items: Item[] = [
-    { id: "1", name: "Caixas da Loja" },
+    { id: "1", name: "Caixas da Filial" },
     { id: "2", name: "Fechou o período" },
     { id: "3", name: "Caixa 1" },
     { id: "4", name: "Dispositivo do balcão" },
@@ -167,7 +167,7 @@ describe("busca", () => {
     setViewport(1280);
     render(<DataTable columns={itemColumns} rows={items} getRowId={(r) => r.id} search={{}} />);
     await userEvent.type(screen.getByRole("searchbox"), "caixa");
-    expect(names()).toEqual(["Caixa 1", "Caixas da Loja"]);
+    expect(names()).toEqual(["Caixa 1", "Caixas da Filial"]);
     await userEvent.clear(screen.getByRole("searchbox"));
     await userEvent.type(screen.getByRole("searchbox"), "balcao disposit");
     expect(names()).toEqual(["Dispositivo do balcão"]);
@@ -181,9 +181,9 @@ describe("busca", () => {
     render(<DataTable columns={itemColumns} rows={items} getRowId={(r) => r.id} search={{}} />);
     await userEvent.type(screen.getByRole("searchbox"), "caixa");
     await userEvent.click(screen.getByRole("columnheader", { name: "Nome" }));
-    expect(names()).toEqual(["Caixa 1", "Caixas da Loja"].sort((a, b) => a.localeCompare(b, "pt-BR")));
+    expect(names()).toEqual(["Caixa 1", "Caixas da Filial"].sort((a, b) => a.localeCompare(b, "pt-BR")));
     await userEvent.click(screen.getByRole("columnheader", { name: "Nome" }));
-    expect(names()).toEqual(["Caixas da Loja", "Caixa 1"]);
+    expect(names()).toEqual(["Caixas da Filial", "Caixa 1"]);
   });
 });
 

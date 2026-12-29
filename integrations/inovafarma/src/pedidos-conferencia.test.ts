@@ -18,7 +18,7 @@ describe("Estado da linha do Pedido na conferência com a NF", () => {
 describe("Conferência do Pedido com as entradas de NF", () => {
   const p = pedido([dipirona, aas], { "p-1": 9, "p-2": 7 });
 
-  it("confere cada produto escolhido por Loja contra o que entrou", () => {
+  it("confere cada produto escolhido por Filial contra o que entrou", () => {
     const linhas = conferir(p, new Map([["p-1|1", 10], ["p-1|2", 1], ["p-2|1", 5]]));
     expect(linhas).toEqual([
       { produtoId: "p-1", nome: "DIPIRONA", codigoLoja: 1, pedida: 10, recebida: 10, estado: "recebido" },

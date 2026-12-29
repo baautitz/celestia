@@ -20,7 +20,7 @@ export type EdicaoFerias = Pick<Ferias, "dataInicio" | "dataFim" | "observacao">
 
 export interface FiltroFerias {
   codigoColaborador?: number;
-  /** Só as Férias destas Lojas; ausente, todas. */
+  /** Só as Férias destas Filiais; ausente, todas. */
   lojas?: number[];
 }
 

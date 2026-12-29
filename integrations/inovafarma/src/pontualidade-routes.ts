@@ -27,7 +27,7 @@ export interface PontualidadeRoutesDeps {
 const VERSAO_DESATUALIZADA = versaoDesatualizada("A ocorrência de Pontualidade foi alterada por outra pessoa. A lista foi recarregada.");
 const PERIODO_FECHADO = "O Período de Fechamento está fechado: não é possível lançar, alterar nem excluir.";
 const NAO_ENCONTRADA = "Ocorrência de Pontualidade não encontrada.";
-const LOJA_FORA = "A Loja informada não está entre as Lojas que você gerencia.";
+const LOJA_FORA = "A Filial informada não está entre as Filiais que você gerencia.";
 
 const DataIso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe uma data válida.");
 const Minutos = z.number().int("Os minutos devem ser um número inteiro.").min(1, "Informe ao menos 1 minuto.").max(1440, "Minutos inválidos.").nullable().optional().default(null);
@@ -133,7 +133,7 @@ export function registerPontualidadeRoutes({ routes, permissions, auth, erpClien
     const lista = await colaboradoresElegiveis(c, { erpClient, vinculos }, lojas);
     if (lista === null) return c.json({ error: ERP_INDISPONIVEL }, 503);
     const colaborador = lista.find((v) => v.codigoColaborador === codigoColaborador);
-    if (!colaborador || (colaborador.lojas.length > 0 && !colaborador.lojas.includes(codigoLoja))) return c.json({ error: "O Colaborador não é da Loja informada." }, 403);
+    if (!colaborador || (colaborador.lojas.length > 0 && !colaborador.lojas.includes(codigoLoja))) return c.json({ error: "O Colaborador não é da Filial informada." }, 403);
 
     const periodo = (await periods.list()).find((p) => p.id === periodoId);
     if (!periodo) return c.json({ error: PERIODO_NAO_ENCONTRADO }, 404);

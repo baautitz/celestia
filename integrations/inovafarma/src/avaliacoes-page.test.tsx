@@ -60,7 +60,7 @@ describe("Avaliações", () => {
     contexto = { ...contexto, podeGerenciar: false };
     renderizar();
     expect(await screen.findByRole("tab", { name: "Minhas Avaliações" })).toBeTruthy();
-    expect(screen.queryByRole("tab", { name: "Avaliações da Loja" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Avaliações da Filial" })).toBeNull();
   });
 
   it("mostra o erro do contexto e carrega ao tentar novamente", async () => {
@@ -94,9 +94,9 @@ describe("Avaliações", () => {
     expect(screen.queryByText("R$ 20,00")).toBeNull();
   });
 
-  it("só quem gerencia todas as Lojas cadastra os Tipos de Avaliação", async () => {
+  it("só quem gerencia todas as Filiais cadastra os Tipos de Avaliação", async () => {
     const { unmount } = renderizar();
-    await screen.findByRole("tab", { name: "Avaliações da Loja" });
+    await screen.findByRole("tab", { name: "Avaliações da Filial" });
     expect(screen.queryByRole("tab", { name: "Tipos de Avaliação" })).toBeNull();
     unmount();
     contexto = { ...contexto, todasAsLojas: true };

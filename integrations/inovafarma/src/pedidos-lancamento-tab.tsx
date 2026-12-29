@@ -57,7 +57,7 @@ interface LinhaLoja {
   sugestao: number;
   /** Pedido aberto menos as entradas de NF. */
   aChegar: number;
-  /** 0 enquanto a Loja não tem mínimo/máximo gravado. */
+  /** 0 enquanto a Filial não tem mínimo/máximo gravado. */
   version: number;
 }
 
@@ -145,7 +145,7 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 const resumo = (f: FiltrosAplicados, regras: { id: string; nome: string }[] = []) =>
   [
     f.modo === "periodo" ? `Período: ${brData(f.de)} a ${brData(f.ate)}` : `A partir de ${brData(f.de)}`,
-    f.lojas.length ? plural(f.lojas.length, "Loja", "Lojas") : "Todas as Lojas",
+    f.lojas.length ? plural(f.lojas.length, "Filial", "Filiais") : "Todas as Filiais",
     f.entradas.length ? "Filtro de produtos" : null,
     f.regra ? `Regra de Limite: ${regras.find((r) => r.id === f.regra)?.nome ?? ""}` : null,
     f.apenasMinimo ? "Apenas com estoque mínimo" : null,
@@ -159,14 +159,14 @@ export function FiltroLojas({ lojas, escolhidas, onChange }: { lojas: LojaOpcao[
   const ancora = useComboboxAnchor();
   return (
     <Stack gap="field">
-      <Label htmlFor="pedidos-lojas">Lojas</Label>
+      <Label htmlFor="pedidos-lojas">Filiais</Label>
       <Combobox
         multiple
         autoHighlight
         items={lojas}
         value={lojas.filter((l) => escolhidas.includes(l.codigo))}
         onValueChange={(v: LojaOpcao[]) => onChange(v.map((l) => l.codigo))}
-        itemToStringLabel={(l: LojaOpcao) => l.nome || `Loja ${l.codigo}`}
+        itemToStringLabel={(l: LojaOpcao) => l.nome || `Filial ${l.codigo}`}
         itemToStringValue={(l: LojaOpcao) => String(l.codigo)}
         isItemEqualToValue={(a: LojaOpcao, b: LojaOpcao) => a.codigo === b.codigo}
       >
@@ -175,19 +175,19 @@ export function FiltroLojas({ lojas, escolhidas, onChange }: { lojas: LojaOpcao[
             {(v: LojaOpcao[]) => (
               <>
                 {v.map((l) => (
-                  <ComboboxChip key={l.codigo}>{l.nome || `Loja ${l.codigo}`}</ComboboxChip>
+                  <ComboboxChip key={l.codigo}>{l.nome || `Filial ${l.codigo}`}</ComboboxChip>
                 ))}
-                <ComboboxChipsInput id="pedidos-lojas" placeholder={v.length === 0 ? "Todas as Lojas" : ""} />
+                <ComboboxChipsInput id="pedidos-lojas" placeholder={v.length === 0 ? "Todas as Filiais" : ""} />
               </>
             )}
           </ComboboxValue>
         </ComboboxChips>
         <ComboboxContent anchor={ancora}>
-          <ComboboxEmpty>Nenhuma Loja encontrada.</ComboboxEmpty>
+          <ComboboxEmpty>Nenhuma Filial encontrada.</ComboboxEmpty>
           <ComboboxList>
             {(l: LojaOpcao) => (
               <ComboboxItem key={l.codigo} value={l}>
-                {l.nome || `Loja ${l.codigo}`}
+                {l.nome || `Filial ${l.codigo}`}
               </ComboboxItem>
             )}
           </ComboboxList>
@@ -197,7 +197,7 @@ export function FiltroLojas({ lojas, escolhidas, onChange }: { lojas: LojaOpcao[
   );
 }
 
-/** O que o servidor devolve ao gravar o mínimo/máximo de uma Loja. */
+/** O que o servidor devolve ao gravar o mínimo/máximo de uma Filial. */
 interface MinimoGravado {
   codigoLoja: number;
   minimo: number;
@@ -205,9 +205,9 @@ interface MinimoGravado {
   version: number;
 }
 
-/** Aplica o mínimo/máximo gravado na linha da Loja e refaz a sugestão e os totais do produto, sem consultar o ERP. */
+/** Aplica o mínimo/máximo gravado na linha da Filial e refaz a sugestão e os totais do produto, sem consultar o ERP. */
 function comMinimoGravado(produto: ProdutoLancamento, gravado: MinimoGravado): ProdutoLancamento {
-  // A Loja sem venda no período não vem na lista do produto (a grade a mostra com linha vazia): ao gravar, ela entra com a version nova,
+  // A Filial sem venda no período não vem na lista do produto (a grade a mostra com linha vazia): ao gravar, ela entra com a version nova,
   // senão a próxima edição mandaria a version 0 e o servidor recusaria como conflito.
   const base = produto.lojas.some((l) => l.codigoLoja === gravado.codigoLoja)
     ? produto.lojas
@@ -216,7 +216,7 @@ function comMinimoGravado(produto: ProdutoLancamento, gravado: MinimoGravado): P
   return { ...produto, lojas, minimo: lojas.reduce((soma, l) => soma + (l.minimo ?? 0), 0), sugestao: lojas.reduce((soma, l) => soma + l.sugestao, 0) };
 }
 
-/** Célula editável do mínimo ou do máximo da Loja: grava ao sair do campo, se mudou. */
+/** Célula editável do mínimo ou do máximo da Filial: grava ao sair do campo, se mudou. */
 function CampoMinimoMaximo({ linha, produtoId, campo, rotulo, onSalvo }: { linha: LinhaLoja; produtoId: string; campo: "minimo" | "maximo"; rotulo: string; onSalvo: (produtoId: string, gravado?: MinimoGravado) => void }) {
   const { feedback } = useUi();
   const atual = linha[campo];
@@ -265,7 +265,7 @@ function diasDoPeriodo(f: Pick<FiltrosAplicados, "modo" | "de" | "ate">, hoje: s
 }
 
 /**
- * Sugestão da Loja antes de digitar: com estoque mínimo (> 0), sempre a diferença até o mínimo;
+ * Sugestão da Filial antes de digitar: com estoque mínimo (> 0), sempre a diferença até o mínimo;
  * sem mínimo, cobertura em dias sobre a venda média diária do período.
  */
 export function sugestaoDaLoja(l: Pick<LinhaLoja, "minimo" | "estoque" | "vendida">, diasPeriodo: number, coberturaDias: number | null): number {
@@ -274,11 +274,11 @@ export function sugestaoDaLoja(l: Pick<LinhaLoja, "minimo" | "estoque" | "vendid
   return 0;
 }
 
-/** Chave da quantidade a pedir de um produto numa Loja. */
+/** Chave da quantidade a pedir de um produto numa Filial. */
 const chaveQtd = (produtoId: string, codigoLoja: number) => `${produtoId}:${codigoLoja}`;
 
 /**
- * As Lojas do produto no Pedido, com a quantidade a pedir de cada uma. A grade mostra todas as Lojas, então entra também
+ * As Filiais do produto no Pedido, com a quantidade a pedir de cada uma. A grade mostra todas as Filiais, então entra também
  * a que não veio do ERP (sem venda nem mínimo) mas teve quantidade digitada.
  */
 function lojasDoPedido(p: ProdutoLancamento, lojas: LojaOpcao[], quantidades: Map<string, number>, diasPeriodo: number, coberturaDias: number | null): { codigoLoja: number; quantidade: number }[] {
@@ -290,7 +290,7 @@ function lojasDoPedido(p: ProdutoLancamento, lojas: LojaOpcao[], quantidades: Ma
   return [...doErp, ...digitadas];
 }
 
-/** Célula editável da quantidade a pedir da Loja: confirma ao sair do campo. */
+/** Célula editável da quantidade a pedir da Filial: confirma ao sair do campo. */
 function CampoPedir({ valor, rotulo, onChange }: { valor: number | undefined; rotulo: string; onChange: (valor: number) => void }) {
   return (
     <Input
@@ -311,13 +311,13 @@ function CampoPedir({ valor, rotulo, onChange }: { valor: number | undefined; ro
   );
 }
 
-/** Célula do fornecedor da Loja: o resumo e o botão que abre a janela de busca e lista. */
+/** Célula do fornecedor da Filial: o resumo e o botão que abre a janela de busca e lista. */
 function CampoDistribuidoras({ produtoId, codigoLoja, nomeLoja, quantidade, valor, lista, lojas, onChange, onQuantidade }: { onQuantidade: (quantidade: number) => void; produtoId: string; codigoLoja: number; nomeLoja: string; quantidade: number; valor: Fornecimento | undefined; lista: Distribuidora[]; lojas: LojaOpcao[]; onChange: (valor: Fornecimento) => void }) {
   const { windows } = useUi();
   const curto = (nome: string) => (nome.length > 18 ? `${nome.slice(0, 17)}…` : nome);
   const nomes = [
     ...(valor?.codigos ?? []).map((c) => lista.find((d) => d.codigo === c)?.nome ?? `Distribuidora ${c}`),
-    ...(valor?.lojas ?? []).map((l) => lojas.find((x) => x.codigo === l.codigoLoja)?.nome ?? `Loja ${l.codigoLoja}`),
+    ...(valor?.lojas ?? []).map((l) => lojas.find((x) => x.codigo === l.codigoLoja)?.nome ?? `Filial ${l.codigoLoja}`),
   ];
   const resumo = nomes.length === 0 ? "Escolher" : nomes.length === 1 ? curto(nomes[0] as string) : `${nomes.length} fornecedores`;
   const abrir = async () => {
@@ -325,7 +325,7 @@ function CampoDistribuidoras({ produtoId, codigoLoja, nomeLoja, quantidade, valo
       surface: "dialog",
       size: "full",
       title: "Fornecedor",
-      description: `Loja ${nomeLoja}. Começa com as distribuidoras que já deram entrada neste produto.`,
+      description: `Filial ${nomeLoja}. Começa com as distribuidoras que já deram entrada neste produto.`,
       content: () => <DistribuidorasLinhaWindow produtoId={produtoId} codigoLoja={codigoLoja} quantidade={quantidade} inicial={valor} lista={lista} lojas={lojas} />,
     });
     if (resultado.status !== "confirmed") return;
@@ -334,13 +334,13 @@ function CampoDistribuidoras({ produtoId, codigoLoja, nomeLoja, quantidade, valo
     if (pedir !== quantidade) onQuantidade(pedir);
   };
   return (
-    <Button type="button" variant="outline" aria-label={`Fornecedor da Loja ${nomeLoja}`} onClick={() => void abrir()}>
+    <Button type="button" variant="outline" aria-label={`Fornecedor da Filial ${nomeLoja}`} onClick={() => void abrir()}>
       {resumo}
     </Button>
   );
 }
 
-/** Campo de mínimo/máximo estreito e à direita, para a tabela de Lojas caber sem rolagem lateral. */
+/** Campo de mínimo/máximo estreito e à direita, para a tabela de Filiais caber sem rolagem lateral. */
 const CAMPO_LOJA = "[&_input]:w-14 [&_input]:px-1.5 [&_input]:text-right";
 
 const Detalhe = memo(function Detalhe({ produto, contexto, lojasFiltro, diasPeriodo, coberturaDias, onSalvo, quantidades, onQuantidade, distribuidoras, listaDistribuidoras, onDistribuidora, removidas, onRemovidas }: { removidas: number[]; onRemovidas: (codigos: number[]) => void; produto: ProdutoLancamento | undefined; contexto: Contexto; lojasFiltro: number[]; diasPeriodo: number; coberturaDias: number | null; onSalvo: (produtoId: string, gravado?: MinimoGravado) => void; quantidades: Map<string, number>; onQuantidade: (produto: ProdutoLancamento, codigoLoja: number, quantidade: number) => void; distribuidoras: Map<string, Fornecimento>; listaDistribuidoras: Distribuidora[]; onDistribuidora: (produto: ProdutoLancamento, codigoLoja: number, valor: Fornecimento) => void }) {
@@ -379,7 +379,7 @@ const Detalhe = memo(function Detalhe({ produto, contexto, lojasFiltro, diasPeri
     return () => clearTimeout(espera);
   }, [idFoco, consultaLojas, feedback, novaConsulta]);
 
-  // O valor unitário da última compra em cada Loja, do produto em foco (mesma pausa do cursor da movimentação).
+  // O valor unitário da última compra em cada Filial, do produto em foco (mesma pausa do cursor da movimentação).
   useEffect(() => {
     if (!idFoco) {
       setUltimasCompras(new Map());
@@ -401,17 +401,17 @@ const Detalhe = memo(function Detalhe({ produto, contexto, lojasFiltro, diasPeri
   const faltasDoProduto = produto?.faltas ?? [];
   const faltaGlobal = faltasDoProduto.find((f) => f.codigoLoja === null);
   const colunasLoja = useMemo<{ estatisticas: DataTableColumn<LinhaLoja>[]; pedido: DataTableColumn<LinhaLoja>[] }>(() => {
-    const nomeLoja = (codigo: number) => contexto.lojas.find((l) => l.codigo === codigo)?.nome || `Loja ${codigo}`;
+    const nomeLoja = (codigo: number) => contexto.lojas.find((l) => l.codigo === codigo)?.nome || `Filial ${codigo}`;
     const faltaDaLoja = (codigo: number) => faltasDoProduto.find((f) => f.codigoLoja === codigo) ?? faltaGlobal;
     const resumoFalta = (f: Falta) => {
       const partes = [
-        f.codigoLoja === null ? "Todas as Lojas" : "Em falta",
+        f.codigoLoja === null ? "Todas as Filiais" : "Em falta",
         f.quantidade !== null ? `${f.quantidade} un.` : null,
         f.observacao ? f.observacao : null,
       ].filter(Boolean);
       return partes.join(" · ");
     };
-    const loja: DataTableColumn<LinhaLoja> = { key: "loja", label: "Loja", value: (l) => nomeLoja(l.codigoLoja) };
+    const loja: DataTableColumn<LinhaLoja> = { key: "loja", label: "Filial", value: (l) => nomeLoja(l.codigoLoja) };
     const colunaFalta: DataTableColumn<LinhaLoja> = {
       key: "falta",
       label: "Falta",
@@ -431,7 +431,7 @@ const Detalhe = memo(function Detalhe({ produto, contexto, lojasFiltro, diasPeri
     { key: "vendida", label: "Vendida", tooltip: "Qtde vendida", format: "decimal", value: (l) => l.vendida },
     { key: "mediaDia", label: "Média/dia", tooltip: "Média de vendas por dia no período", format: "decimal", value: (l) => l.vendida / diasPeriodo },
     contexto.podeEditarMinimos
-      ? { key: "minimo", label: "Mín.", tooltip: "Estoque mínimo", format: "decimal", render: (l) => <CampoMinimoMaximo linha={l} produtoId={produtoId} campo="minimo" rotulo={`Estoque mínimo da Loja ${nomeLoja(l.codigoLoja)}`} onSalvo={onSalvo} />, cellClassName: CAMPO_LOJA, mobileWide: true }
+      ? { key: "minimo", label: "Mín.", tooltip: "Estoque mínimo", format: "decimal", render: (l) => <CampoMinimoMaximo linha={l} produtoId={produtoId} campo="minimo" rotulo={`Estoque mínimo da Filial ${nomeLoja(l.codigoLoja)}`} onSalvo={onSalvo} />, cellClassName: CAMPO_LOJA, mobileWide: true }
       : { key: "minimo", label: "Mín.", tooltip: "Estoque mínimo", format: "decimal", value: (l) => l.minimo ?? 0 },
     { key: "sugestao", label: "Sug.", tooltip: "Sugestão", format: "decimal", value: (l) => sugestaoDaLoja(l, diasPeriodo, coberturaDias) },
     { key: "aChegar", label: "A chegar", format: "decimal", value: (l) => l.aChegar },
@@ -440,13 +440,13 @@ const Detalhe = memo(function Detalhe({ produto, contexto, lojasFiltro, diasPeri
     const pedido: DataTableColumn<LinhaLoja>[] = [
     loja,
     ...(faltasDoProduto.length > 0 ? [colunaFalta] : []),
-    { key: "pedir", label: "Pedir", tooltip: "Quantidade a pedir", format: "decimal", render: (l) => <CampoPedir valor={quantidades.get(chaveQtd(produtoId, l.codigoLoja)) ?? sugestaoDaLoja(l, diasPeriodo, coberturaDias)} rotulo={`Quantidade a pedir da Loja ${nomeLoja(l.codigoLoja)}`} onChange={(q) => produto && onQuantidade(produto, l.codigoLoja, q)} />, cellClassName: CAMPO_LOJA, mobileWide: true },
+    { key: "pedir", label: "Pedir", tooltip: "Quantidade a pedir", format: "decimal", render: (l) => <CampoPedir valor={quantidades.get(chaveQtd(produtoId, l.codigoLoja)) ?? sugestaoDaLoja(l, diasPeriodo, coberturaDias)} rotulo={`Quantidade a pedir da Filial ${nomeLoja(l.codigoLoja)}`} onChange={(q) => produto && onQuantidade(produto, l.codigoLoja, q)} />, cellClassName: CAMPO_LOJA, mobileWide: true },
     { key: "distribuidora", label: "Fornecedor", render: (l) => <CampoDistribuidoras onQuantidade={(n) => produto && onQuantidade(produto, l.codigoLoja, n)} lojas={contexto.lojas} quantidade={quantidades.get(chaveQtd(produtoId, l.codigoLoja)) ?? sugestaoDaLoja(l, diasPeriodo, coberturaDias)} produtoId={produtoId} codigoLoja={l.codigoLoja} nomeLoja={nomeLoja(l.codigoLoja)} valor={distribuidoras.get(chaveQtd(produtoId, l.codigoLoja))} lista={listaDistribuidoras} onChange={(c) => produto && onDistribuidora(produto, l.codigoLoja, c)} />, mobileWide: true },
-    { key: "remover", label: "", width: 40, centered: true, render: (l) => <Button type="button" variant="outline" size="icon" aria-label={`Remover a Loja ${nomeLoja(l.codigoLoja)}`} onClick={() => onRemovidas([...removidas, l.codigoLoja])}><X /></Button>, mobileRole: "hidden" },
+    { key: "remover", label: "", width: 40, centered: true, render: (l) => <Button type="button" variant="outline" size="icon" aria-label={`Remover a Filial ${nomeLoja(l.codigoLoja)}`} onClick={() => onRemovidas([...removidas, l.codigoLoja])}><X /></Button>, mobileRole: "hidden" },
     ];
     return { estatisticas, pedido };
   }, [removidas, onRemovidas, contexto.lojas, contexto.podeEditarMinimos, diasPeriodo, coberturaDias, ultimasCompras, produtoId, produto, faltasDoProduto, faltaGlobal, onSalvo, quantidades, onQuantidade, distribuidoras, listaDistribuidoras, onDistribuidora]);
-  // Todas as Lojas, mesmo as sem venda nem estoque do produto (zeradas).
+  // Todas as Filiais, mesmo as sem venda nem estoque do produto (zeradas).
   const todasLojas = useMemo<LinhaLoja[]>(() => {
     if (!produto) return [];
     return contexto.lojas.filter((l) => !removidas.includes(l.codigo)).map((l) => produto.lojas.find((x) => x.codigoLoja === l.codigo) ?? { codigoLoja: l.codigo, vendida: 0, estoque: 0, minimo: null, maximo: null, sugestao: 0, aChegar: 0, version: 0 });
@@ -454,7 +454,7 @@ const Detalhe = memo(function Detalhe({ produto, contexto, lojasFiltro, diasPeri
   const removidasOpcoes = contexto.lojas.filter((l) => removidas.includes(l.codigo));
   const { windows } = useUi();
   const adicionarLojas = async () => {
-    const resultado = await windows.open<number[]>({ surface: "dialog", size: "medium", title: "Adicionar Lojas", description: "Escolha as Lojas que voltam para o Pedido.", content: () => <LojasAdicionarWindow removidas={removidasOpcoes} /> });
+    const resultado = await windows.open<number[]>({ surface: "dialog", size: "medium", title: "Adicionar Filiais", description: "Escolha as Filiais que voltam para o Pedido.", content: () => <LojasAdicionarWindow removidas={removidasOpcoes} /> });
     if (resultado.status === "confirmed") onRemovidas(removidas.filter((c) => !resultado.value.includes(c)));
   };
   const abrirEstudo = () => {
@@ -462,11 +462,11 @@ const Detalhe = memo(function Detalhe({ produto, contexto, lojasFiltro, diasPeri
     void windows.open<void>({ surface: "dialog", size: "screen", title: `Estudo do produto: ${produto.nome}`, content: () => <EstudoProdutoWindow produto={produto} lojas={contexto.lojas} /> });
   };
   const colunasMes = useMemo(() => colunasMovimento(ultimosMeses(contexto.hoje, meses)), [contexto.hoje, meses]);
-  const vazio = "Selecione um produto para ver o estoque e as vendas por Loja e a movimentação mensal.";
+  const vazio = "Selecione um produto para ver o estoque e as vendas por Filial e a movimentação mensal.";
   return (
     <>
       <Stack grow>
-        <DataTable scroll="fill" compact title={produto ? `Lojas: ${produto.nome}` : "Lojas"} headerActions={removidasOpcoes.length > 0 ? <Button type="button" variant="outline" onClick={() => void adicionarLojas()}>Adicionar Loja</Button> : undefined} columns={colunasLoja.pedido} rows={todasLojas} getRowId={idLoja} activeRowId={lojaAtiva} onActiveRowChange={setLojaAtiva} emptyMessage={produto ? "Nenhuma Loja." : vazio} />
+        <DataTable scroll="fill" compact title={produto ? `Filiais: ${produto.nome}` : "Filiais"} headerActions={removidasOpcoes.length > 0 ? <Button type="button" variant="outline" onClick={() => void adicionarLojas()}>Adicionar Filial</Button> : undefined} columns={colunasLoja.pedido} rows={todasLojas} getRowId={idLoja} activeRowId={lojaAtiva} onActiveRowChange={setLojaAtiva} emptyMessage={produto ? "Nenhuma Filial." : vazio} />
       </Stack>
       <Stack span="full" scroll="clip" surface="card" gap="section">
         <Stack direction="row" gap="group" align="center" justify="between" shrink={false}>
@@ -474,19 +474,19 @@ const Detalhe = memo(function Detalhe({ produto, contexto, lojasFiltro, diasPeri
           <Stack direction="row" gap="field" align="center" shrink={false}>
             <Button type="button" variant="outline" disabled={!produto} onClick={abrirEstudo}><ChartColumn />Estudo do produto</Button>
             <Checkbox id="pedidos-apenas-loja" checked={apenasLoja} onCheckedChange={(v: boolean) => setApenasLoja(v)} />
-            <Label htmlFor="pedidos-apenas-loja">Apenas a Loja selecionada</Label>
+            <Label htmlFor="pedidos-apenas-loja">Apenas a Filial selecionada</Label>
           </Stack>
         </Stack>
         <Stack grow scroll gap="section">
           <DataTable embedded compact skeletonRows={2} columns={colunasMes} rows={produto ? LINHAS_MOVIMENTO : []} getRowId={idMovimento} loading={carregando} emptyMessage={produto ? "Sem vendas nem compras nos últimos 12 meses." : vazio} />
-          <DataTable embedded compact columns={colunasLoja.estatisticas} rows={todasLojas} getRowId={idLoja} activeRowId={lojaAtiva} onActiveRowChange={setLojaAtiva} emptyMessage={produto ? "Nenhuma Loja." : vazio} />
+          <DataTable embedded compact columns={colunasLoja.estatisticas} rows={todasLojas} getRowId={idLoja} activeRowId={lojaAtiva} onActiveRowChange={setLojaAtiva} emptyMessage={produto ? "Nenhuma Filial." : vazio} />
         </Stack>
       </Stack>
     </>
   );
 });
 
-/** Aba Lançamento: filtros, grade de produtos com seleção e, do produto em foco, as Lojas e a movimentação mensal. */
+/** Aba Lançamento: filtros, grade de produtos com seleção e, do produto em foco, as Filiais e a movimentação mensal. */
 export function PedidosLancamentoTab({ abas }: { abas: ReactNode }) {
   const { feedback } = useUi();
   const { contexto, falha, carregar } = useContexto<Contexto>(`${BASE}/contexto`, "Erro ao carregar o Lançamento de Pedidos.");
@@ -515,7 +515,7 @@ interface ResultadoFiltros {
   visoes: VisaoPedidos[];
 }
 
-/** Filtros que uma visão deixa sobre `base`: a data não muda; Lojas que sumiram ficam de fora. */
+/** Filtros que uma visão deixa sobre `base`: a data não muda; Filiais que sumiram ficam de fora. */
 const comVisao = (base: FiltrosAplicados, v: VisaoPedidos | null, contexto: Contexto): FiltrosAplicados => {
   if (!v) return base;
   const temRecorte = v.entradas.length > 0 || v.apenasComMinimo || Boolean(base.regra);
@@ -652,12 +652,12 @@ interface EdicaoPedido {
   aoSalvar: (salvo: Pedido) => void;
 }
 
-/** O que o Lançamento de correção recebe (produtos e Lojas faltantes) e devolve ao salvar. */
+/** O que o Lançamento de correção recebe (produtos e Filiais faltantes) e devolve ao salvar. */
 interface Correcao {
   produtos: ProdutoLancamento[];
   quantidades: Map<string, number>;
   distribuidoras: Map<string, Fornecimento>;
-  /** Lojas já fora da grade: as que não faltam em nenhum produto. */
+  /** Filiais já fora da grade: as que não faltam em nenhum produto. */
   ocultas: number[];
   diasPeriodo: number;
   coberturaDias: number | null;
@@ -666,7 +666,7 @@ interface Correcao {
 interface ResultadoCorrecao {
   quantidades: Map<string, number>;
   distribuidoras: Map<string, Fornecimento>;
-  /** Lojas tiradas durante a correção. */
+  /** Filiais tiradas durante a correção. */
   removidas: number[];
   /** Produtos que continuam marcados. */
   marcados: string[];
@@ -675,7 +675,7 @@ interface ResultadoCorrecao {
 /** O fornecimento da tela nos campos da linha do Pedido. */
 const fornecedorDaLinha = (f: Fornecimento | undefined) => ({ codigosFornecedor: f?.codigos ?? [], ...(f?.quantidades?.length ? { quantidadesDistribuidoras: f.quantidades } : {}), ...(f?.lojas.length ? { lojasFornecedoras: f.lojas } : {}) });
 
-/** Produto marcado, Loja na grade (com ou sem movimento) e Pedir em zero: o que impede de salvar. */
+/** Produto marcado, Filial na grade (com ou sem movimento) e Pedir em zero: o que impede de salvar. */
 const pendenciasDe = (selecionados: Iterable<ProdutoLancamento>, lojas: LojaOpcao[], quantidades: Map<string, number>, removidas: number[], diasPeriodo: number, coberturaDias: number | null) =>
   [...selecionados].flatMap((p) =>
     lojas
@@ -687,7 +687,7 @@ const pendenciasDe = (selecionados: Iterable<ProdutoLancamento>, lojas: LojaOpca
       .map((l) => ({ produto: p, codigoLoja: l.codigo })),
   );
 
-/** O mesmo Lançamento, só com os produtos e as Lojas faltantes; Salvar aplica no Pedido em montagem e fecha. */
+/** O mesmo Lançamento, só com os produtos e as Filiais faltantes; Salvar aplica no Pedido em montagem e fecha. */
 function CorrecaoWindow({ contexto, correcao }: { contexto: Contexto; correcao: Omit<Correcao, "aoSalvar"> }) {
   const { resolve } = useWindow<ResultadoCorrecao>();
   const { feedback } = useUi();
@@ -800,9 +800,9 @@ function Lancamento({ contexto, notificar, abas, edicao, correcao }: { contexto:
       return proximo;
     });
   }, []);
-  // Lojas tiradas da grade: ficam fora do Pedido todo.
+  // Filiais tiradas da grade: ficam fora do Pedido todo.
   const [lojasRemovidas, setLojasRemovidas] = useState<number[]>(correcao?.ocultas ?? []);
-  // Quantidade a pedir digitada na grade de Lojas; digitar marca o produto.
+  // Quantidade a pedir digitada na grade de Filiais; digitar marca o produto.
   const [quantidades, setQuantidades] = useState<Map<string, number>>(() => new Map(correcao?.quantidades));
   const definirQuantidade = useCallback(
     (p: ProdutoLancamento, codigoLoja: number, quantidade: number) => {
@@ -844,7 +844,7 @@ function Lancamento({ contexto, notificar, abas, edicao, correcao }: { contexto:
     }
     setQuantidades(qtds);
     setDistribuidoras(dists);
-    // Loja que o rascunho não leva fica fora da grade, para não contar como faltante.
+    // Filial que o rascunho não leva fica fora da grade, para não contar como faltante.
     const comItem = new Set(pedidoEditado.itens.flatMap((i) => i.quantidades.map((q) => q.codigoLoja)));
     setLojasRemovidas(contexto.lojas.map((l) => l.codigo).filter((c) => !comItem.has(c)));
     const vazio = (i: ItemPedido): ProdutoLancamento => ({ produtoId: i.produtoId, nome: i.nome, codigoBarra: i.codigoBarra, vendida: 0, estoque: 0, minimo: 0, sugestao: 0, aChegar: 0, lojas: [] });
@@ -877,7 +877,7 @@ function Lancamento({ contexto, notificar, abas, edicao, correcao }: { contexto:
       correcao.aoSalvar({ quantidades, distribuidoras, removidas: lojasRemovidas.filter((c) => !ocultas.includes(c)), marcados: [...selecionados.keys()] });
       return;
     }
-    // Produto marcado com Loja em zero não passa: abre o mesmo Lançamento só com o que falta; salvar lá fecha, e salvar aqui de novo confere outra vez.
+    // Produto marcado com Filial em zero não passa: abre o mesmo Lançamento só com o que falta; salvar lá fecha, e salvar aqui de novo confere outra vez.
     const pendencias = pendenciasDe(selecionados.values(), contexto.lojas, quantidades, lojasRemovidas, diasPeriodo, coberturaDias);
     if (pendencias.length > 0) {
       const faltantes = new Set(pendencias.map((x) => x.codigoLoja));
@@ -885,7 +885,7 @@ function Lancamento({ contexto, notificar, abas, edicao, correcao }: { contexto:
         surface: "dialog",
         size: "screen",
         title: "Completar o Pedido",
-        description: "Produtos marcados com Loja sem quantidade a pedir: informe a quantidade ou tire a Loja.",
+        description: "Produtos marcados com Filial sem quantidade a pedir: informe a quantidade ou tire a Filial.",
         content: () => (
           <CorrecaoWindow
             contexto={contexto}
@@ -903,7 +903,7 @@ function Lancamento({ contexto, notificar, abas, edicao, correcao }: { contexto:
       }
       return;
     }
-    // A quantidade já foi digitada na grade de Lojas; só entram os produtos com alguma quantidade a pedir.
+    // A quantidade já foi digitada na grade de Filiais; só entram os produtos com alguma quantidade a pedir.
     const itens: ItemPedido[] = [...selecionados.values()]
       .map((p) => ({ produtoId: p.produtoId, nome: p.nome, codigoBarra: p.codigoBarra, quantidades: lojasDoPedido(p, contexto.lojas, quantidades, diasPeriodo, coberturaDias).filter((l) => !lojasRemovidas.includes(l.codigoLoja)).map((l) => ({ ...l, ...fornecedorDaLinha(distribuidoras.get(chaveQtd(p.produtoId, l.codigoLoja))) })) }))
       .filter((i) => i.quantidades.some((q) => q.quantidade > 0));
@@ -944,7 +944,7 @@ function Lancamento({ contexto, notificar, abas, edicao, correcao }: { contexto:
       const faltasPermitidas = (p.faltas ?? []).filter((f) => permitidas === null || (f.codigoLoja !== null && permitidas.includes(f.codigoLoja)));
       if (faltasPermitidas.length > 0) {
         const descricaoLojas = faltasPermitidas
-          .map((f) => (f.codigoLoja === null ? "Todas as Lojas" : `Loja ${contexto.lojas.find((l) => l.codigo === f.codigoLoja)?.nome || `Loja ${f.codigoLoja}`}`))
+          .map((f) => (f.codigoLoja === null ? "Todas as Filiais" : `Filial ${contexto.lojas.find((l) => l.codigo === f.codigoLoja)?.nome || `Filial ${f.codigoLoja}`}`))
           .join(", ");
         const ok = await windows.confirm({
           title: "Remover falta",
@@ -1026,7 +1026,7 @@ function Lancamento({ contexto, notificar, abas, edicao, correcao }: { contexto:
         },
       },
       { key: "mediaDia", label: "Média/dia", tooltip: "Média de vendas por dia no período", format: "decimal", value: (p) => p.vendida / diasPeriodo, sortable: true, firstSort: "desc" },
-      { key: "sugestao", label: "Sug.", tooltip: "Sugestão total das Lojas", format: "decimal", value: (p) => p.lojas.reduce((t, l) => t + sugestaoDaLoja(l, diasPeriodo, coberturaDias), 0), sortable: true, firstSort: "desc" },
+      { key: "sugestao", label: "Sug.", tooltip: "Sugestão total das Filiais", format: "decimal", value: (p) => p.lojas.reduce((t, l) => t + sugestaoDaLoja(l, diasPeriodo, coberturaDias), 0), sortable: true, firstSort: "desc" },
       { key: "fabricante", label: "Fabricante", value: (p) => p.fabricante ?? "", sortable: true, searchable: true, truncateAt: 16 },
       { key: "formula", label: "Fórmula", value: (p) => p.formula ?? "", sortable: true, truncateAt: 16 },
       { key: "grupo", label: "Grupo", value: (p) => p.grupo ?? "", sortable: true, truncateAt: 14 },
@@ -1068,7 +1068,7 @@ function Lancamento({ contexto, notificar, abas, edicao, correcao }: { contexto:
         {abas}
         <Stack grow>
           <Text variant="caption" tone="muted" truncate>
-            {correcao ? "Só os produtos e Lojas que faltam" : [resumo(aplicados ?? padrao, contexto.regras), coberturaDias ? `Cobertura: ${coberturaDias} dias` : null].filter(Boolean).join(" · ")}
+            {correcao ? "Só os produtos e Filiais que faltam" : [resumo(aplicados ?? padrao, contexto.regras), coberturaDias ? `Cobertura: ${coberturaDias} dias` : null].filter(Boolean).join(" · ")}
           </Text>
         </Stack>
         {!correcao && (

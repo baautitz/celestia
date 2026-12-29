@@ -18,7 +18,7 @@ const Atributos = z.object({
 });
 export type AtributosFalteiro = z.infer<typeof Atributos>;
 
-const lojaTexto = (a: AtributosFalteiro) => (a.codigoLoja === null ? "todas as Lojas" : `a Loja "${a.nomeLoja ?? `cód. ${a.codigoLoja}`}"`);
+const lojaTexto = (a: AtributosFalteiro) => (a.codigoLoja === null ? "todas as Filiais" : `a Filial "${a.nomeLoja ?? `cód. ${a.codigoLoja}`}"`);
 const detalheTexto = (a: AtributosFalteiro) => {
   const partes = [a.quantidade !== null ? `qtde. ${a.quantidade}` : null, a.observacao ? `obs.: "${a.observacao}"` : null].filter(Boolean);
   return partes.length > 0 ? ` (${partes.join(", ")})` : "";

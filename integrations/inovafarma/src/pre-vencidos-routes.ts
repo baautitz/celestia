@@ -36,8 +36,8 @@ export function registerPreVencidosRoutes({ routes, permissions, auth, erpClient
   const baixas = INOVAFARMA_PERMISSIONS.ref("pre-vencidos-baixas:manage");
   const pode = (c: AuthContext, ref: { key: string }) => permissions.has(c.get("user")?.permissions, ref.key);
 
-  // O que a tela precisa para abrir: Closing Periods, as Lojas do Vínculo, as abas que a Permission libera, as
-  // Visualizações das Baixas com as Lojas de cada uma e, para quem gere as Baixas, até onde a inclusão de um Item pode
+  // O que a tela precisa para abrir: Closing Periods, as Filiais do Vínculo, as abas que a Permission libera, as
+  // Visualizações das Baixas com as Filiais de cada uma e, para quem gere as Baixas, até onde a inclusão de um Item pode
   // retroagir (calculado aqui, na hora do ERP).
   routes.get("/pre-vencidos/contexto", auth, async (c: AuthContext) => {
     const podeEstoque = pode(c, estoque);
@@ -49,7 +49,7 @@ export function registerPreVencidosRoutes({ routes, permissions, auth, erpClient
     const lojasErp = await lojasDoErp(erpClient());
     const nome = (codigo: number) => ({ codigo, nome: lojasErp.find((l) => l.codigo === codigo)?.nome ?? "" });
     const lojas = ((await lojasDoVinculo(vinculos, c.get("user")?.sub)) ?? []).map(nome);
-    // Geral: todas as Lojas do ERP; Loja: as do Vínculo; Individual não filtra por Loja.
+    // Geral: todas as Filiais do ERP; Filial: as do Vínculo; Individual não filtra por Filial.
     const lojasDe = (v: Visualizacao) => (v === "geral" ? lojasErp : v === "loja" ? lojasVinculo.map(nome) : []);
     return c.json({
       podeEstoque,

@@ -40,7 +40,7 @@ const TODAS = "todas";
 
 export interface VisualizacaoMetas {
   id: "geral" | "loja";
-  /** Lojas que a Visualização filtra: todas na Geral, as do Vínculo do Usuário na Loja. */
+  /** Filiais que a Visualização filtra: todas na Geral, as do Vínculo do Usuário na Filial. */
   lojas: LojaMetas[];
 }
 
@@ -96,7 +96,7 @@ const totalPremios = <T extends { premioCentavos: number; premiosDescritivos?: s
   return descritivos.length > 0 ? formatarTotalPremios(centavos, descritivos) : centavos / 100;
 };
 
-const VISUALIZACAO_LABEL = { geral: "Geral", loja: "Loja" } as const;
+const VISUALIZACAO_LABEL = { geral: "Geral", loja: "Filial" } as const;
 /** Olho das Avaliações na Meta de Avaliações; null quando o Usuário não pode lê-las. */
 type Olho = (l: LinhaAcompanhamento) => ReactNode;
 
@@ -234,8 +234,8 @@ const colunaVendasErp = (key: "comissaoCentavos" | "incentivoCentavos", label: s
 
 /** Comissão e Incentivo do relatório Comissão de Vendedores do InovaFarma, antes do Total de Prêmios. */
 const colunasVendasErp: DataTableColumn<LinhaColaborador>[] = [
-  colunaVendasErp("comissaoCentavos", "Comissão", "Comissão de vendas do Período no InovaFarma, em todas as Lojas. Soma no Total de Prêmios."),
-  colunaVendasErp("incentivoCentavos", "Incentivo", "Incentivo de vendas do Período no InovaFarma, em todas as Lojas. Soma no Total de Prêmios."),
+  colunaVendasErp("comissaoCentavos", "Comissão", "Comissão de vendas do Período no InovaFarma, em todas as Filiais. Soma no Total de Prêmios."),
+  colunaVendasErp("incentivoCentavos", "Incentivo", "Incentivo de vendas do Período no InovaFarma, em todas as Filiais. Soma no Total de Prêmios."),
 ];
 
 const totaisVendasErp = (rows: LinhaColaborador[]) => ({
@@ -494,9 +494,9 @@ export function AcompanhamentoMetas({
   const lojaLabel =
     loja === TODAS
       ? visualizacao === "geral"
-        ? "Todas as Lojas"
-        : "Minhas Lojas"
-      : lojas.find((l) => String(l.codigo) === loja)?.nome || `Loja ${loja}`;
+        ? "Todas as Filiais"
+        : "Minhas Filiais"
+      : lojas.find((l) => String(l.codigo) === loja)?.nome || `Filial ${loja}`;
   const olho: Olho | null = lerAvaliacoes
     ? (l) => <OlhoAvaliacoes periodoId={periodoId} codigoColaborador={l.codigoColaborador} tipoAvaliacaoId={l.tipo.tipoAvaliacaoId} tipoAvaliacao={l.tipo.tipoAvaliacao} nome={l.nome} acesso="gerenciar" />
     : null;
@@ -539,18 +539,18 @@ export function AcompanhamentoMetas({
           </Stack>
         )}
         <Stack gap="field">
-          <Label>Loja</Label>
+          <Label>Filial</Label>
           <Select value={loja} onValueChange={(v) => v && setLoja(v)}>
-            <SelectTrigger aria-label="Loja">
+            <SelectTrigger aria-label="Filial">
               <SelectValue>{() => lojaLabel}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={TODAS}>
-                {visualizacao === "geral" ? "Todas as Lojas" : "Minhas Lojas"}
+                {visualizacao === "geral" ? "Todas as Filiais" : "Minhas Filiais"}
               </SelectItem>
               {lojas.map((l) => (
                 <SelectItem key={l.codigo} value={String(l.codigo)}>
-                  {l.nome || `Loja ${l.codigo}`}
+                  {l.nome || `Filial ${l.codigo}`}
                 </SelectItem>
               ))}
             </SelectContent>

@@ -14,7 +14,7 @@ export interface LinhaPlanilha {
   codigoBarra: string | null;
   nome: string;
   fabricante: string | null;
-  /** O que o Pedido pede a este fornecedor, somadas as Lojas; ele pode corrigir na planilha. */
+  /** O que o Pedido pede a este fornecedor, somadas as Filiais; ele pode corrigir na planilha. */
   quantidade: number;
   /** Último preço pago a este fornecedor no produto e o dia (AAAA-MM-DD): só referência, a coluna de preço cotado vem vazia. */
   precoAnterior?: number | null;
@@ -46,14 +46,14 @@ const AMARELO = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF2B3"
 
 /** Nome de aba do Excel: até 31 caracteres, sem `[]:*?/\`, e único no arquivo. */
 function nomeDaAba(nome: string, usados: Set<string>): string {
-  const base = nome.replace(/[[\]:*?/\\]/g, " ").trim().slice(0, 31) || "Loja";
+  const base = nome.replace(/[[\]:*?/\\]/g, " ").trim().slice(0, 31) || "Filial";
   let aba = base;
   for (let n = 2; usados.has(aba.toLowerCase()); n++) aba = `${base.slice(0, 31 - String(n).length - 1)} ${n}`;
   usados.add(aba.toLowerCase());
   return aba;
 }
 
-/** Quantidade por Loja de uma distribuidora: uma aba por Loja depois da cotação (a importação só lê a primeira aba). */
+/** Quantidade por Filial de uma distribuidora: uma aba por Filial depois da cotação (a importação só lê a primeira aba). */
 export interface LojaDaPlanilha {
   loja: string;
   linhas: { codigoBarra: string | null; nome: string; quantidade: number }[];
@@ -93,7 +93,7 @@ export async function gerarPlanilha({ linhas, fornecedor, pedidoEm, porLoja, ...
   const usados = new Set(["cotação"]);
   for (const l of porLoja ?? []) {
     const aba = wb.addWorksheet(nomeDaAba(l.loja, usados));
-    aba.getCell("A1").value = `Loja: ${l.loja}`;
+    aba.getCell("A1").value = `Filial: ${l.loja}`;
     aba.getCell("A1").font = { bold: true, size: 14 };
     aba.getCell("A2").value = `Distribuidora: ${fornecedor} · Pedido de ${diaBr(pedidoEm)}`;
     aba.getRow(4).values = ["EAN", "Produto", "Qtde"];

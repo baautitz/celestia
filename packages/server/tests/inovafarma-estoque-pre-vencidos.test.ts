@@ -25,7 +25,7 @@ const COLABORADORES = [
   { codigoColaborador: 10, nome: "RUI LIMA", ativo: true },
 ];
 
-/** Linhas de venda do ERP, com a Loja e o código do produto que o ERP filtra. */
+/** Linhas de venda do ERP, com a Filial e o código do produto que o ERP filtra. */
 type VendaFake = { codigoLoja: number; vendaId: number; data: string; cancelada: boolean; codigoColaborador: number; nomeColaborador: string; codigoProduto: number; produtoId: string; quantidade: number };
 let vendas: VendaFake[] = [];
 let erpFora = false;
@@ -126,7 +126,7 @@ async function boot() {
 type Item = { id: string; version: number; nomeProduto: string; quantidade: number; restante: number; validade: string; abrangenciaEm: string; [k: string]: unknown };
 
 describe("Estoque de Pré-vencidos", () => {
-  it("inclui Itens e lista os da Loja com produto, validade, quantidade e data de abrangência", async () => {
+  it("inclui Itens e lista os da Filial com produto, validade, quantidade e data de abrangência", async () => {
     const { incluir, listar } = await boot();
     const antes = Date.now();
     const res = await incluir("ana");
@@ -157,7 +157,7 @@ describe("Estoque de Pré-vencidos", () => {
     expect((await req("gil", "GET", "/api/m/inovafarma/pre-vencidos/produtos?q=dipirona")).status).toBe(403);
   });
 
-  it("recusa Loja fora do Vínculo, validade fora de AAAA-MM, quantidade inválida e produto inexistente", async () => {
+  it("recusa Filial fora do Vínculo, validade fora de AAAA-MM, quantidade inválida e produto inexistente", async () => {
     const { incluir, req } = await boot();
     expect((await incluir("ana", { codigoLoja: 2 })).status).toBe(403);
     expect((await req("ana", "GET", "/api/m/inovafarma/pre-vencidos/estoque/itens?codigoLoja=2")).status).toBe(403);
@@ -167,7 +167,7 @@ describe("Estoque de Pré-vencidos", () => {
     expect((await incluir("ana", { produtoId: "6f1c0a52-0000-4000-8000-0000000000ff" })).status).toBe(404);
   });
 
-  it("recusa com o corpo de validação da plataforma o campo inválido, e Loja ou version que não são inteiros positivos", async () => {
+  it("recusa com o corpo de validação da plataforma o campo inválido, e Filial ou version que não são inteiros positivos", async () => {
     const { incluir, req } = await boot();
     const invalido = await incluir("ana", { validade: "06/2027" });
     expect(invalido.status).toBe(400);
@@ -202,7 +202,7 @@ describe("Estoque de Pré-vencidos", () => {
     expect((await req("ana", "PUT", `/api/m/inovafarma/pre-vencidos/estoque/itens/${criado.id}`, { quantidade: 0, validade: "2027-07", version: criado.version + 1 })).status).toBe(400);
   });
 
-  it("exclui pela version, e quem não tem a Loja no Vínculo não mexe no Item", async () => {
+  it("exclui pela version, e quem não tem a Filial no Vínculo não mexe no Item", async () => {
     const { incluir, listar, req } = await boot();
     const criado = (await (await incluir("ana")).json()) as Item;
     expect((await req("caio", "DELETE", `/api/m/inovafarma/pre-vencidos/estoque/itens/${criado.id}?version=${criado.version}`)).status).toBe(403);
@@ -220,7 +220,7 @@ describe("Estoque de Pré-vencidos", () => {
     expect(eventos.map((e) => e.action)).toEqual(expect.arrayContaining(["item_pre_vencido_create", "item_pre_vencido_update", "item_pre_vencido_delete"]));
   });
 
-  it("o contexto diz que pode gerir o Estoque e traz as Lojas do Vínculo", async () => {
+  it("o contexto diz que pode gerir o Estoque e traz as Filiais do Vínculo", async () => {
     const { req } = await boot();
     const contexto = await (await req("ana", "GET", "/api/m/inovafarma/pre-vencidos/contexto")).json();
     expect(contexto).toMatchObject({ podeEstoque: true, lojas: [{ codigo: 1, nome: "Centro" }] });
@@ -232,7 +232,7 @@ describe("Estoque de Pré-vencidos", () => {
 type Grupo = { codigoColaborador: number; nomeColaborador: string; quantidade: number; vendas: { vendaId: number; data: string; nomeProduto: string; quantidade: number }[] };
 
 describe("Baixas de Pré-vencido", () => {
-  it("as vendas da Loja feitas depois da inclusão gastam o Item: a lista mostra o Restante e esconde os zerados, salvo pelo filtro", async () => {
+  it("as vendas da Filial feitas depois da inclusão gastam o Item: a lista mostra o Restante e esconde os zerados, salvo pelo filtro", async () => {
     const { incluir, listar, req } = await boot();
     const zerado = (await (await incluir("ana", { quantidade: 2, validade: "2027-05" })).json()) as Item;
     const outro = (await (await incluir("ana", { quantidade: 3, validade: "2027-06" })).json()) as Item;
@@ -244,7 +244,7 @@ describe("Baixas de Pré-vencido", () => {
     expect(todos).toHaveLength(2);
   });
 
-  it("lista as Baixas da Loja no Closing Period por Colaborador e por venda, inclusive de quem não tem Vínculo, sem as canceladas", async () => {
+  it("lista as Baixas da Filial no Closing Period por Colaborador e por venda, inclusive de quem não tem Vínculo, sem as canceladas", async () => {
     const { incluir, req, periodoId } = await boot();
     await incluir("ana", { quantidade: 10 });
     vendas = [
@@ -265,7 +265,7 @@ describe("Baixas de Pré-vencido", () => {
     expect(JSON.stringify(grupos)).not.toContain(String(CODIGO_PRODUTO_SECRETO));
   });
 
-  it("só quem tem a Permission vê as Baixas, e só das Lojas do Vínculo", async () => {
+  it("só quem tem a Permission vê as Baixas, e só das Filiais do Vínculo", async () => {
     const { req, periodoId } = await boot();
     expect((await req("ana", "GET", `/api/m/inovafarma/pre-vencidos/baixas?codigoLoja=1&periodoId=${periodoId}`)).status).toBe(403);
     expect((await req("lia", "GET", `/api/m/inovafarma/pre-vencidos/baixas?codigoLoja=1&periodoId=${periodoId}`)).status).toBe(403);
@@ -282,7 +282,7 @@ describe("Baixas de Pré-vencido", () => {
     expect((await req("gil", "GET", `/api/m/inovafarma/pre-vencidos/baixas?codigoLoja=1&periodoId=${periodoId}`)).status).toBe(503);
   });
 
-  it("o contexto diz que pode ver as Baixas e traz as Lojas do Vínculo", async () => {
+  it("o contexto diz que pode ver as Baixas e traz as Filiais do Vínculo", async () => {
     const { req, periodoId } = await boot();
     const contexto = await (await req("gil", "GET", "/api/m/inovafarma/pre-vencidos/contexto")).json();
     expect(contexto).toMatchObject({ podeBaixas: true, podeEstoque: false, lojas: [{ codigo: 1, nome: "Centro" }], inclusaoRetroativa: { inicio: dia(-5) } });
@@ -302,7 +302,7 @@ describe("Visualizações das Baixas", () => {
     return { ...ctx, baixas };
   }
 
-  it("Geral vê todas as Lojas e Colaboradores sem Vínculo; Loja, as do Vínculo; Individual, só as do Colaborador vinculado", async () => {
+  it("Geral vê todas as Filiais e Colaboradores sem Vínculo; Filial, as do Vínculo; Individual, só as do Colaborador vinculado", async () => {
     const { baixas } = await comVendas();
     expect(await baixas("dir")).toEqual({ status: 200, grupos: [[7, [1]], [10, [2]]] });
     expect(await baixas("dir", "&codigoLoja=2")).toEqual({ status: 200, grupos: [] });
@@ -312,7 +312,7 @@ describe("Visualizações das Baixas", () => {
     expect(await baixas("rui")).toEqual({ status: 200, grupos: [[10, [2]]] });
   });
 
-  it("recusa com o corpo de validação da plataforma a Visualização inexistente (antes da Permission) e a Loja que não é um código", async () => {
+  it("recusa com o corpo de validação da plataforma a Visualização inexistente (antes da Permission) e a Filial que não é um código", async () => {
     const { baixas, req, periodoId } = await comVendas();
     const url = `/api/m/inovafarma/pre-vencidos/baixas?periodoId=${periodoId}`;
     for (const who of ["gil", "ana"] as const) {
@@ -412,7 +412,7 @@ describe("Congelamento das Baixas no fechamento do Closing Period", () => {
     expect(await entradas()).toEqual([]);
     expect((await reabrir(periodoId)).status).toBe(200);
     expect(await entradas()).toMatchObject([
-      { summary: 'Descartou na reabertura as Baixas de Pré-vencido gravadas no fechamento do período "Atual" (2 Baixas em 1 Loja): o período volta a ser calculado ao vivo.', actorName: "adm" },
+      { summary: 'Descartou na reabertura as Baixas de Pré-vencido gravadas no fechamento do período "Atual" (2 Baixas em 1 Filial): o período volta a ser calculado ao vivo.', actorName: "adm" },
     ]);
   });
 
@@ -542,7 +542,7 @@ describe("Correção de Baixa", () => {
     expect(resumo(await baixas())).toEqual([[7, [[1, 2]]], [8, [[2, 1]]]]);
   });
 
-  it("recusa sem a Permission, fora das Lojas do Vínculo e no Período fechado", async () => {
+  it("recusa sem a Permission, fora das Filiais do Vínculo e no Período fechado", async () => {
     const { corrigir, req, periodoId } = await comBaixas();
     expect((await corrigir("ana")).status).toBe(403);
     expect((await corrigir("lia")).status).toBe(403);

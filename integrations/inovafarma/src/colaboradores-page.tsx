@@ -181,15 +181,15 @@ function LojasSelect({
 }) {
   const { windows } = useUi();
   const items = useMemo(() => {
-    const foraDoErp = row.lojas.filter((codigo) => !opcoes.some((o) => o.codigo === codigo)).map((codigo) => ({ codigo, nome: `Loja não encontrada (cód. ${codigo})` }));
+    const foraDoErp = row.lojas.filter((codigo) => !opcoes.some((o) => o.codigo === codigo)).map((codigo) => ({ codigo, nome: `Filial não encontrada (cód. ${codigo})` }));
     return [...foraDoErp, ...opcoes];
   }, [row.lojas, opcoes]);
   const selecionadas = items.filter((o) => lojas.includes(o.codigo));
-  const resumo = selecionadas.length === 0 ? "Selecione as Lojas" : selecionadas.length === 1 ? selecionadas[0].nome : `${selecionadas.length} Lojas`;
+  const resumo = selecionadas.length === 0 ? "Selecione as Filiais" : selecionadas.length === 1 ? selecionadas[0].nome : `${selecionadas.length} Filiais`;
   const abrir = async () => {
     const resultado = await windows.open<number[]>({
       surface: "dialog",
-      title: "Lojas do Colaborador",
+      title: "Filiais do Colaborador",
       description: row.nome,
       content: () => <LojasColaboradorWindow opcoes={items} lojas={lojas} />,
     });
@@ -197,7 +197,7 @@ function LojasSelect({
   };
 
   return (
-    <Button type="button" variant="outline" size="default" aria-label={`Lojas de ${row.nome}`} title={selecionadas.map((o) => o.nome).join(", ")} onClick={() => void abrir()}>
+    <Button type="button" variant="outline" size="default" aria-label={`Filiais de ${row.nome}`} title={selecionadas.map((o) => o.nome).join(", ")} onClick={() => void abrir()}>
       {resumo}
     </Button>
   );
@@ -419,7 +419,7 @@ export function ColaboradoresPage() {
       {
         key: "lojas",
         mobileWide: true,
-        label: "Lojas",
+        label: "Filiais",
         render: (r) => {
           const valores = valoresDe(r).lojas;
           const sugeridas = r.sugestao?.lojas ?? [];

@@ -24,7 +24,7 @@ export interface FeriasRoutesDeps {
 
 const VERSAO_DESATUALIZADA = versaoDesatualizada("As Férias foram alteradas por outra pessoa. A lista foi recarregada.");
 const NAO_ENCONTRADA = "Registro de Férias não encontrado.";
-const LOJA_FORA = "A Loja informada não está entre as Lojas que você gerencia.";
+const LOJA_FORA = "A Filial informada não está entre as Filiais que você gerencia.";
 
 const DataIso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe uma data válida.");
 const Observacao = z.string().trim().max(500, "A observação deve ter no máximo 500 caracteres.").nullable().optional().transform((v) => (v && v.length > 0 ? v : null));
@@ -127,7 +127,7 @@ export function registerFeriasRoutes({ routes, permissions, auth, erpClient, sto
     const lista = await colaboradoresElegiveis(c, { erpClient, vinculos }, lojas);
     if (lista === null) return c.json({ error: ERP_INDISPONIVEL }, 503);
     const colaborador = lista.find((v) => v.codigoColaborador === codigoColaborador);
-    if (!colaborador || (colaborador.lojas.length > 0 && !colaborador.lojas.includes(codigoLoja))) return c.json({ error: "O Colaborador não é da Loja informada." }, 403);
+    if (!colaborador || (colaborador.lojas.length > 0 && !colaborador.lojas.includes(codigoLoja))) return c.json({ error: "O Colaborador não é da Filial informada." }, 403);
 
     const criada = await store.criar({
       codigoColaborador,

@@ -28,7 +28,7 @@ function boot({ permissions = ["inovafarma:pedidos-lancamento:ver"], falhaCompra
 }
 
 describe("Estudo de produto", () => {
-  it("traz as vendas por Loja e as compras por distribuidora", async () => {
+  it("traz as vendas por Filial e as compras por distribuidora", async () => {
     const res = await boot()("/pedidos/lancamento/estudo?produtoId=p-1");
     expect(res.status).toBe(200);
     const corpo = (await res.json()) as { vendas: unknown; compras: unknown };

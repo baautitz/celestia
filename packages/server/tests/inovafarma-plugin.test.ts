@@ -194,7 +194,7 @@ describe("Plugin InovaFarma (/integrations/inovafarma)", () => {
       return sql.includes("totalVendasGeral") ? [{ totalVendasGeral: 0, totalVendasComCadastro: 0 }] : [];
     });
 
-    /** Boot com o Usuário "u" vinculado ao Colaborador 7 nas Lojas 1 e 2 (ou sem vínculo). */
+    /** Boot com o Usuário "u" vinculado ao Colaborador 7 nas Filiais 1 e 2 (ou sem vínculo). */
     async function bootVinculado(permissions: string[], vinculado = true) {
       const ctx = await boot([...permissions, "inovafarma:colaboradores:update"], { inovafarma: erp });
       if (vinculado) {
@@ -209,7 +209,7 @@ describe("Plugin InovaFarma (/integrations/inovafarma)", () => {
       return ctx;
     }
 
-    it("lista as disponíveis em ordem Geral, Loja, Individual, com as Lojas que cada uma permite filtrar", async () => {
+    it("lista as disponíveis em ordem Geral, Filial, Individual, com as Filiais que cada uma permite filtrar", async () => {
       const { platform, headers } = await bootVinculado([
         "inovafarma:vendas-individual:view",
         "inovafarma:vendas-geral:view",
@@ -242,7 +242,7 @@ describe("Plugin InovaFarma (/integrations/inovafarma)", () => {
       expect(body.periodos[0]).toMatchObject({ startDate: "2026-10-01", endDate: "2026-10-31", status: "open" });
     });
 
-    it("Loja e Individual exigem vínculo; sem ele só resta o que a Permission liberar sem vínculo", async () => {
+    it("Filial e Individual exigem vínculo; sem ele só resta o que a Permission liberar sem vínculo", async () => {
       const { platform, headers } = await bootVinculado(["inovafarma:vendas-loja:view", "inovafarma:vendas-individual:view"], false);
       expect(await (await platform.app.request(`${RELATORIO}/visualizacoes`, { headers })).json()).toEqual({ podeGerenciarColunas: false, periodos: [], visualizacoes: [] });
       const res = await platform.app.request(`${RELATORIO}?${PERIODO}`, { headers });
@@ -261,7 +261,7 @@ describe("Plugin InovaFarma (/integrations/inovafarma)", () => {
       expect((await platform.app.request(`${RELATORIO}?${PERIODO}&visualizacao=xyz`, { headers })).status).toBe(400);
     });
 
-    it("Loja filtra pelas Lojas do vínculo, de qualquer vendedor, e recusa Loja fora do vínculo", async () => {
+    it("Filial filtra pelas Filiais do vínculo, de qualquer vendedor, e recusa Filial fora do vínculo", async () => {
       const { platform, headers } = await bootVinculado(["inovafarma:vendas-loja:view"]);
       expect((await platform.app.request(`${RELATORIO}?${PERIODO}`, { headers })).status).toBe(200);
       expect(sqls[0]?.sql).toContain("v.CodigoEmpresa IN (@loja0, @loja1)");
@@ -277,7 +277,7 @@ describe("Plugin InovaFarma (/integrations/inovafarma)", () => {
       expect(sqls).toEqual([]);
     });
 
-    it("Individual filtra pelo Colaborador vinculado, em qualquer Loja", async () => {
+    it("Individual filtra pelo Colaborador vinculado, em qualquer Filial", async () => {
       const { platform, headers } = await bootVinculado(["inovafarma:vendas-individual:view"]);
       expect((await platform.app.request(`${RELATORIO}?${PERIODO}&codigoColaborador=99`, { headers })).status).toBe(200);
       expect(sqls[0]?.sql).toContain("vp.CodigoFuncionario = @codigoColaborador");
@@ -285,7 +285,7 @@ describe("Plugin InovaFarma (/integrations/inovafarma)", () => {
       expect(sqls[0]?.params).toMatchObject({ codigoColaborador: 7 });
     });
 
-    it("Geral não filtra por vendedor nem por Loja, salvo a Loja pedida", async () => {
+    it("Geral não filtra por vendedor nem por Filial, salvo a Filial pedida", async () => {
       const { platform, headers } = await bootVinculado(["inovafarma:vendas-geral:view"]);
       expect((await platform.app.request(`${RELATORIO}?${PERIODO}`, { headers })).status).toBe(200);
       expect(sqls[0]?.sql).not.toContain("@codigoColaborador");
@@ -373,7 +373,7 @@ describe("Plugin InovaFarma (/integrations/inovafarma)", () => {
       expect((await platform.app.request(`${RELATORIO}?dataInicio=2026-10-05&dataFim=2026-10-05`, { headers })).status).toBe(200);
     });
 
-    it("recusa a Loja que não é um código inteiro, em vez de ignorar o filtro", async () => {
+    it("recusa a Filial que não é um código inteiro, em vez de ignorar o filtro", async () => {
       consultas.length = 0;
       const { platform, headers } = await boot(["inovafarma:vendas-geral:view"], { inovafarma: ok });
       for (const loja of ["abc", "1.5", "0", "-2"]) {

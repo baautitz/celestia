@@ -9,13 +9,13 @@ export const INOVAFARMA_PERMISSIONS = definePermissions("inovafarma", {
   },
   "vendas-geral:view": {
     label: "Desempenho de Vendas: Visualização Geral",
-    description: "Permite ver o Desempenho de Vendas de todas as Lojas e de todos os Colaboradores.",
+    description: "Permite ver o Desempenho de Vendas de todas as Filiais e de todos os Colaboradores.",
     deniedMessage: "Acesso negado: o usuário não possui permissão para a Visualização Geral do Desempenho de Vendas.",
   },
   "vendas-loja:view": {
-    label: "Desempenho de Vendas: Visualização Loja",
-    description: "Permite ver o Desempenho de Vendas das Lojas do Colaborador vinculado ao Usuário.",
-    deniedMessage: "Acesso negado: o usuário não possui permissão para a Visualização Loja do Desempenho de Vendas.",
+    label: "Desempenho de Vendas: Visualização Filial",
+    description: "Permite ver o Desempenho de Vendas das Filiais do Colaborador vinculado ao Usuário.",
+    deniedMessage: "Acesso negado: o usuário não possui permissão para a Visualização Filial do Desempenho de Vendas.",
   },
   "vendas-individual:view": {
     label: "Desempenho de Vendas: Visualização Individual",
@@ -34,23 +34,23 @@ export const INOVAFARMA_PERMISSIONS = definePermissions("inovafarma", {
   },
   "pre-vencidos-estoque:manage": {
     label: "Pré-vencidos: Gerir o Estoque",
-    description: "Permite incluir, editar e excluir Itens de Pré-vencido no Estoque das Lojas do Colaborador vinculado ao Usuário.",
+    description: "Permite incluir, editar e excluir Itens de Pré-vencido no Estoque das Filiais do Colaborador vinculado ao Usuário.",
     deniedMessage: "Acesso negado: o usuário não possui permissão para gerir o Estoque de Pré-vencidos.",
   },
   "pre-vencidos-baixas:manage": {
     label: "Pré-vencidos: Gerir as Baixas",
-    description: "Permite fazer Correções de Baixa nas Lojas do Colaborador vinculado ao Usuário e incluir Itens com data de abrangência retroativa. Ver as Baixas depende das Visualizações.",
+    description: "Permite fazer Correções de Baixa nas Filiais do Colaborador vinculado ao Usuário e incluir Itens com data de abrangência retroativa. Ver as Baixas depende das Visualizações.",
     deniedMessage: "Acesso negado: o usuário não possui permissão para gerir as Baixas de Pré-vencidos.",
   },
   "pre-vencidos-baixas-geral:view": {
     label: "Baixas de Pré-vencido: Visualização Geral",
-    description: "Permite ver as Baixas de Pré-vencido de todas as Lojas e de todos os Colaboradores.",
+    description: "Permite ver as Baixas de Pré-vencido de todas as Filiais e de todos os Colaboradores.",
     deniedMessage: "Acesso negado: o usuário não possui permissão para a Visualização Geral das Baixas de Pré-vencido.",
   },
   "pre-vencidos-baixas-loja:view": {
-    label: "Baixas de Pré-vencido: Visualização Loja",
-    description: "Permite ver as Baixas de Pré-vencido das Lojas do Colaborador vinculado ao Usuário.",
-    deniedMessage: "Acesso negado: o usuário não possui permissão para a Visualização Loja das Baixas de Pré-vencido.",
+    label: "Baixas de Pré-vencido: Visualização Filial",
+    description: "Permite ver as Baixas de Pré-vencido das Filiais do Colaborador vinculado ao Usuário.",
+    deniedMessage: "Acesso negado: o usuário não possui permissão para a Visualização Filial das Baixas de Pré-vencido.",
   },
   "pre-vencidos-baixas-individual:view": {
     label: "Baixas de Pré-vencido: Visualização Individual",
@@ -63,14 +63,14 @@ export const INOVAFARMA_PERMISSIONS = definePermissions("inovafarma", {
     deniedMessage: "Acesso negado: o usuário não possui permissão para ver as próprias Avaliações.",
   },
   "avaliacoes-loja:manage": {
-    label: "Avaliações: Gerenciar por Loja",
-    description: "Permite lançar, editar, excluir e ver as Avaliações dos Colaboradores das Lojas do Colaborador vinculado ao Usuário.",
-    deniedMessage: "Acesso negado: o usuário não possui permissão para gerenciar as Avaliações da Loja.",
+    label: "Avaliações: Gerenciar por Filial",
+    description: "Permite lançar, editar, excluir e ver as Avaliações dos Colaboradores das Filiais do Colaborador vinculado ao Usuário.",
+    deniedMessage: "Acesso negado: o usuário não possui permissão para gerenciar as Avaliações da Filial.",
   },
   "avaliacoes-geral:manage": {
     label: "Avaliações: Gerenciar todas",
-    description: "Permite lançar, editar, excluir e ver as Avaliações dos Colaboradores de todas as Lojas, e cadastrar os Tipos de Avaliação.",
-    deniedMessage: "Acesso negado: o usuário não possui permissão para gerenciar as Avaliações de todas as Lojas.",
+    description: "Permite lançar, editar, excluir e ver as Avaliações dos Colaboradores de todas as Filiais, e cadastrar os Tipos de Avaliação.",
+    deniedMessage: "Acesso negado: o usuário não possui permissão para gerenciar as Avaliações de todas as Filiais.",
   },
   "ferias-individual:view": {
     label: "Férias: Visualização Individual",
@@ -78,14 +78,14 @@ export const INOVAFARMA_PERMISSIONS = definePermissions("inovafarma", {
     deniedMessage: "Acesso negado: o usuário não possui permissão para ver as próprias Férias.",
   },
   "ferias-loja:manage": {
-    label: "Férias: Gerenciar por Loja",
-    description: "Permite lançar, editar, excluir e ver as Férias dos Colaboradores das Lojas do Colaborador vinculado ao Usuário.",
-    deniedMessage: "Acesso negado: o usuário não possui permissão para gerenciar as Férias da Loja.",
+    label: "Férias: Gerenciar por Filial",
+    description: "Permite lançar, editar, excluir e ver as Férias dos Colaboradores das Filiais do Colaborador vinculado ao Usuário.",
+    deniedMessage: "Acesso negado: o usuário não possui permissão para gerenciar as Férias da Filial.",
   },
   "ferias-geral:manage": {
     label: "Férias: Gerenciar todas",
-    description: "Permite lançar, editar, excluir e ver as Férias dos Colaboradores de todas as Lojas.",
-    deniedMessage: "Acesso negado: o usuário não possui permissão para gerenciar as Férias de todas as Lojas.",
+    description: "Permite lançar, editar, excluir e ver as Férias dos Colaboradores de todas as Filiais.",
+    deniedMessage: "Acesso negado: o usuário não possui permissão para gerenciar as Férias de todas as Filiais.",
   },
   "pontualidade-individual:view": {
     label: "Pontualidade: Visualização Individual",
@@ -93,24 +93,24 @@ export const INOVAFARMA_PERMISSIONS = definePermissions("inovafarma", {
     deniedMessage: "Acesso negado: o usuário não possui permissão para ver a própria Pontualidade.",
   },
   "pontualidade-loja:manage": {
-    label: "Pontualidade: Gerenciar por Loja",
-    description: "Permite lançar, editar, excluir e ver a Pontualidade dos Colaboradores das Lojas do Colaborador vinculado ao Usuário.",
-    deniedMessage: "Acesso negado: o usuário não possui permissão para gerenciar a Pontualidade da Loja.",
+    label: "Pontualidade: Gerenciar por Filial",
+    description: "Permite lançar, editar, excluir e ver a Pontualidade dos Colaboradores das Filiais do Colaborador vinculado ao Usuário.",
+    deniedMessage: "Acesso negado: o usuário não possui permissão para gerenciar a Pontualidade da Filial.",
   },
   "pontualidade-geral:manage": {
     label: "Pontualidade: Gerenciar todas",
-    description: "Permite lançar, editar, excluir e ver a Pontualidade dos Colaboradores de todas as Lojas.",
-    deniedMessage: "Acesso negado: o usuário não possui permissão para gerenciar a Pontualidade de todas as Lojas.",
+    description: "Permite lançar, editar, excluir e ver a Pontualidade dos Colaboradores de todas as Filiais.",
+    deniedMessage: "Acesso negado: o usuário não possui permissão para gerenciar a Pontualidade de todas as Filiais.",
   },
   "furo-estoque-loja:manage": {
-    label: "Furo de Estoque: Justificar por Loja",
-    description: "Permite ver e justificar os Ajustes de Estoque das Lojas do Colaborador vinculado ao Usuário.",
-    deniedMessage: "Acesso negado: o usuário não possui permissão para justificar os Ajustes de Estoque da Loja.",
+    label: "Furo de Estoque: Justificar por Filial",
+    description: "Permite ver e justificar os Ajustes de Estoque das Filiais do Colaborador vinculado ao Usuário.",
+    deniedMessage: "Acesso negado: o usuário não possui permissão para justificar os Ajustes de Estoque da Filial.",
   },
   "furo-estoque-geral:manage": {
     label: "Furo de Estoque: Justificar todas e gerenciar Motivos",
-    description: "Permite ver e justificar os Ajustes de Estoque de todas as Lojas e cadastrar os Motivos do Ajuste.",
-    deniedMessage: "Acesso negado: o usuário não possui permissão para justificar os Ajustes de Estoque de todas as Lojas.",
+    description: "Permite ver e justificar os Ajustes de Estoque de todas as Filiais e cadastrar os Motivos do Ajuste.",
+    deniedMessage: "Acesso negado: o usuário não possui permissão para justificar os Ajustes de Estoque de todas as Filiais.",
   },
   "colunas-desempenho:manage": {
     label: "Desempenho de Vendas: Gerenciar colunas",
@@ -128,14 +128,14 @@ export const INOVAFARMA_PERMISSIONS = definePermissions("inovafarma", {
     deniedMessage: "Acesso negado: o usuário não possui permissão para montar as Metas.",
   },
   "metas-geral:view": {
-    label: "Metas: Acompanhamento de todas as Lojas",
+    label: "Metas: Acompanhamento de todas as Filiais",
     description: "Permite ver o Acompanhamento das Metas de todos os Colaboradores: Realizado, % Atingido e Prêmio.",
-    deniedMessage: "Acesso negado: o usuário não possui permissão para ver o Acompanhamento das Metas de todas as Lojas.",
+    deniedMessage: "Acesso negado: o usuário não possui permissão para ver o Acompanhamento das Metas de todas as Filiais.",
   },
   "metas-loja:view": {
-    label: "Metas: Acompanhamento por Loja",
-    description: "Permite ver o Acompanhamento das Metas dos Colaboradores das Lojas do Colaborador vinculado ao Usuário.",
-    deniedMessage: "Acesso negado: o usuário não possui permissão para ver o Acompanhamento das Metas da Loja.",
+    label: "Metas: Acompanhamento por Filial",
+    description: "Permite ver o Acompanhamento das Metas dos Colaboradores das Filiais do Colaborador vinculado ao Usuário.",
+    deniedMessage: "Acesso negado: o usuário não possui permissão para ver o Acompanhamento das Metas da Filial.",
   },
   "metas-individual:view": {
     label: "Metas: Minhas Metas",
@@ -144,7 +144,7 @@ export const INOVAFARMA_PERMISSIONS = definePermissions("inovafarma", {
   },
   "pedidos-lancamento:ver": {
     label: "Pedidos: Lançamento",
-    description: "Permite abrir o Lançamento de Pedidos e ver as vendas, o estoque e as compras dos produtos por Loja.",
+    description: "Permite abrir o Lançamento de Pedidos e ver as vendas, o estoque e as compras dos produtos por Filial.",
     deniedMessage: "Acesso negado: o usuário não possui permissão para ver o Lançamento de Pedidos.",
   },
   "pedidos-pedidos:gerir": {
@@ -158,13 +158,13 @@ export const INOVAFARMA_PERMISSIONS = definePermissions("inovafarma", {
     deniedMessage: "Acesso negado: o usuário não possui permissão para confirmar Pedidos.",
   },
   "pedidos-todas-lojas:gerir": {
-    label: "Pedidos: Todas as Lojas",
-    description: "Permite gerar e alterar Pedidos de qualquer Loja. Sem ela, o Usuário só mexe nos Pedidos das Lojas do Colaborador vinculado.",
-    deniedMessage: "Acesso negado: o usuário não possui permissão para gerir Pedidos de todas as Lojas.",
+    label: "Pedidos: Todas as Filiais",
+    description: "Permite gerar e alterar Pedidos de qualquer Filial. Sem ela, o Usuário só mexe nos Pedidos das Filiais do Colaborador vinculado.",
+    deniedMessage: "Acesso negado: o usuário não possui permissão para gerir Pedidos de todas as Filiais.",
   },
   "pedidos-minimos:editar": {
     label: "Pedidos: Editar estoque mínimo e máximo",
-    description: "Permite editar o estoque mínimo e máximo dos produtos por Loja na grade do Lançamento de Pedidos.",
+    description: "Permite editar o estoque mínimo e máximo dos produtos por Filial na grade do Lançamento de Pedidos.",
     deniedMessage: "Acesso negado: o usuário não possui permissão para editar o estoque mínimo e máximo.",
   },
   "pedidos-limites:ver": {
@@ -179,7 +179,7 @@ export const INOVAFARMA_PERMISSIONS = definePermissions("inovafarma", {
   },
   "pedidos-falteiro:gerir": {
     label: "Pedidos: Gerir Falteiro",
-    description: "Permite registrar, editar e remover produtos em falta no Falteiro (nas Lojas do Colaborador vinculado, ou em todas as Lojas com Pedidos: Todas as Lojas) e marcá-los direto no Lançamento.",
+    description: "Permite registrar, editar e remover produtos em falta no Falteiro (nas Filiais do Colaborador vinculado, ou em todas as Filiais com Pedidos: Todas as Filiais) e marcá-los direto no Lançamento.",
     deniedMessage: "Acesso negado: o usuário não possui permissão para gerir o Falteiro.",
   },
 });

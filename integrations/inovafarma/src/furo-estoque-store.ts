@@ -16,7 +16,7 @@ export interface JustificativaAjuste {
   id: string;
   periodoId: string;
   codigoMovimento: number;
-  /** Loja do Ajuste no ERP, guardada para filtrar e auditar sem consultar o ERP. */
+  /** Filial do Ajuste no ERP, guardada para filtrar e auditar sem consultar o ERP. */
   codigoLoja: number;
   motivoId: string;
   observacao: string | null;

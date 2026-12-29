@@ -27,7 +27,7 @@ export interface FuroEstoqueRoutesDeps {
 const PERIODO_FECHADO = "O Período de Fechamento está fechado: não é possível justificar, alterar nem excluir.";
 const AJUSTE_NAO_ENCONTRADO = "Ajuste de Estoque não encontrado neste Período de Fechamento.";
 const NAO_ENCONTRADA = "Justificativa não encontrada.";
-const LOJA_FORA = "O Ajuste de Estoque é de uma Loja que você não gerencia.";
+const LOJA_FORA = "O Ajuste de Estoque é de uma Filial que você não gerencia.";
 const MOTIVO_INVALIDO = "Selecione um Motivo ativo.";
 const JA_JUSTIFICADO = { error: "Este Ajuste de Estoque já foi justificado por outra pessoa. A lista foi recarregada.", code: "ja_justificado" };
 const VERSAO_DESATUALIZADA = versaoDesatualizada("A Justificativa foi alterada por outra pessoa. A lista foi recarregada.");
@@ -155,7 +155,7 @@ export function registerFuroEstoqueRoutes({ routes, permissions, auth, erpClient
   const pode = (c: AuthContext, ref: { key: string }) => permissions.has(c.get("user")?.permissions, ref.key);
   const podeGerenciar = (c: AuthContext) => pode(c, geral) || pode(c, porLoja);
 
-  /** Lojas que o Usuário gerencia: todas (undefined) com a Permission geral, senão as do seu Vínculo. */
+  /** Filiais que o Usuário gerencia: todas (undefined) com a Permission geral, senão as do seu Vínculo. */
   const lojasGerenciadas = async (c: AuthContext): Promise<number[] | undefined> => {
     if (pode(c, geral)) return undefined;
     const sub = c.get("user")?.sub;
@@ -163,7 +163,7 @@ export function registerFuroEstoqueRoutes({ routes, permissions, auth, erpClient
   };
   const gerencia = (lojas: number[] | undefined, codigoLoja: number) => lojas === undefined || lojas.includes(codigoLoja);
 
-  /** Ajustes de Estoque do Closing Period nas Lojas pedidas; `filtro` extra é sempre SQL fixo com parâmetros. */
+  /** Ajustes de Estoque do Closing Period nas Filiais pedidas; `filtro` extra é sempre SQL fixo com parâmetros. */
   const ajustesDoErp = async (periodo: PeriodoResumo, lojas: number[] | undefined, extra: { sql: string; params: Record<string, unknown> } = { sql: "", params: {} }) => {
     const client = erpClient();
     if (!client) return { erro: SEM_CONEXAO } as const;
@@ -282,7 +282,7 @@ export function registerFuroEstoqueRoutes({ routes, permissions, auth, erpClient
     return c.json(publicaJustificativa(criada), 201);
   });
 
-  /** Justificativa de uma Loja que o Usuário gerencia, em Closing Period aberto; senão devolve a resposta de recusa. */
+  /** Justificativa de uma Filial que o Usuário gerencia, em Closing Period aberto; senão devolve a resposta de recusa. */
   const gerenciavelEmPeriodoAberto = async (c: AuthContext) => {
     if (!podeGerenciar(c)) return { recusa: c.json({ error: porLoja.deniedMessage }, 403) } as const;
     const justificativa = await store.justificativa(c.req.param("id") ?? "");

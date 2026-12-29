@@ -59,7 +59,7 @@ const renderizar = () =>
   );
 
 describe("aba Baixas", () => {
-  it("mostra as Baixas da Loja no Closing Period aberto, por Colaborador, e abre por venda", async () => {
+  it("mostra as Baixas da Filial no Closing Period aberto, por Colaborador, e abre por venda", async () => {
     apiFetch.mockImplementation(async (url: string) => (url.endsWith("/contexto") ? contexto() : grupos));
     renderizar();
     expect(await screen.findByRole("tab", { name: "Baixas" })).toBeTruthy();
@@ -138,14 +138,14 @@ describe("aba Baixas", () => {
     await waitFor(() => expect(apiFetch).toHaveBeenCalledWith(expect.stringContaining("/pre-vencidos/baixas/correcoes/cbx_1?version=2"), { method: "DELETE" }));
   });
 
-  it("abre na Visualização mais ampla, com Todas as Filiais, e só corrige vendas das Lojas do Vínculo", async () => {
+  it("abre na Visualização mais ampla, com Todas as Filiais, e só corrige vendas das Filiais do Vínculo", async () => {
     const ctx = contexto({ visualizacoes: [{ id: "geral", lojas: [{ codigo: 1, nome: "Centro" }, { codigo: 2, nome: "Bairro" }] }, { id: "loja", lojas: [{ codigo: 1, nome: "Centro" }] }] });
     const deOutraLoja = [{ ...defined(grupos[0], "the first group"), vendas: [{ ...defined(defined(grupos[0], "the first group").vendas[0], "the first sale"), codigoLoja: 2 }, defined(defined(grupos[0], "the first group").vendas[1], "the second sale")] }];
     apiFetch.mockImplementation(async (url: string) => (url.endsWith("/contexto") ? ctx : deOutraLoja));
     renderizar();
     await waitFor(() => expect(apiFetch).toHaveBeenCalledWith(expect.stringContaining("/pre-vencidos/baixas?visualizacao=geral&periodoId=p-abril")));
     expect(screen.getByRole("combobox", { name: "Visualização" }).textContent).toContain("Geral");
-    expect(screen.getByRole("combobox", { name: "Loja" }).textContent).toContain("Todas as Filiais");
+    expect(screen.getByRole("combobox", { name: "Filial" }).textContent).toContain("Todas as Filiais");
     await screen.findByRole("cell", { name: "ANA SOUZA" });
     fireEvent.click(screen.getByRole("button", { name: "Expandir linha" }));
     await screen.findByRole("cell", { name: "501" });

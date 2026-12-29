@@ -29,7 +29,7 @@ export async function lojasGerenciadasDoUsuario(
 }
 
 /**
- * Colaboradores ativos elegíveis para lançamento nas Lojas gerenciadas, excluindo o próprio Usuário.
+ * Colaboradores ativos elegíveis para lançamento nas Filiais gerenciadas, excluindo o próprio Usuário.
  * Devolve `null` quando o ERP não responde.
  */
 export async function colaboradoresElegiveis(

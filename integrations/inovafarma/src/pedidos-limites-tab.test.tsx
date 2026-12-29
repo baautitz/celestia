@@ -49,7 +49,7 @@ describe("aba Limites", () => {
     expect(await within(janela).findByRole("button", { name: "Nova regra" })).toBeTruthy();
   });
 
-  it("mostra o saldo por Loja e exclui o Valor com a version", async () => {
+  it("mostra o saldo por Filial e exclui o Valor com a version", async () => {
     renderizar();
     expect(await screen.findByText(/-R\$\s200,00/)).toBeTruthy();
     expect(screen.getByText("Centro")).toBeTruthy();

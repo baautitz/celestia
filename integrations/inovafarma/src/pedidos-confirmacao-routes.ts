@@ -98,7 +98,7 @@ export function registerConfirmacaoRoutes({ routes, permissions, auth, erpClient
     }
   });
 
-  /** Linhas do Pedido com o recebido de cada Loja e a distribuidora escolhida do produto, para a janela de entrada. */
+  /** Linhas do Pedido com o recebido de cada Filial e a distribuidora escolhida do produto, para a janela de entrada. */
   routes.get(`${BASE}/recebimento`, auth, async (c: AuthContext) => {
     const achado = await doPedido(c, gerir);
     if ("recusa" in achado) return achado.recusa;
@@ -120,8 +120,8 @@ export function registerConfirmacaoRoutes({ routes, permissions, auth, erpClient
       const detalhes = await detalhesDosProdutos(client, pedido);
       const temLojas = chegaram.some((c) => c < 0) || pedido.itens.some((i) => i.quantidades.some((q) => q.lojasFornecedoras?.length));
       const nomesLojas = temLojas ? new Map((await lojasDoErp(client)).map((l) => [l.codigo, l.nome])) : new Map<number, string>();
-      // Origem: código da distribuidora, negativo do código da Loja que transferiu, ou 0 quando o ERP não diz.
-      const nomeDa = (origem: number) => (origem > 0 ? (nomes.get(origem) ?? `Fornecedor ${origem}`) : origem < 0 ? (nomesLojas.get(-origem) ?? `Loja ${-origem}`) : "Origem não identificada");
+      // Origem: código da distribuidora, negativo do código da Filial que transferiu, ou 0 quando o ERP não diz.
+      const nomeDa = (origem: number) => (origem > 0 ? (nomes.get(origem) ?? `Fornecedor ${origem}`) : origem < 0 ? (nomesLojas.get(-origem) ?? `Filial ${-origem}`) : "Origem não identificada");
       return c.json({
         linhas: linhas.flatMap((l) => {
           const linha = pedido.itens.find((i) => i.produtoId === l.produtoId)?.quantidades.find((q) => q.codigoLoja === l.codigoLoja);
@@ -153,7 +153,7 @@ export function registerConfirmacaoRoutes({ routes, permissions, auth, erpClient
     if (!lido.success) return recusaDeValidacao(c, lido.error);
     const { escolhas, quantidades, version } = lido.data;
     const { pedido } = achado;
-    // Pedido só de Lojas não tem cotação: confirma direto do rascunho.
+    // Pedido só de Filiais não tem cotação: confirma direto do rascunho.
     const semCotacao = soDeLojas(pedido) && ["rascunho", "aguardando_precos", "cotado"].includes(pedido.status);
     if (!semCotacao && pedido.status !== "cotado") return c.json(DESATUALIZADO, 409);
     const lista = await cotacoes.listar(pedido.id);
@@ -175,7 +175,7 @@ export function registerConfirmacaoRoutes({ routes, permissions, auth, erpClient
     }
     if (Object.keys(escolhas).some((id) => !lista.some((x) => (x.precos?.[id] ?? null) !== null))) return c.json({ error: "Há produto sem oferta na escolha." }, 400);
     if (Object.keys(quantidades ?? {}).some((id) => escolhas[id] === undefined)) return c.json({ error: "Há quantidade de produto sem fornecedor escolhido." }, 400);
-    if (semCotacao && Object.keys(escolhas).length > 0) return c.json({ error: "Pedido só de Lojas não tem fornecedor a escolher." }, 400);
+    if (semCotacao && Object.keys(escolhas).length > 0) return c.json({ error: "Pedido só de Filiais não tem fornecedor a escolher." }, 400);
     const confirmado = semCotacao ? await pedidos.confirmarSemCotacao(pedido.id, version) : await pedidos.confirmar(pedido.id, escolhas, version);
     if (!confirmado) return c.json(DESATUALIZADO, 409);
     // A quantidade confirmada vai para o fornecedor escolhido do produto: é a que o PDF dele leva.
@@ -206,29 +206,29 @@ export function registerConfirmacaoRoutes({ routes, permissions, auth, erpClient
     // O nome vem sempre do ERP: sem ele o PDF seria enviado ao fornecedor errado ou sem identificação.
     const nome = await nomeDoFornecedor(erpClient(), cotacao.codigoFornecedor);
     if (!nome) return c.json({ error: SEM_NOME }, 422);
-    // `?modo=loja`: uma seção por Loja, com a quantidade que cada uma pediu (a quantidade confirmada pela distribuidora é um total, sem divisão por Loja).
+    // `?modo=loja`: uma seção por Filial, com a quantidade que cada uma pediu (a quantidade confirmada pela distribuidora é um total, sem divisão por Filial).
     const porLoja = c.req.query("modo") === "loja";
     const nomesLojas = porLoja ? new Map((await lojasDoErp(erpClient())).map((l) => [l.codigo, l.nome])) : new Map<number, string>();
-    const lojas = porLoja && cotacao.precos ? itensDoFornecedorPorLoja(pedido, cotacao.codigoFornecedor, cotacao.precos, (codigo) => nomesLojas.get(codigo) ?? `Loja ${codigo}`) : undefined;
+    const lojas = porLoja && cotacao.precos ? itensDoFornecedorPorLoja(pedido, cotacao.codigoFornecedor, cotacao.precos, (codigo) => nomesLojas.get(codigo) ?? `Filial ${codigo}`) : undefined;
     if (porLoja && !lojas?.length) return c.json({ error: "Nenhum produto do Pedido foi escolhido neste fornecedor." }, 404);
     const arquivo = await gerarPdf({ fornecedor: nome, data: new Date(pedido.confirmadoEm ?? pedido.criadoEm).toLocaleDateString("pt-BR"), itens, lojas });
-    return c.json({ nome: `${nomeDoArquivo(`Pedido ${nome} ${pedido.criadoEm.slice(0, 10)}${porLoja ? " por Loja" : ""}`)}.pdf`, conteudo: arquivo.toString("base64") });
+    return c.json({ nome: `${nomeDoArquivo(`Pedido ${nome} ${pedido.criadoEm.slice(0, 10)}${porLoja ? " por Filial" : ""}`)}.pdf`, conteudo: arquivo.toString("base64") });
   });
 
   routes.get(`${BASE}/pdf-loja/:codigo`, auth, async (c: AuthContext) => {
     const achado = await doPedido(c, confirmar);
     if ("recusa" in achado) return achado.recusa;
     const { pedido } = achado;
-    // Sai já antes da confirmação: a Loja pode separar sem esperar os preços das distribuidoras.
+    // Sai já antes da confirmação: a Filial pode separar sem esperar os preços das distribuidoras.
     if (pedido.status === "cancelado") return c.json({ error: "O Pedido foi cancelado." }, 409);
     const codigo = CodigoEmTexto.safeParse(c.req.param("codigo"));
     const client = erpClient();
     if (!client) return c.json({ error: SEM_CONEXAO }, 503);
     try {
       const nomesLojas = new Map((await lojasDoErp(client)).map((l) => [l.codigo, l.nome]));
-      const nomeDe = (n: number) => nomesLojas.get(n) ?? `Loja ${n}`;
+      const nomeDe = (n: number) => nomesLojas.get(n) ?? `Filial ${n}`;
       const destinos = codigo.success ? itensDaLojaFornecedora(pedido, codigo.data, nomeDe) : [];
-      if (!codigo.success || destinos.length === 0) return c.json({ error: "Nenhum produto do Pedido foi pedido a esta Loja." }, 404);
+      if (!codigo.success || destinos.length === 0) return c.json({ error: "Nenhum produto do Pedido foi pedido a esta Filial." }, 404);
       const nome = nomeDe(codigo.data);
       const arquivo = await gerarPdfDeLoja({ fornecedora: nome, data: new Date(pedido.confirmadoEm ?? pedido.criadoEm).toLocaleDateString("pt-BR"), destinos });
       return c.json({ nome: `${nomeDoArquivo(`Transferência ${nome} ${pedido.criadoEm.slice(0, 10)}`)}.pdf`, conteudo: arquivo.toString("base64") });

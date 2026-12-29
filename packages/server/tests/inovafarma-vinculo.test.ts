@@ -225,8 +225,8 @@ describe("Vínculo do Colaborador com Usuário", () => {
     });
   });
 
-  describe("Lojas", () => {
-    it("oferece as Lojas do ERP e devolve as gravadas na listagem", async () => {
+  describe("Filiais", () => {
+    it("oferece as Filiais do ERP e devolve as gravadas na listagem", async () => {
       const { salvar, listar } = await boot();
       const res = await salvar(7, { usuarioId: "ana", lojas: [2, 1], version: 0 });
       expect(await res.json()).toMatchObject({ confirmado: true, usuarioId: "ana", lojas: [1, 2], version: 1 });
@@ -239,7 +239,7 @@ describe("Vínculo do Colaborador com Usuário", () => {
       expect(lista.colaboradores.find((c) => c.codigoColaborador === 7)).toMatchObject({ lojas: [1, 2] });
     });
 
-    it("grava só as Lojas, sem Usuário, e o Usuário continua livre", async () => {
+    it("grava só as Filiais, sem Usuário, e o Usuário continua livre", async () => {
       const { salvar, listar } = await boot();
       const res = await salvar(7, { usuarioId: null, lojas: [3], version: 0 });
       expect(res.status).toBe(200);
@@ -247,27 +247,27 @@ describe("Vínculo do Colaborador com Usuário", () => {
       expect((await salvar(9, { usuarioId: "ana", lojas: [], version: 0 })).status).toBe(200);
     });
 
-    it("Usuário e Lojas são independentes: limpar um mantém o outro", async () => {
+    it("Usuário e Filiais são independentes: limpar um mantém o outro", async () => {
       const { salvar } = await boot();
       await salvar(7, { usuarioId: "ana", lojas: [1], version: 0 });
       expect(await (await salvar(7, { usuarioId: null, lojas: [1], version: 1 })).json()).toMatchObject({ confirmado: true, usuarioId: null, lojas: [1], version: 2 });
       expect(await (await salvar(7, { usuarioId: "bia", lojas: [], version: 2 })).json()).toMatchObject({ confirmado: true, usuarioId: "bia", lojas: [], version: 3 });
     });
 
-    it("limpar Usuário e Lojas desfaz o vínculo e devolve a Pendente", async () => {
+    it("limpar Usuário e Filiais desfaz o vínculo e devolve a Pendente", async () => {
       const { salvar, listar } = await boot();
       await salvar(7, { usuarioId: "ana", lojas: [1, 2], version: 0 });
       expect(await (await salvar(7, { usuarioId: null, lojas: [], version: 1 })).json()).toMatchObject({ confirmado: false, usuarioId: null, lojas: [], version: 2 });
       expect((await listar()).colaboradores[0]).toMatchObject({ confirmado: false, lojas: [], version: 2 });
     });
 
-    it("sem vínculo gravado, Usuário e Lojas vazios não criam vínculo", async () => {
+    it("sem vínculo gravado, Usuário e Filiais vazios não criam vínculo", async () => {
       const { salvar, auditoria } = await boot();
       expect(await (await salvar(7, { usuarioId: null, lojas: [], version: 0 })).json()).toMatchObject({ confirmado: false, version: 0 });
       expect(await auditoria()).toEqual([]);
     });
 
-    it("recusa Loja fora do ERP e corpo sem lojas, mas mantém uma Loja já gravada que saiu do ERP", async () => {
+    it("recusa Filial fora do ERP e corpo sem Filiais, mas mantém uma Filial já gravada que saiu do ERP", async () => {
       const { salvar } = await boot();
       expect((await salvar(7, { usuarioId: "ana", lojas: [99], version: 0 })).status).toBe(400);
       expect((await salvar(7, { usuarioId: "ana", version: 0 })).status).toBe(400);
@@ -283,7 +283,7 @@ describe("Vínculo do Colaborador com Usuário", () => {
       }
     });
 
-    it("responde 503 quando as Lojas não podem ser lidas do ERP, sem esconder a falha", async () => {
+    it("responde 503 quando as Filiais não podem ser lidas do ERP, sem esconder a falha", async () => {
       const semLojas: ErpClient = {
         query: async <TRow>(sql: string) => {
           if (sql.includes("Config")) throw new Error("fora do ar");
@@ -294,7 +294,7 @@ describe("Vínculo do Colaborador com Usuário", () => {
       expect((await salvar(7, { usuarioId: "ana", lojas: [1], version: 0 })).status).toBe(503);
     });
 
-    it("registra no Audit Log as Lojas anteriores e novas, com nome e resumo", async () => {
+    it("registra no Audit Log as Filiais anteriores e novas, com nome e resumo", async () => {
       const { salvar, auditoria } = await boot();
       await salvar(7, { usuarioId: "ana", lojas: [1], version: 0 });
       await salvar(7, { usuarioId: "ana", lojas: [2, 3], version: 1 });
@@ -304,25 +304,25 @@ describe("Vínculo do Colaborador com Usuário", () => {
       const entradas = await auditoria();
       expect(entradas).toHaveLength(3);
       const alteracao = entradas.find((e) => e.summary.startsWith("Alterou"));
-      expect(alteracao?.summary).toBe('Alterou as Lojas do Colaborador "ANA SOUZA" (cód. 7) de "Centro" para "Bairro", "Shopping".');
+      expect(alteracao?.summary).toBe('Alterou as Filiais do Colaborador "ANA SOUZA" (cód. 7) de "Centro" para "Bairro", "Shopping".');
       expect(alteracao?.attributes).toMatchObject({
         anterior: { usuario: { id: "ana" }, lojas: [{ codigo: 1, nome: "Centro" }] },
         novo: { usuario: { id: "ana" }, lojas: [{ codigo: 2, nome: "Bairro" }, { codigo: 3, nome: "Shopping" }] },
       });
       expect(entradas.map((e) => e.summary)).toEqual(
         expect.arrayContaining([
-          'Vinculou o Colaborador "ANA SOUZA" (cód. 7) ao Usuário "Ana Souza" e às Lojas "Centro".',
-          'Desfez o vínculo do Colaborador "ANA SOUZA" (cód. 7) com o Usuário "Ana Souza" e as Lojas "Bairro", "Shopping".',
+          'Vinculou o Colaborador "ANA SOUZA" (cód. 7) ao Usuário "Ana Souza" e às Filiais "Centro".',
+          'Desfez o vínculo do Colaborador "ANA SOUZA" (cód. 7) com o Usuário "Ana Souza" e as Filiais "Bairro", "Shopping".',
         ]),
       );
     });
 
-    it("no resumo, alterar Usuário e Lojas juntos cita os dois", async () => {
+    it("no resumo, alterar Usuário e Filiais juntos cita os dois", async () => {
       const { salvar, auditoria } = await boot();
       await salvar(7, { usuarioId: "ana", lojas: [1], version: 0 });
       await salvar(7, { usuarioId: "bia", lojas: [], version: 1 });
       expect((await auditoria()).map((e) => e.summary)).toContain(
-        'Alterou o Usuário do Colaborador "ANA SOUZA" (cód. 7) de "Ana Souza" para "Bia Lima" e as Lojas de "Centro" para nenhuma.',
+        'Alterou o Usuário do Colaborador "ANA SOUZA" (cód. 7) de "Ana Souza" para "Bia Lima" e as Filiais de "Centro" para nenhuma.',
       );
     });
   });
@@ -341,7 +341,7 @@ describe("Vínculo do Colaborador com Usuário", () => {
       });
     });
 
-    it("um Usuário desativado que não mudou não impede salvar só as Lojas", async () => {
+    it("um Usuário desativado que não mudou não impede salvar só as Filiais", async () => {
       const { salvar, userStore } = await boot();
       await salvar(7, { usuarioId: "ana", lojas: [], version: 0 });
       await userStore.updateUser("ana", { status: "inactive" });
@@ -362,13 +362,13 @@ describe("Vínculo do Colaborador com Usuário", () => {
       expect(linha(await listar(), 9)?.avisos).toEqual([{ tipo: "inativo_no_erp", mensagem: "Inativo no ERP" }]);
     });
 
-    it("avisa cada Loja vinculada que saiu do ERP", async () => {
+    it("avisa cada Filial vinculada que saiu do ERP", async () => {
       const { salvar, listar } = await boot();
       const saiu = defined(LOJAS[2], "LOJAS[2]");
       await salvar(7, { usuarioId: null, lojas: [1, saiu.codigoEmpresa], version: 0 });
       LOJAS.pop();
       try {
-        expect(linha(await listar(), 7)?.avisos).toEqual([{ tipo: "loja_nao_encontrada", mensagem: "Loja não encontrada (cód. 3)" }]);
+        expect(linha(await listar(), 7)?.avisos).toEqual([{ tipo: "loja_nao_encontrada", mensagem: "Filial não encontrada (cód. 3)" }]);
       } finally {
         LOJAS.push(saiu);
       }
@@ -428,12 +428,12 @@ describe("Sugestões do Vínculo do Colaborador", () => {
     return defined(defined((await listar()).colaboradores[0], "the first Colaborador").sugestao, "the suggestion").usuarioId;
   };
 
-  it("sugere a Loja de Cadastro.CodigoEmpresa", async () => {
+  it("sugere a Filial de Cadastro.CodigoEmpresa", async () => {
     const { listar } = await boot([VIEW, UPDATE], erpCom([colaborador(7, "SEM PAR", 2)]));
     expect(defined((await listar()).colaboradores[0], "the first Colaborador").sugestao).toEqual({ usuarioId: null, lojas: [2] });
   });
 
-  it("não sugere uma Loja que não existe entre as do ERP", async () => {
+  it("não sugere uma Filial que não existe entre as do ERP", async () => {
     const { listar } = await boot([VIEW, UPDATE], erpCom([colaborador(7, "SEM PAR", 99)]));
     expect(defined((await listar()).colaboradores[0], "the first Colaborador").sugestao).toEqual({ usuarioId: null, lojas: [] });
   });

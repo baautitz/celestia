@@ -34,7 +34,7 @@ export interface ApuracaoPeriodo {
   periodoId: string;
   metas: MetaApurada[];
   /**
-   * Comissão e Incentivo de vendas do ERP de cada Colaborador no Período, somados em todas as Lojas, por
+   * Comissão e Incentivo de vendas do ERP de cada Colaborador no Período, somados em todas as Filiais, por
    * `codigoColaborador`. Ausente nas Apurações gravadas antes de a Comissão entrar no Acompanhamento.
    */
   comissoes?: ComissoesPorColaborador;

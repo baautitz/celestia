@@ -482,7 +482,7 @@ describe("Metas: opções por Indicador", () => {
 });
 
 describe("Metas: Acompanhamento", () => {
-  it("mostra o Alvo e o Realizado em colunas, o % Atingido e o Prêmio, filtrando pela Loja", async () => {
+  it("mostra o Alvo e o Realizado em colunas, o % Atingido e o Prêmio, filtrando pela Filial", async () => {
     renderizar();
     fireEvent.click(await screen.findByRole("tab", { name: "Acompanhamento" }));
     // Uma linha por Colaborador, já expandida com as Metas dele.

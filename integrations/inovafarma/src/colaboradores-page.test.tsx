@@ -15,7 +15,7 @@ vi.mock("@platform/ui/lib/api", async (original) => ({ ...(await original<typeof
 const feedback = vi.hoisted(() => ({ notify: vi.fn(), notifyError: vi.fn() }));
 const windows = vi.hoisted(() => ({ confirm: vi.fn(), open: vi.fn() }));
 vi.mock("@platform/ui/imperative/provider", () => ({ useUi: () => ({ feedback, windows }) }));
-/** O dialog das Lojas aberto por `windows.open`: `resolver` fecha a janela com o valor escolhido. */
+/** O dialog das Filiais aberto por `windows.open`: `resolver` fecha a janela com o valor escolhido. */
 const dialogo = vi.hoisted(() => ({ resolver: (_resultado: { status: "confirmed"; value: unknown }) => {} }));
 vi.mock("@platform/ui/imperative/use-window", () => ({
   useWindow: () => ({ resolve: (value: unknown) => dialogo.resolver({ status: "confirmed", value }) }),
@@ -91,11 +91,11 @@ async function escolherLoja(row: HTMLElement, nome: string) {
         };
       }),
   );
-  fireEvent.click(within(row).getByRole("button", { name: /^Lojas de / }));
+  fireEvent.click(within(row).getByRole("button", { name: /^Filiais de / }));
   fireEvent.click(await screen.findByRole("switch", { name: nome }));
   fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
   await waitFor(() => expect(screen.queryByRole("switch", { name: nome })).toBeNull());
-  // O vínculo só recebe as Lojas quando a promessa da janela resolve.
+  // O vínculo só recebe as Filiais quando a promessa da janela resolve.
   await act(async () => {});
 }
 
@@ -308,10 +308,10 @@ describe("ColaboradoresPage", () => {
     expect((within(row).getByRole("combobox", { name: "Usuário de ANA SOUZA" }) as HTMLInputElement).value).toBe("Bia Lima");
   });
 
-  describe("Lojas", () => {
+  describe("Filiais", () => {
     const comLojas = (lojas: number[]) => ({ ...lista, colaboradores: [{ codigoColaborador: 7, nome: "ANA SOUZA", ativo: true, ...vinculadoAna, lojas }] });
 
-    it("grava só as Lojas, várias, sem Usuário", async () => {
+    it("grava só as Filiais, várias, sem Usuário", async () => {
       apiFetch.mockResolvedValueOnce(lista);
       render(<ColaboradoresPage />);
       const row = await linha("ANA SOUZA");
@@ -330,7 +330,7 @@ describe("ColaboradoresPage", () => {
       await waitFor(() => expect(salvarTudo().disabled).toBe(true));
     });
 
-    it("grava Usuário e Lojas juntos", async () => {
+    it("grava Usuário e Filiais juntos", async () => {
       apiFetch.mockResolvedValueOnce(lista);
       render(<ColaboradoresPage />);
       const row = await linha("ANA SOUZA");
@@ -348,7 +348,7 @@ describe("ColaboradoresPage", () => {
       );
     });
 
-    it("limpar Usuário e Lojas desfaz o vínculo", async () => {
+    it("limpar Usuário e Filiais desfaz o vínculo", async () => {
       apiFetch.mockResolvedValueOnce(comLojas([1]));
       render(<ColaboradoresPage />);
       const row = await linha("ANA SOUZA");
@@ -379,17 +379,17 @@ describe("ColaboradoresPage", () => {
       await waitFor(() => expect(salvarTudo().disabled).toBe(true));
     });
 
-    it("mantém visível uma Loja gravada que saiu do ERP", async () => {
+    it("mantém visível uma Filial gravada que saiu do ERP", async () => {
       apiFetch.mockResolvedValueOnce(comLojas([99]));
       render(<ColaboradoresPage />);
-      expect(within(await linha("ANA SOUZA")).getByText("Loja não encontrada (cód. 99)")).toBeTruthy();
+      expect(within(await linha("ANA SOUZA")).getByText("Filial não encontrada (cód. 99)")).toBeTruthy();
     });
 
-    it("resume as Lojas selecionadas no botão", async () => {
+    it("resume as Filiais selecionadas no botão", async () => {
       apiFetch.mockResolvedValueOnce(comLojas([1, 2, 3]));
       render(<ColaboradoresPage />);
       const row = await linha("ANA SOUZA");
-      expect(within(row).getByRole("button", { name: /^Lojas de / }).textContent).toBe("3 Lojas");
+      expect(within(row).getByRole("button", { name: /^Filiais de / }).textContent).toBe("3 Filiais");
     });
   });
 
@@ -402,7 +402,7 @@ describe("ColaboradoresPage", () => {
     const seloUsuario = (row: HTMLElement) => within(defined(within(row).getAllByRole("cell")[2], "the user cell")).queryByText("Sugestão");
     const seloLojas = (row: HTMLElement) => within(defined(within(row).getAllByRole("cell")[3], "the stores cell")).queryByText("Sugestão");
 
-    it("pré-preenche Usuário e Loja com o selo Sugestão, sem gravar ao carregar", async () => {
+    it("pré-preenche Usuário e Filial com o selo Sugestão, sem gravar ao carregar", async () => {
       apiFetch.mockResolvedValueOnce(sugerida({ usuarioId: "ana", lojas: [2] }));
       render(<ColaboradoresPage />);
       const row = await linha("ANA SOUZA");
@@ -487,7 +487,7 @@ describe("ColaboradoresPage", () => {
       expect(seloLojas(row)).toBeNull();
     });
 
-    it("sem sugestão de Usuário o campo fica vazio e sem selo, e só a Loja traz selo", async () => {
+    it("sem sugestão de Usuário o campo fica vazio e sem selo, e só a Filial traz selo", async () => {
       apiFetch.mockResolvedValueOnce(sugerida({ usuarioId: null, lojas: [2] }));
       render(<ColaboradoresPage />);
       const row = await linha("ANA SOUZA");
@@ -566,14 +566,14 @@ describe("ColaboradoresPage", () => {
       expect(within(await linha("ANA SOUZA")).getByText("Inativo no ERP")).toBeTruthy();
     });
 
-    it("mostra no Status cada Loja não encontrada", async () => {
-      const avisos = [98, 99].map((codigo) => ({ tipo: "loja_nao_encontrada", mensagem: `Loja não encontrada (cód. ${codigo})` }));
+    it("mostra no Status cada Filial não encontrada", async () => {
+      const avisos = [98, 99].map((codigo) => ({ tipo: "loja_nao_encontrada", mensagem: `Filial não encontrada (cód. ${codigo})` }));
       apiFetch.mockResolvedValueOnce(comAvisos(avisos, { lojas: [98, 99] }));
       render(<ColaboradoresPage />);
       const row = await linha("ANA SOUZA");
       const status = defined(within(row).getAllByRole("cell")[4], "the status cell");
-      expect(within(status).getByText("Loja não encontrada (cód. 98)")).toBeTruthy();
-      expect(within(status).getByText("Loja não encontrada (cód. 99)")).toBeTruthy();
+      expect(within(status).getByText("Filial não encontrada (cód. 98)")).toBeTruthy();
+      expect(within(status).getByText("Filial não encontrada (cód. 99)")).toBeTruthy();
     });
 
     describe("Colaborador que sumiu do ERP", () => {

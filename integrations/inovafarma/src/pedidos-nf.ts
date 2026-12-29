@@ -7,9 +7,9 @@ import type { Pedido } from "./pedidos.js";
 type Escolhido = Pick<Pedido, "itens" | "escolhas" | "criadoEm">;
 
 /**
- * Entradas do ERP por produto, Loja e dia desde a data mais antiga dos Pedidos: as NFs (`Compra`, não eliminada, por
- * `DataNota`) e as transferências recebidas de outra Loja (movimentação `+` do grupo 21, "TRANSFERENCIAS"). Sem vínculo
- * com `Compra_Pedido`: a conferência é só por produto, Loja e data.
+ * Entradas do ERP por produto, Filial e dia desde a data mais antiga dos Pedidos: as NFs (`Compra`, não eliminada, por
+ * `DataNota`) e as transferências recebidas de outra Filial (movimentação `+` do grupo 21, "TRANSFERENCIAS"). Sem vínculo
+ * com `Compra_Pedido`: a conferência é só por produto, Filial e data.
  */
 const entradasSql = (produtos: number) => {
   const ids = Array.from({ length: produtos }, (_, i) => `@p${i}`).join(", ");
@@ -66,7 +66,7 @@ export async function entradasDoPedido(client: ErpQuery, pedido: Escolhido): Pro
 }
 
 /**
- * As mesmas entradas separadas por quem mandou: o código da distribuidora (NF) ou o negativo do código da Loja de
+ * As mesmas entradas separadas por quem mandou: o código da distribuidora (NF) ou o negativo do código da Filial de
  * origem (transferência); 0 quando o ERP não identifica.
  */
 const porOrigemSql = (produtos: number) => {

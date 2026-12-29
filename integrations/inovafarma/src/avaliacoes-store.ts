@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-/** Avaliação do Colaborador: descrição e valor descontado (em centavos) num Closing Period e numa Loja. */
+/** Avaliação do Colaborador: descrição e valor descontado (em centavos) num Closing Period e numa Filial. */
 export interface Avaliacao {
   id: string;
   periodoId: string;
@@ -24,7 +24,7 @@ export interface FiltroAvaliacoes {
   periodoId: string;
   codigoColaborador?: number;
   tipoAvaliacaoId?: string;
-  /** Só as Avaliações destas Lojas; ausente, todas. */
+  /** Só as Avaliações destas Filiais; ausente, todas. */
   lojas?: number[];
 }
 

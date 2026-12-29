@@ -91,7 +91,7 @@ function avisosDoVinculo(vinculo: VinculoColaborador | null, colaborador: Colabo
   const usuario = vinculo.usuarioId === null ? undefined : usuarios.get(vinculo.usuarioId);
   if (usuario && usuario.status !== "active") avisos.push({ tipo: "usuario_desativado", mensagem: "Usuário desativado" });
   for (const codigo of vinculo.lojas) {
-    if (!lojas.some((l) => l.codigo === codigo)) avisos.push({ tipo: "loja_nao_encontrada", mensagem: `Loja não encontrada (cód. ${codigo})` });
+    if (!lojas.some((l) => l.codigo === codigo)) avisos.push({ tipo: "loja_nao_encontrada", mensagem: `Filial não encontrada (cód. ${codigo})` });
   }
   return avisos;
 }
@@ -224,9 +224,9 @@ export function registerColaboradoresRoutes({ routes, permissions, auth, erpClie
     const novo = usuarioId === null ? undefined : usuarios.get(usuarioId);
     if (usuarioId !== null && usuarioId !== atual?.usuarioId && novo?.status !== "active") return c.json({ error: "Usuário não encontrado ou inativo." }, 400);
 
-    // Uma Loja já gravada pode ter saído do ERP e continua aceita; só uma nova precisa existir lá.
+    // Uma Filial já gravada pode ter saído do ERP e continua aceita; só uma nova precisa existir lá.
     const lojaValida = (codigo: number) => lojasAnteriores.includes(codigo) || lojasErp.some((l) => l.codigo === codigo);
-    if (!lojas.every(lojaValida)) return c.json({ error: "Loja não encontrada no ERP." }, 400);
+    if (!lojas.every(lojaValida)) return c.json({ error: "Filial não encontrada no ERP." }, 400);
 
     let gravado: VinculoColaborador;
     try {

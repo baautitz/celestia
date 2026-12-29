@@ -89,7 +89,7 @@ describe("Furo de Estoque", () => {
     expect(JSON.stringify(lista)).toContain("codigoProduto");
   });
 
-  it("o gestor só vê e justifica Ajustes das suas Lojas; sem Permission, 403", async () => {
+  it("o gestor só vê e justifica Ajustes das suas Filiais; sem Permission, 403", async () => {
     const { ajustes, justificar } = await boot();
     expect((await ajustes("gil")).map((a) => a.codigoMovimento)).toEqual([100]);
     expect((await justificar("gil", { codigoMovimento: 200 })).status).toBe(403);

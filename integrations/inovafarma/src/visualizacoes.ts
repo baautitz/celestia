@@ -27,14 +27,14 @@ export const SEM_VISUALIZACAO = "Seu perfil não possui nenhuma visualização d
 
 export interface VisualizacoesDoUsuario {
   disponiveis: Visualizacao[];
-  /** Lojas do Colaborador vinculado, base da Visualização Loja. */
+  /** Filiais do Colaborador vinculado, base da Visualização Filial. */
   lojas: number[];
   /** Colaborador vinculado, base da Visualização Individual. */
   codigoColaborador: number | null;
 }
 
 /**
- * Loja e Individual dependem da Permission e do vínculo do Usuário (#53): sem vínculo, ou sem Lojas
+ * Filial e Individual dependem da Permission e do vínculo do Usuário (#53): sem vínculo, ou sem Filiais
  * no vínculo, a Visualização não está disponível. Nunca cai para Geral (fail-closed). `permissoes` diz a Permission
  * de cada Visualização (padrão: as do Desempenho de Vendas).
  */

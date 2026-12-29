@@ -11,10 +11,10 @@ export interface ItemDoPdf extends ItemDeTransferencia {
   preco: number;
 }
 
-/** Quantidade total do produto no Pedido, sem divisão por Loja. */
+/** Quantidade total do produto no Pedido, sem divisão por Filial. */
 export const quantidadeTotal = (item: Pedido["itens"][number]) => item.quantidades.reduce((soma, q) => soma + q.quantidade, 0);
 
-/** O que o Pedido pede a este fornecedor: as linhas (produto, Loja) com ele; Pedido sem fornecedor nas linhas leva o total. */
+/** O que o Pedido pede a este fornecedor: as linhas (produto, Filial) com ele; Pedido sem fornecedor nas linhas leva o total. */
 function quantidadePedida(pedido: Pick<Pedido, "itens">, item: Pedido["itens"][number], codigoFornecedor: number): number {
   const porLinha = pedido.itens.some((i) => i.quantidades.some((q) => (q.codigosFornecedor ?? []).length > 0));
   return porLinha ? item.quantidades.filter((q) => (q.codigosFornecedor ?? []).includes(codigoFornecedor)).reduce((soma, q) => soma + pedidaAoFornecedor(q, codigoFornecedor), 0) : quantidadeTotal(item);
@@ -30,7 +30,7 @@ export function itensDoFornecedor(pedido: Pick<Pedido, "itens" | "escolhas">, co
   });
 }
 
-/** As Lojas que o Pedido pede a este fornecedor, com os produtos e a quantidade de cada uma (só o que tem quantidade). */
+/** As Filiais que o Pedido pede a este fornecedor, com os produtos e a quantidade de cada uma (só o que tem quantidade). */
 export function linhasPorLoja(completo: Pick<Pedido, "itens">, codigoFornecedor: number): { codigoLoja: number; produtoId: string; nome: string; codigoBarra: string | null; quantidade: number }[] {
   const pedido = semLinhasDeLoja(completo);
   const porLinha = pedido.itens.some((i) => i.quantidades.some((q) => (q.codigosFornecedor ?? []).length > 0));
@@ -42,10 +42,10 @@ export function linhasPorLoja(completo: Pick<Pedido, "itens">, codigoFornecedor:
   );
 }
 
-/** O PDF por Loja: só os produtos escolhidos neste fornecedor e com preço dele, na quantidade que cada Loja pediu. */
+/** O PDF por Filial: só os produtos escolhidos neste fornecedor e com preço dele, na quantidade que cada Filial pediu. */
 export function itensDoFornecedorPorLoja(pedido: Pick<Pedido, "itens" | "escolhas">, codigoFornecedor: number, precos: Record<string, number | null>, nomeLoja: (codigo: number) => string): { loja: string; itens: ItemDoPdf[] }[] {
   const porLoja = new Map<number, ItemDoPdf[]>();
-  // Produto dividido: a escolha já diz quanto vai para cada Loja; inteiro: o que cada Loja pediu a este fornecedor.
+  // Produto dividido: a escolha já diz quanto vai para cada Filial; inteiro: o que cada Filial pediu a este fornecedor.
   const divididas = pedido.itens.flatMap((i) => {
     const escolha = pedido.escolhas[i.produtoId];
     return Array.isArray(escolha) ? escolha.filter((p) => p.codigoFornecedor === codigoFornecedor).map((p) => ({ codigoLoja: p.codigoLoja, produtoId: i.produtoId, nome: i.nome, codigoBarra: i.codigoBarra, quantidade: p.quantidade })) : [];
@@ -59,7 +59,7 @@ export function itensDoFornecedorPorLoja(pedido: Pick<Pedido, "itens" | "escolha
   return [...porLoja.entries()].sort(([a], [b]) => a - b).map(([codigo, itens]) => ({ loja: nomeLoja(codigo), itens }));
 }
 
-/** O que se pede à Loja `lojaFornecedora`, por Loja de destino. Sem preço: é transferência, não compra. */
+/** O que se pede à Filial `lojaFornecedora`, por Filial de destino. Sem preço: é transferência, não compra. */
 export function itensDaLojaFornecedora(pedido: Pick<Pedido, "itens">, lojaFornecedora: number, nomeLoja: (codigo: number) => string): { loja: string; itens: ItemDeTransferencia[] }[] {
   const porDestino = new Map<number, ItemDeTransferencia[]>();
   for (const i of pedido.itens) {
@@ -162,12 +162,12 @@ function total(doc: Documento, y: number, colunas: Coluna[], rotulo: string, val
   linhaDaGrade(doc, y, [{ titulo: "", largura: LARGURA - ultima, direita: true }, { titulo: "", largura: ultima, direita: true }], [rotulo, valor], ALTURA_LINHA);
 }
 
-/** PDF do pedido a uma Loja: uma página por Loja de destino, só produto e quantidade. */
+/** PDF do pedido a uma Filial: uma página por Filial de destino, só produto e quantidade. */
 export function gerarPdfDeLoja({ fornecedora, data, destinos }: { fornecedora: string; data: string; destinos: { loja: string; itens: ItemDeTransferencia[] }[] }): Promise<Buffer> {
   return emitir((doc) => {
     destinos.forEach((destino, n) => {
       if (n > 0) doc.addPage();
-      const topo = () => cabecalho(doc, "Pedido de transferência", data, [["Loja fornecedora", fornecedora], ["Loja de destino", destino.loja]]);
+      const topo = () => cabecalho(doc, "Pedido de transferência", data, [["Filial fornecedora", fornecedora], ["Filial de destino", destino.loja]]);
       const novaPagina = () => {
         doc.addPage();
         return topo();
@@ -179,7 +179,7 @@ export function gerarPdfDeLoja({ fornecedora, data, destinos }: { fornecedora: s
   });
 }
 
-/** PDF do Pedido para um fornecedor: produto, quantidade, preço e total; com `lojas`, uma seção (página) por Loja e o total geral no fim. */
+/** PDF do Pedido para um fornecedor: produto, quantidade, preço e total; com `lojas`, uma seção (página) por Filial e o total geral no fim. */
 export function gerarPdf({ fornecedor, data, itens, lojas }: { fornecedor: string; data: string; itens: ItemDoPdf[]; lojas?: { loja: string; itens: ItemDoPdf[] }[] }): Promise<Buffer> {
   const valor = (lista: ItemDoPdf[]) => lista.reduce((soma, i) => soma + i.quantidade * i.preco, 0);
   return emitir((doc) => {
@@ -192,13 +192,13 @@ export function gerarPdf({ fornecedor, data, itens, lojas }: { fornecedor: strin
     };
     secoes.forEach((secao, n) => {
       if (n > 0) doc.addPage();
-      topo = () => cabecalho(doc, "Pedido de compra", data, secao.loja ? [["Fornecedor", fornecedor], ["Loja", secao.loja]] : [["Fornecedor", fornecedor]]);
+      topo = () => cabecalho(doc, "Pedido de compra", data, secao.loja ? [["Fornecedor", fornecedor], ["Filial", secao.loja]] : [["Fornecedor", fornecedor]]);
       let y = tabela(doc, topo(), COLUNAS_DE_COMPRA, secao.itens.map((i) => [i.codigoBarra ?? "-", i.nome, numero(i.quantidade), moeda(i.preco), moeda(i.quantidade * i.preco)]), novaPagina);
       if (y + 30 > FIM_DA_PAGINA) y = novaPagina();
-      total(doc, y, COLUNAS_DE_COMPRA, secao.loja ? "Total da Loja" : "Total", `R$ ${moeda(valor(secao.itens))}`);
+      total(doc, y, COLUNAS_DE_COMPRA, secao.loja ? "Total da Filial" : "Total", `R$ ${moeda(valor(secao.itens))}`);
       fim = y + 30;
     });
-    // Com uma Loja só, o total dela já é o geral.
+    // Com uma Filial só, o total dela já é o geral.
     if (lojas && lojas.length > 1) {
       if (fim + 30 > FIM_DA_PAGINA) fim = novaPagina();
       total(doc, fim, COLUNAS_DE_COMPRA, "Total geral", `R$ ${moeda(valor(lojas.flatMap((l) => l.itens)))}`);

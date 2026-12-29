@@ -7,7 +7,7 @@ const regra: DadosRegraLimite = { nome: "Genéricos", entradas: [{ tipo: "grupo"
 const valor = (regraId: string): DadosValorLimite => ({ regraId, inicio: "2026-11-01", fim: "2026-11-30", distribuicao: { tipo: "todas", valorCentavos: 1_000_000 } });
 
 describe("Limite de Compras", () => {
-  it("recusa vigência invertida, Loja repetida e identificador inválido", () => {
+  it("recusa vigência invertida, Filial repetida e identificador inválido", () => {
     expect(DadosValorLimite.safeParse({ ...valor("r"), fim: "2026-10-31" }).success).toBe(false);
     const loja = { codigoLoja: 1, valorCentavos: 100 };
     expect(DadosValorLimite.safeParse({ ...valor("r"), distribuicao: { tipo: "porLoja", lojas: [loja, loja] } }).success).toBe(false);

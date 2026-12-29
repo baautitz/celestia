@@ -26,7 +26,7 @@ const AtributosMotivo = ValoresMotivo.extend({ anterior: ValoresMotivo.nullable(
 export type AtributosMotivo = z.infer<typeof AtributosMotivo>;
 
 const texto = (v: z.infer<typeof Valores>) => `"${v.motivo}"${v.observacao ? ` ("${v.observacao}")` : ""}`;
-const ajuste = (a: AtributosJustificativa) => `o Ajuste de Estoque ${a.codigoMovimento} (Loja ${a.codigoLoja}) no período "${a.periodo}"`;
+const ajuste = (a: AtributosJustificativa) => `o Ajuste de Estoque ${a.codigoMovimento} (Filial ${a.codigoLoja}) no período "${a.periodo}"`;
 const motivo = (m: z.infer<typeof ValoresMotivo>) => `"${m.nome}"${m.ativo ? "" : " (inativo)"}`;
 
 export function declareFuroEstoqueAudit(audit: AuditService): void {

@@ -18,7 +18,7 @@ export interface Distribuidora {
   nome: string;
 }
 
-/** De onde vem uma linha (produto, Loja): as distribuidoras a cotar e quanto cada outra Loja manda. */
+/** De onde vem uma linha (produto, Filial): as distribuidoras a cotar e quanto cada outra Filial manda. */
 export interface Fornecimento {
   codigos: number[];
   lojas: { codigoLoja: number; quantidade: number }[];
@@ -37,15 +37,15 @@ interface Props {
   codigoLoja: number;
   /** O que a linha pede. */
   quantidade: number;
-  /** O que a linha já tem; sem isso (nunca escolhido), a lista começa com as distribuidoras que já deram entrada no produto nesta Loja. */
+  /** O que a linha já tem; sem isso (nunca escolhido), a lista começa com as distribuidoras que já deram entrada no produto nesta Filial. */
   inicial: Fornecimento | undefined;
   lista: Distribuidora[];
-  /** As Lojas; a da própria linha não pode fornecer para si. */
+  /** As Filiais; a da própria linha não pode fornecer para si. */
   lojas: LojaOpcao[];
 }
 
 type Tipo = "distribuidora" | "loja";
-const TIPOS: Record<Tipo, string> = { distribuidora: "Distribuidora", loja: "Loja" };
+const TIPOS: Record<Tipo, string> = { distribuidora: "Distribuidora", loja: "Filial" };
 
 interface Escolhido {
   tipo: Tipo;
@@ -55,8 +55,8 @@ interface Escolhido {
 }
 
 /**
- * Janela dos fornecedores de um produto numa Loja: o tipo e a busca em cima e a tabela dos escolhidos embaixo, como na
- * Lista de Produtos. A linha pode levar várias Lojas, cada uma com a sua quantidade, e várias distribuidoras; a
+ * Janela dos fornecedores de um produto numa Filial: o tipo e a busca em cima e a tabela dos escolhidos embaixo, como na
+ * Lista de Produtos. A linha pode levar várias Filiais, cada uma com a sua quantidade, e várias distribuidoras; a
  * quantidade da distribuidora é opcional e, vazia, ela cota o restante. Concluir devolve o fornecimento; Cancelar descarta.
  */
 export function DistribuidorasLinhaWindow({ produtoId, codigoLoja, quantidade, inicial, lista, lojas }: Props) {
@@ -65,7 +65,7 @@ export function DistribuidorasLinhaWindow({ produtoId, codigoLoja, quantidade, i
   const [codigos, setCodigos] = useState<number[]>(inicial?.codigos ?? []);
   const [deLojas, setDeLojas] = useState<Fornecimento["lojas"]>(inicial?.lojas ?? []);
   const [tipo, setTipo] = useState<Tipo>("distribuidora");
-  // Estoque do produto em cada Loja, para comparar quanto cada uma pode mandar; null enquanto não carrega.
+  // Estoque do produto em cada Filial, para comparar quanto cada uma pode mandar; null enquanto não carrega.
   const [estoques, setEstoques] = useState<{ codigoLoja: number; estoque: number }[] | null>(null);
   useEffect(() => {
     let atual = true;
@@ -95,13 +95,13 @@ export function DistribuidorasLinhaWindow({ produtoId, codigoLoja, quantidade, i
 
   const daLoja = useMemo<Distribuidora[]>(() => lojas.filter((l) => l.codigo !== codigoLoja), [lojas, codigoLoja]);
   const escolhidos: Escolhido[] = [
-    ...deLojas.map((l) => ({ tipo: "loja" as const, codigo: l.codigoLoja, nome: daLoja.find((x) => x.codigo === l.codigoLoja)?.nome ?? `Loja ${l.codigoLoja}`, quantidade: l.quantidade })),
+    ...deLojas.map((l) => ({ tipo: "loja" as const, codigo: l.codigoLoja, nome: daLoja.find((x) => x.codigo === l.codigoLoja)?.nome ?? `Filial ${l.codigoLoja}`, quantidade: l.quantidade })),
     ...codigos.map((c) => ({ tipo: "distribuidora" as const, codigo: c, nome: lista.find((d) => d.codigo === c)?.nome ?? `Distribuidora ${c}` })),
   ];
   const livres = tipo === "loja" ? daLoja.filter((l) => !deLojas.some((x) => x.codigoLoja === l.codigo)) : lista.filter((d) => !codigos.includes(d.codigo));
-  const alvo = tipo === "loja" ? "Loja" : "distribuidora";
+  const alvo = tipo === "loja" ? "Filial" : "distribuidora";
   const dasLojas = deLojas.reduce((t, l) => t + l.quantidade, 0);
-  // O Pedir acompanha as Lojas: nunca fica abaixo da soma delas. `digitando` segura o texto enquanto o campo é editado.
+  // O Pedir acompanha as Filiais: nunca fica abaixo da soma delas. `digitando` segura o texto enquanto o campo é editado.
   const [pedir, setPedir] = useState(quantidade);
   const [digitando, setDigitando] = useState<string | null>(null);
   const quantidades = codigos.flatMap((c) => ((definidas[c] ?? 0) > 0 ? [{ codigoFornecedor: c, quantidade: definidas[c] as number }] : []));
@@ -181,7 +181,7 @@ export function DistribuidorasLinhaWindow({ produtoId, codigoLoja, quantidade, i
     <>
       <Stack gap="section">
         <Stack gap="field">
-          <Label htmlFor="fornecedor-pedir">Pedir nesta Loja</Label>
+          <Label htmlFor="fornecedor-pedir">Pedir nesta Filial</Label>
           <Input
             id="fornecedor-pedir"
             type="number"
@@ -205,7 +205,7 @@ export function DistribuidorasLinhaWindow({ produtoId, codigoLoja, quantidade, i
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="distribuidora">Distribuidora</SelectItem>
-                <SelectItem value="loja">Loja</SelectItem>
+                <SelectItem value="loja">Filial</SelectItem>
               </SelectContent>
             </Select>
           </Stack>
@@ -236,7 +236,7 @@ export function DistribuidorasLinhaWindow({ produtoId, codigoLoja, quantidade, i
         </Grid>
         <DataTable columns={colunas} rows={escolhidos} getRowId={(e) => `${e.tipo}:${e.codigo}`} emptyMessage="Nenhum fornecedor escolhido." />
         <Stack gap="field">
-          <Text tone="muted">{`Total: ${total} · De outras Lojas: ${dasLojas} · A cotar: ${paraCotar}`}</Text>
+          <Text tone="muted">{`Total: ${total} · De outras Filiais: ${dasLojas} · A cotar: ${paraCotar}`}</Text>
           {aviso ? <Text tone="warning">{aviso}</Text> : null}
         </Stack>
       </Stack>

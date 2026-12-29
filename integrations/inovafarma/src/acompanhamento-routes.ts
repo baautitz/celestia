@@ -56,21 +56,21 @@ export interface AcompanhamentoRoutesDeps {
   users: UsersService;
 }
 
-/** Visualizações do Acompanhamento: o Geral e o por Loja (não há Individual: ele é a aba Minhas Metas). */
+/** Visualizações do Acompanhamento: o Geral e o por Filial (não há Individual: ele é a aba Minhas Metas). */
 const VISUALIZACOES_METAS = ["geral", "loja"] as const;
 const ConsultaAcompanhamento = z.object({
   visualizacao: z.enum(VISUALIZACOES_METAS, { error: "Parâmetro 'visualizacao' deve ser geral ou loja." }).optional(),
   codigoEmpresa: CodigoEmTexto.optional(),
 });
 
-const LOJA_FORA = "A Loja informada não está entre as Lojas do seu Colaborador.";
+const LOJA_FORA = "A Filial informada não está entre as Filiais do seu Colaborador.";
 const FECHAMENTO_SEM_APURACAO = "Não foi possível apurar as Metas do Período no ERP InovaFarma: o Período não pode ser fechado agora. Tente novamente em instantes.";
 /** A Apuração ao fechar consulta o ERP inteiro do Período: mais que os 2 s padrão de um handler. */
 const TEMPO_APURACAO_MS = 120_000;
 
 /**
- * Visualizações do Acompanhamento que o Usuário tem: Geral pela Permission; Loja pela Permission e pelas
- * Lojas confirmadas no Vínculo dele (sem Loja, não há Visualização Loja).
+ * Visualizações do Acompanhamento que o Usuário tem: Geral pela Permission; Filial pela Permission e pelas
+ * Filiais confirmadas no Vínculo dele (sem Filial, não há Visualização Filial).
  */
 export async function visualizacoesDasMetas(
   user: { sub?: string; permissions?: string[] } | undefined,
@@ -127,7 +127,7 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
   const manageRef = INOVAFARMA_PERMISSIONS.ref("metas:manage");
 
   /**
-   * O que o ERP e o Plugin têm de cada Colaborador no Período, somado em todas as Lojas, e o vendido da Lista de cada
+   * O que o ERP e o Plugin têm de cada Colaborador no Período, somado em todas as Filiais, e o vendido da Lista de cada
    * Tipo de Meta de Lista (por Tipo, por Colaborador). Lança se o ERP falhar.
    */
   async function dadosDoPeriodo(
@@ -172,7 +172,7 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
       listas.set(tipo.id, porColaborador);
     }
     if (indicadores.has("pre-vencidos")) {
-      // O vendido de Pré-vencido é o que as Baixas do Período creditam ao Colaborador, em todas as Lojas.
+      // O vendido de Pré-vencido é o que as Baixas do Período creditam ao Colaborador, em todas as Filiais.
       for (const b of await baixasDoPeriodo(baixasDeps, periodo)) {
         const d = de(b.venda.codigoColaborador);
         d.indicadores["pre-vencidos"] = (d.indicadores["pre-vencidos"] ?? 0) + b.quantidade;
@@ -194,7 +194,7 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
   }
 
   /**
-   * Comissão e Incentivo de vendas de cada Colaborador no Período, no ERP de agora, somados em todas as Lojas. Sem ERP
+   * Comissão e Incentivo de vendas de cada Colaborador no Período, no ERP de agora, somados em todas as Filiais. Sem ERP
    * configurado, nenhum; lança se o ERP falhar.
    */
   async function comissoesDoPeriodo(periodo: PeriodoResumo): Promise<ComissoesPorColaborador> {
@@ -401,7 +401,7 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
     const visualizacao = consulta.data.visualizacao ?? (acesso.geral ? "geral" : "loja");
     if (visualizacao === "geral" && !acesso.geral) return c.json({ error: geralRef.deniedMessage }, 403);
     const loja = consulta.data.codigoEmpresa ?? null;
-    // Geral sem Loja: todos. Loja sem Loja escolhida: as Lojas do Vínculo do Usuário.
+    // Geral sem Filial: todos. Filial sem Filial escolhida: as Filiais do Vínculo do Usuário.
     let lojasDoVinculo: number[] | null = null;
     if (visualizacao === "loja") {
       if (!acesso.lojas) return c.json({ error: lojaRef.deniedMessage }, 403);
@@ -419,7 +419,7 @@ export function registerAcompanhamentoRoutes(deps: AcompanhamentoRoutesDeps): vo
     } catch (err: unknown) {
       return c.json(erroDoErp(err), 503);
     }
-    // A Loja só escolhe quem aparece: as confirmadas no Vínculo de cada Colaborador.
+    // A Filial só escolhe quem aparece: as confirmadas no Vínculo de cada Colaborador.
     const lojas = new Map((await vinculos.list()).filter((v) => !vinculoDesfeito(v)).map((v) => [v.codigoColaborador, v.lojas]));
     // O mesmo Participante na mesma Meta (Tipo de Meta) do Período anterior, para comparar na Tabela.
     const anterior = await apuracaoAnterior(periodo, ator(c));

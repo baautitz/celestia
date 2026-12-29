@@ -25,7 +25,7 @@ export interface BaixasDoColaborador {
   codigoColaborador: number;
   nomeColaborador: string;
   quantidade: number;
-  /** Cada venda com a Loja onde foi feita: a Correção só vale nas Lojas do Vínculo. */
+  /** Cada venda com a Filial onde foi feita: a Correção só vale nas Filiais do Vínculo. */
   vendas: (BaixaPublica & { codigoLoja: number })[];
 }
 
@@ -61,7 +61,7 @@ export function porColaborador(baixas: readonly BaixaDoPeriodo[]): BaixasDoColab
   return [...grupos.values()].sort((a, b) => a.nomeColaborador.localeCompare(b.nomeColaborador, "pt-BR") || a.codigoColaborador - b.codigoColaborador);
 }
 
-/** Aba Baixas: as Baixas de Pré-vencido de um Closing Period por Visualização e as Correções de Baixa nas Lojas do Vínculo. */
+/** Aba Baixas: as Baixas de Pré-vencido de um Closing Period por Visualização e as Correções de Baixa nas Filiais do Vínculo. */
 export function registerBaixasPreVencidosRoutes({ routes, permissions, auth, vinculos, periods, audit, ...deps }: BaixasPreVencidosRoutesDeps): void {
   const { correcoes } = deps;
   const gerir = INOVAFARMA_PERMISSIONS.ref("pre-vencidos-baixas:manage");
@@ -69,8 +69,8 @@ export function registerBaixasPreVencidosRoutes({ routes, permissions, auth, vin
 
   /**
    * Baixas do Período na Visualização pedida (a mais ampla, sem ela), com as regras do Desempenho de Vendas: Geral, todas
-   * as Lojas; Loja, as Lojas do Vínculo; Individual, as vendas do Colaborador vinculado em qualquer Loja. `codigoLoja`
-   * opcional filtra uma Loja (não em Individual).
+   * as Filiais; Filial, as Filiais do Vínculo; Individual, as vendas do Colaborador vinculado em qualquer Filial. `codigoLoja`
+   * opcional filtra uma Filial (não em Individual).
    */
   routes.get("/pre-vencidos/baixas", auth, async (c: AuthContext) => {
     const { disponiveis, lojas: lojasVinculo, codigoColaborador } = await visualizacoesDasBaixas(c, permissions, vinculos);
@@ -93,7 +93,7 @@ export function registerBaixasPreVencidosRoutes({ routes, permissions, auth, vin
     }
   });
 
-  /** A Baixa da venda (venda + produto) na Loja e no Período aberto; senão, a resposta de recusa. */
+  /** A Baixa da venda (venda + produto) na Filial e no Período aberto; senão, a resposta de recusa. */
   const linhaNoPeriodoAberto = async (c: AuthContext, codigoLoja: number, periodoId: string, vendaId: number, produtoId: string) => {
     const periodo = (await periods.list()).find((p) => p.id === periodoId);
     if (!periodo) return { recusa: c.json({ error: PERIODO_NAO_ENCONTRADO }, 404) } as const;
@@ -102,7 +102,7 @@ export function registerBaixasPreVencidosRoutes({ routes, permissions, auth, vin
     let teto: number;
     try {
       linha = (await baixasDoPeriodo(deps, periodo, [codigoLoja])).find((b) => b.venda.vendaId === vendaId && b.venda.produtoId === produtoId);
-      if (!linha) return { recusa: c.json({ error: "Venda não encontrada nas Baixas da Loja no Período." }, 404) } as const;
+      if (!linha) return { recusa: c.json({ error: "Venda não encontrada nas Baixas da Filial no Período." }, 404) } as const;
       teto = linha.correcao ? await tetoDaCorrecao(deps, periodo, codigoLoja, linha.venda) : linha.quantidade;
     } catch (err: unknown) {
       return { recusa: c.json(erroDoErp(err), 503) } as const;
@@ -156,7 +156,7 @@ export function registerBaixasPreVencidosRoutes({ routes, permissions, auth, vin
     return c.json(criada, 201);
   });
 
-  /** Correção de uma Loja do Vínculo, com a Baixa dela no Período aberto; senão a resposta de recusa. */
+  /** Correção de uma Filial do Vínculo, com a Baixa dela no Período aberto; senão a resposta de recusa. */
   const correcaoDaLoja = async (c: AuthContext) => {
     if (!permissions.has(c.get("user")?.permissions, gerir.key)) return { recusa: c.json({ error: gerir.deniedMessage }, 403) } as const;
     const correcao = await correcoes.get(c.req.param("id") ?? "");

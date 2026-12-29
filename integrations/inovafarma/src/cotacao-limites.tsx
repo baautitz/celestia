@@ -51,7 +51,7 @@ export function AvisoDeLimites({ estouros, falhou, lojas }: { estouros: Estouro[
         embedded
         columns={[
           { key: "regra", label: "Regra", value: (e) => e.regra, mobileRole: "primary", cellClassName: "w-full" },
-          { key: "loja", label: "Loja", value: (e) => (e.codigoLoja === null ? "Todas as Lojas" : nomeDaLoja(lojas, e.codigoLoja)) },
+          { key: "loja", label: "Filial", value: (e) => (e.codigoLoja === null ? "Todas as Filiais" : nomeDaLoja(lojas, e.codigoLoja)) },
           emReais("saldo", "Saldo", (e) => e.saldoCentavos),
           emReais("pedido", "Este Pedido", (e) => e.pedidoCentavos),
           emReais("excede", "Passa em", (e) => e.excedeCentavos),

@@ -6,7 +6,7 @@ export interface ItemPedido {
   produtoId: string;
   nome: string;
   codigoBarra: string | null;
-  quantidades: { codigoLoja: number; quantidade: number; /** Distribuidoras escolhidas na grade de Lojas (a Cotação abre com elas marcadas). */ codigosFornecedor?: number[]; quantidadesDistribuidoras?: { codigoFornecedor: number; quantidade: number }[]; /** Quanto outras Lojas fornecem, por transferência. */ lojasFornecedoras?: { codigoLoja: number; quantidade: number }[] }[];
+  quantidades: { codigoLoja: number; quantidade: number; /** Distribuidoras escolhidas na grade de Filiais (a Cotação abre com elas marcadas). */ codigosFornecedor?: number[]; quantidadesDistribuidoras?: { codigoFornecedor: number; quantidade: number }[]; /** Quanto outras Filiais fornecem, por transferência. */ lojasFornecedoras?: { codigoLoja: number; quantidade: number }[] }[];
 }
 
 export interface Pedido {

@@ -11,7 +11,7 @@ import { fornecedoresDa, paraCotar } from "./pedidos.js";
 
 /** O consumo de um saldo do Valor do Limite, em centavos. */
 export interface SaldoLimite {
-  /** null: o saldo único de todas as Lojas. */
+  /** null: o saldo único de todas as Filiais. */
   codigoLoja: number | null;
   valorCentavos: number;
   /** NF mais transferência recebida, menos a transferência enviada. */
@@ -78,7 +78,7 @@ async function entradasPorLoja(client: ErpQuery, regra: RegraLimite, valor: Valo
 const GRUPO_TRANSFERENCIA = 21;
 
 /**
- * Transferências entre Lojas da lista na vigência, pelo custo: a recebida (`+`) soma, a enviada (`-`) desconta, e a
+ * Transferências entre Filiais da lista na vigência, pelo custo: a recebida (`+`) soma, a enviada (`-`) desconta, e a
  * mesma mercadoria não conta duas vezes. Não têm distribuidora: todas contam.
  */
 async function transferenciasPorLoja(client: ErpQuery, regra: RegraLimite, valor: ValorLimite): Promise<PorLoja> {
@@ -143,13 +143,13 @@ async function comprometidoPorLoja({ client, pedidos, cotacoes }: DepsDoConsumo,
       if (escolha === undefined || !dentro.has(item.produtoId)) continue;
       const precoDe = (codigo: number) => (regra.fornecedores.length && !regra.fornecedores.includes(codigo) ? 0 : (cotados.find((c) => c.codigoFornecedor === codigo)?.precos?.[item.produtoId] ?? 0));
       for (const q of item.quantidades) {
-        // A parte das outras Lojas não é compra: do que falta, só conta até o que foi para as distribuidoras.
+        // A parte das outras Filiais não é compra: do que falta, só conta até o que foi para as distribuidoras.
         const falta = Math.min(paraCotar(q), q.quantidade - (recebidas.get(chaveDaLinha(item.produtoId, q.codigoLoja)) ?? 0));
         if (falta <= 0) continue;
         let preco: number;
         if (typeof escolha === "number") preco = precoDe(escolha);
         else {
-          // Produto dividido: preço médio do que cada distribuidora manda para a Loja.
+          // Produto dividido: preço médio do que cada distribuidora manda para a Filial.
           const parcelas = escolha.filter((p) => p.codigoLoja === q.codigoLoja);
           const unidades = parcelas.reduce((t, p) => t + p.quantidade, 0);
           preco = unidades ? parcelas.reduce((t, p) => t + p.quantidade * precoDe(p.codigoFornecedor), 0) / unidades : 0;
@@ -162,7 +162,7 @@ async function comprometidoPorLoja({ client, pedidos, cotacoes }: DepsDoConsumo,
 }
 
 /**
- * Os saldos do Valor do Limite: um só (todas as Lojas somadas) ou um por Loja. O comprometido só pesa na vigência em
+ * Os saldos do Valor do Limite: um só (todas as Filiais somadas) ou um por Filial. O comprometido só pesa na vigência em
  * curso: um Pedido ainda não recebido não pertence a um mês encerrado nem a um que não começou.
  */
 export async function consumoDoLimite(deps: DepsDoConsumo, regra: RegraLimite, valor: ValorLimite): Promise<SaldoLimite[]> {

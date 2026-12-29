@@ -18,19 +18,19 @@ export const vinculosColaborador = inovafarmaSchema.table("vinculos_colaborador"
   codigoColaborador: integer("codigo_colaborador").primaryKey(),
   /** Referência lógica a `iam.users`, sem FK entre Modules. Um Usuário fica em no máximo um vínculo. */
   usuarioId: text("usuario_id").unique("vinculos_colaborador_usuario_id_unique"),
-  /** Códigos das Lojas no ERP, sem FK: uma Loja que some do ERP continua no vínculo. */
+  /** Códigos das Filiais no ERP, sem FK: uma Filial que some do ERP continua no vínculo. */
   lojas: integer("lojas").array().notNull().default(sql`'{}'::integer[]`),
   version: integer("version").notNull().default(1),
   atualizadoPor: text("atualizado_por").notNull(),
   atualizadoEm: timestamp("atualizado_em").notNull().defaultNow(),
 });
 
-/** Itens de Pré-vencido do Estoque de cada Loja: contínuo, sem Closing Period. */
+/** Itens de Pré-vencido do Estoque de cada Filial: contínuo, sem Closing Period. */
 export const preVencidosItens = inovafarmaSchema.table(
   "pre_vencidos_itens",
   {
     id: text("id").primaryKey(),
-    /** Código da Loja no ERP, sem FK. */
+    /** Código da Filial no ERP, sem FK. */
     codigoLoja: integer("codigo_loja").notNull(),
     /** Identificador opaco do produto (`Produto.rowguid`): é o que a API expõe. */
     produtoId: text("produto_id").notNull(),
@@ -73,7 +73,7 @@ export const avaliacoes = inovafarmaSchema.table(
     periodoId: text("periodo_id").notNull(),
     codigoColaborador: integer("codigo_colaborador").notNull(),
     nomeColaborador: text("nome_colaborador").notNull(),
-    /** Loja do lançamento: a Avaliação não muda de Loja quando o Colaborador muda. */
+    /** Filial do lançamento: a Avaliação não muda de Filial quando o Colaborador muda. */
     codigoLoja: integer("codigo_loja").notNull(),
     tipoAvaliacaoId: text("tipo_avaliacao_id")
       .notNull()
@@ -268,7 +268,7 @@ export const apuracoesMetas = inovafarmaSchema.table("apuracoes_metas", {
   apuradoEm: timestamp("apurado_em").notNull(),
 });
 
-/** Baixas de Pré-vencido de cada Loja gravadas no fechamento do Closing Period; a reabertura as apaga. */
+/** Baixas de Pré-vencido de cada Filial gravadas no fechamento do Closing Period; a reabertura as apaga. */
 export const preVencidosBaixasCongeladas = inovafarmaSchema.table(
   "pre_vencidos_baixas_congeladas",
   {
@@ -310,7 +310,7 @@ export const preVencidosCorrecoesBaixa = inovafarmaSchema.table(
   (t) => [uniqueIndex("pre_vencidos_correcoes_baixa_linha_idx").on(t.codigoLoja, t.vendaId, t.produtoId)],
 );
 
-/** Pedidos de compra: uma entidade com estados; os itens (produto, nome e quantidade por Loja) ficam no próprio Pedido. */
+/** Pedidos de compra: uma entidade com estados; os itens (produto, nome e quantidade por Filial) ficam no próprio Pedido. */
 export const pedidos = inovafarmaSchema.table(
   "pedidos",
   {
@@ -350,13 +350,13 @@ export const pedidosCotacoes = inovafarmaSchema.table(
   (t) => [primaryKey({ columns: [t.pedidoId, t.codigoFornecedor] })],
 );
 
-/** Estoque Mínimo e máximo por produto e Loja (valores do Celestia, nunca do ERP). */
+/** Estoque Mínimo e máximo por produto e Filial (valores do Celestia, nunca do ERP). */
 export const pedidosMinimos = inovafarmaSchema.table(
   "pedidos_minimos",
   {
     /** Identificador opaco do produto (`Produto.rowguid`), sem FK. */
     produtoId: text("produto_id").notNull(),
-    /** Código da Loja no ERP, sem FK. */
+    /** Código da Filial no ERP, sem FK. */
     codigoLoja: integer("codigo_loja").notNull(),
     minimo: doublePrecision("minimo").notNull(),
     maximo: doublePrecision("maximo"),
@@ -404,7 +404,7 @@ export const limitesRegras = inovafarmaSchema.table(
   (t) => [uniqueIndex("limites_regras_nome_unique").on(sql`lower(${t.nome})`)],
 );
 
-/** Valores do Limite: quanto se pode comprar de uma Regra em uma vigência, no total ou por Loja. */
+/** Valores do Limite: quanto se pode comprar de uma Regra em uma vigência, no total ou por Filial. */
 export const limitesValores = inovafarmaSchema.table(
   "limites_valores",
   {
@@ -420,14 +420,14 @@ export const limitesValores = inovafarmaSchema.table(
   (t) => [foreignKey({ name: "limites_valores_regra_fk", columns: [t.regraId], foreignColumns: [limitesRegras.id] }), index("limites_valores_regra_idx").on(t.regraId)],
 );
 
-/** Falteiro de Pedidos: produtos em falta registrados por Loja ou para todas as Lojas (`codigoLoja = null`). */
+/** Falteiro de Pedidos: produtos em falta registrados por Filial ou para todas as Filiais (`codigoLoja = null`). */
 export const pedidosFalteiro = inovafarmaSchema.table(
   "pedidos_falteiro",
   {
     id: text("id").primaryKey(),
     /** Identificador opaco do produto (`Produto.rowguid`), sem FK. */
     produtoId: text("produto_id").notNull(),
-    /** Código da Loja no ERP, sem FK; null quando a falta vale para todas as Lojas. */
+    /** Código da Filial no ERP, sem FK; null quando a falta vale para todas as Filiais. */
     codigoLoja: integer("codigo_loja"),
     quantidade: integer("quantidade"),
     observacao: text("observacao"),

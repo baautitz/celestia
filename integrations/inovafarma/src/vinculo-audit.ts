@@ -29,8 +29,8 @@ function resumo({ codigoColaborador, nomeColaborador, anterior, novo }: Atributo
   if (semVinculo(anterior) || semVinculo(novo)) {
     const valores = semVinculo(novo) ? anterior : novo;
     const [aoUsuario, asLojas, inicio] = semVinculo(novo)
-      ? ["o Usuário", "as Lojas", `Desfez o vínculo do ${colaborador} com`]
-      : ["ao Usuário", "às Lojas", `Vinculou o ${colaborador}`];
+      ? ["o Usuário", "as Filiais", `Desfez o vínculo do ${colaborador} com`]
+      : ["ao Usuário", "às Filiais", `Vinculou o ${colaborador}`];
     const partes = [valores.usuario && `${aoUsuario} ${nomeUsuario(valores)}`, valores.lojas.length > 0 && `${asLojas} ${nomesLojas(valores)}`].filter(Boolean);
     return `${inicio} ${partes.join(" e ")}.`;
   }
@@ -39,9 +39,9 @@ function resumo({ codigoColaborador, nomeColaborador, anterior, novo }: Atributo
   const mudouLojas = !mesmasLojas(anterior.lojas.map((l) => l.codigo), novo.lojas.map((l) => l.codigo));
   const deUsuario = `de ${nomeUsuario(anterior)} para ${nomeUsuario(novo)}`;
   const deLojas = `de ${nomesLojas(anterior)} para ${nomesLojas(novo)}`;
-  if (mudouUsuario && mudouLojas) return `Alterou o Usuário do ${colaborador} ${deUsuario} e as Lojas ${deLojas}.`;
+  if (mudouUsuario && mudouLojas) return `Alterou o Usuário do ${colaborador} ${deUsuario} e as Filiais ${deLojas}.`;
   if (mudouUsuario) return `Alterou o Usuário do ${colaborador} ${deUsuario}.`;
-  return `Alterou as Lojas do ${colaborador} ${deLojas}.`;
+  return `Alterou as Filiais do ${colaborador} ${deLojas}.`;
 }
 
 /** Forma do serviço `log` do Module `audit`; o Plugin não importa `@platform/server` (ADR 0002). */

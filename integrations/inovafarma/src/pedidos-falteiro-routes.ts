@@ -26,11 +26,11 @@ export interface PedidosFalteiroRoutesDeps {
 export interface FaltaComErp extends Falta {
   nomeProduto: string;
   codigoBarra: string | null;
-  /** Estoque atual na Loja da falta, ou total na rede quando `codigoLoja === null`. */
+  /** Estoque atual na Filial da falta, ou total na rede quando `codigoLoja === null`. */
   estoque: number;
-  /** Estoques por Loja quando `codigoLoja === null` (ou da Loja). */
+  /** Estoques por Filial quando `codigoLoja === null` (ou da Filial). */
   estoquesPorLoja: { codigoLoja: number; estoque: number }[];
-  /** Houve entrada de NF (`Compra`) após `criadoEm` na Loja da falta (ou em qualquer Loja quando `codigoLoja === null`). */
+  /** Houve entrada de NF (`Compra`) após `criadoEm` na Filial da falta (ou em qualquer Filial quando `codigoLoja === null`). */
   entradaAposCriacao: boolean;
   /** Sugestão visual para remoção manual: `estoque > 0 && entradaAposCriacao`. */
   sugerirRemocao: boolean;
@@ -38,8 +38,8 @@ export interface FaltaComErp extends Falta {
 
 const BASE = "/pedidos/falteiro";
 const NAO_ENCONTRADA = "Registro de falta não encontrado.";
-const FALTA_DUPLICADA = "Este produto já está registrado no Falteiro para esta Loja.";
-const FORA_DO_ESCOPO = "Acesso negado: você só pode registrar, editar ou remover faltas das Lojas vinculadas ao seu Colaborador.";
+const FALTA_DUPLICADA = "Este produto já está registrado no Falteiro para esta Filial.";
+const FORA_DO_ESCOPO = "Acesso negado: você só pode registrar, editar ou remover faltas das Filiais vinculadas ao seu Colaborador.";
 const DESATUALIZADO = versaoDesatualizada("O registro do Falteiro foi alterado por outra pessoa. A lista foi recarregada.");
 
 const EdicaoComVersion = EdicaoFalteiro.extend({ version: Version });

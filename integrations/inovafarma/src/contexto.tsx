@@ -8,7 +8,7 @@ import { apiFetch } from "@platform/ui/lib/api";
 import { useLatestFetch } from "./use-latest-fetch";
 
 /**
- * Carrega o contexto de uma tela (o que a Permission libera, Períodos, Lojas).
+ * Carrega o contexto de uma tela (o que a Permission libera, Períodos, Filiais).
  * `falha` é a mensagem do erro enquanto não há contexto algum; uma recarga que falha com a tela já aberta só avisa por toast.
  */
 export function useContexto<T>(url: string, mensagemDeErro: string) {
