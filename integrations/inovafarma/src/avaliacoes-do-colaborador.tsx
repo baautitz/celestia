@@ -5,6 +5,7 @@ import { DataTable, type DataTableColumn } from "@platform/ui/data-table/data-ta
 import { useUi } from "@platform/ui/imperative/provider";
 import { WindowActions, WindowCancelButton } from "@platform/ui/imperative/use-window";
 import { apiFetch } from "@platform/ui/lib/api";
+import type { LojaOpcao } from "./avaliacao-window";
 import { API } from "./inovafarma-api";
 
 /** Quem pode ler as Avaliações: quem gerencia (as das Filiais dele) ou o próprio Colaborador (as dele). */
@@ -24,14 +25,20 @@ interface AvaliacaoLida {
 function AvaliacoesDoColaboradorWindow({ periodoId, codigoColaborador, tipoAvaliacaoId, acesso }: { periodoId: string; codigoColaborador: number; tipoAvaliacaoId?: string; acesso: AcessoAvaliacoes }) {
   const { feedback } = useUi();
   const [linhas, setLinhas] = useState<AvaliacaoLida[] | null>(null);
+  const [lojas, setLojas] = useState<LojaOpcao[]>([]);
   useEffect(() => {
     const doTipo = tipoAvaliacaoId ? `&tipoAvaliacaoId=${encodeURIComponent(tipoAvaliacaoId)}` : "";
     const url =
       acesso === "minhas"
         ? `${API}/avaliacoes/minhas?periodoId=${encodeURIComponent(periodoId)}${doTipo}`
         : `${API}/avaliacoes?periodoId=${encodeURIComponent(periodoId)}&codigoColaborador=${codigoColaborador}${doTipo}`;
-    apiFetch<AvaliacaoLida[]>(url)
-      .then(setLinhas)
+    // Sem os nomes das Filiais a lista continua útil: mostra o código.
+    const nomes = apiFetch<{ lojas: LojaOpcao[] }>(`${API}/avaliacoes/contexto`).then((c) => c.lojas, () => []);
+    Promise.all([apiFetch<AvaliacaoLida[]>(url), nomes])
+      .then(([avaliacoes, lojasDoErp]) => {
+        setLojas(lojasDoErp);
+        setLinhas(avaliacoes);
+      })
       .catch((err: unknown) => {
         setLinhas([]);
         feedback.notifyError(err instanceof Error ? err : new Error("Erro ao carregar as Avaliações."));
@@ -40,7 +47,7 @@ function AvaliacoesDoColaboradorWindow({ periodoId, codigoColaborador, tipoAvali
 
   const colunas: DataTableColumn<AvaliacaoLida>[] = [
     { key: "data", label: "Data", value: (a) => a.criadoEm, format: "date", sortable: true },
-    { key: "loja", label: "Filial", value: (a) => `Filial ${a.codigoLoja}` },
+    { key: "loja", label: "Filial", value: (a) => lojas.find((l) => l.codigo === a.codigoLoja)?.nome || `Filial ${a.codigoLoja}`, cellClassName: "whitespace-normal" },
     { key: "tipo", label: "Tipo", value: (a) => a.tipo, cellClassName: "whitespace-normal" },
     { key: "descricao", label: "Descrição", value: (a) => a.descricao, cellClassName: "min-w-64 whitespace-normal", mobileRole: "primary" },
     { key: "valor", label: "Valor", value: (a) => a.valor, format: "currency", sortable: true },
