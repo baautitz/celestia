@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DataTable } from "./data-table";
 import { MoneyInput } from "../components/money-input";
@@ -937,6 +937,50 @@ describe("DataTable arrowNavigation", () => {
     expect(document.activeElement).toBe(premio);
     seta("ArrowLeft");
     expect(document.activeElement).toBe(meta);
+  });
+
+  it("com linhas expandidas há um cursor só: as setas entram na tabela de dentro e saem dela na ordem da tela", () => {
+    setViewport(1280);
+    const filhos = [{ id: "x", nome: "X" }, { id: "y", nome: "Y" }];
+    render(
+      <DataTable
+        columns={[{ key: "nome", label: "Pai", value: (r: Linha) => r.nome }]}
+        rows={linhas}
+        getRowId={(r) => r.id}
+        defaultExpanded
+        renderExpanded={(pai) => (
+          <DataTable
+            columns={[
+              { key: "nome", label: "Filho", value: (f: { id: string; nome: string }) => `${pai.nome} ${f.nome}` },
+              { key: "valor", label: "Valor", render: (f: { id: string; nome: string }) => <input inputMode="decimal" aria-label={`${pai.nome} ${f.nome} valor`} defaultValue="1" /> },
+            ]}
+            rows={filhos}
+            getRowId={(f) => f.id}
+          />
+        )}
+      />,
+    );
+    const ativas = () => Array.from(document.querySelectorAll("[data-active-cell]")).map((c) => c.querySelector("input")?.getAttribute("aria-label") ?? c.textContent);
+    const tecla = (key: string) => fireEvent.keyDown(defined(document.activeElement, "the focused element"), { key });
+    act(() => defined(document.querySelector<HTMLElement>("[data-arrow-root]"), "the outer table").focus());
+    expect(ativas()).toEqual(["Ana"]);
+    const caminho = ["Ana X", "Ana Y", "Bia", "Bia X", "Bia Y"];
+    for (const celula of caminho) {
+      tecla("ArrowDown");
+      expect(ativas()).toEqual([celula]);
+    }
+    for (const celula of ["Bia X", "Bia", "Ana Y", "Ana X", "Ana"]) {
+      tecla("ArrowUp");
+      expect(ativas()).toEqual([celula]);
+    }
+    // ← e → ficam na tabela em que o cursor está; do último campo, ↓ passa à próxima linha de fora.
+    tecla("ArrowDown");
+    tecla("ArrowRight");
+    expect(document.activeElement).toBe(screen.getByLabelText("Ana X valor"));
+    tecla("ArrowDown");
+    expect(document.activeElement).toBe(screen.getByLabelText("Ana Y valor"));
+    tecla("ArrowDown");
+    expect(ativas()).toEqual(["Bia"]);
   });
 
   it("Esc desfaz o texto digitado e devolve o foco ao contêiner; Enter segue para a linha de baixo", () => {

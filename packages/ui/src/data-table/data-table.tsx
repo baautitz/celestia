@@ -316,6 +316,16 @@ const INTERACTIVE_SELECTOR =
 /** Uma tabela dentro da linha expandida de outra: o cabeçalho dela não gruda, quem gruda é o da de fora. */
 const NestedTableContext = createContext(false);
 
+/** O cursor entra na tabela de uma linha expandida: pela primeira linha (vindo de cima) ou pela última (de baixo). */
+const ENTER_TABLE_EVENT = "celestia:enter-table";
+/** A tabela da linha expandida logo abaixo de `row`, se estiver aberta e tiver linhas. */
+const nestedTableBelow = (row: Element | null | undefined): HTMLElement | null => {
+  const detail = row?.nextElementSibling;
+  if (!detail || detail.hasAttribute("data-row-id")) return null;
+  const root = detail.querySelector<HTMLElement>("[data-arrow-root][data-row-cursor]");
+  return root?.querySelector("tr[data-row-id]") ? root : null;
+};
+
 /**
  * Cabeçalho grudado só com CSS. Com `scroll="page"` e a tabela cabendo na largura, o contêiner não rola
  * e o cabeçalho gruda na rolagem da página, abaixo da barra superior (`--table-sticky-top`, definida em `AppMain`).
@@ -637,7 +647,8 @@ export function DataTable<TRow>({
     const col = columns.find((c) => c.key === key);
     return col ? canReorder(col) : false;
   };
-  const nested = useContext(NestedTableContext) || embedded;
+  const inExpandedRow = useContext(NestedTableContext);
+  const nested = inExpandedRow || embedded;
   // Clicar fora da tabela tira o destaque da linha.
   // biome-ignore lint/correctness/useExhaustiveDependencies: setSelectedId só repassa ao pai.
   useEffect(() => {
@@ -1055,6 +1066,56 @@ export function DataTable<TRow>({
     const key = cellKeys[Math.max(0, Math.min(cellKeys.length - 1, to))];
     if (key !== undefined) setActiveCol(key);
   };
+  // Um cursor só na tela: a tabela de uma linha expandida mostra o dela enquanto tem o foco, e a de fora esconde a célula ativa.
+  const [focusIn, setFocusIn] = useState<"none" | "own" | "nested">("none");
+  const shownId = inExpandedRow && !controlled && focusIn === "none" ? null : selectedId;
+  const shownCol = focusIn === "nested" ? null : curCol;
+  const rowElement = (id: string | null) =>
+    id === null ? null : (Array.from(cursorRootRef.current?.querySelectorAll<HTMLElement>(`tr[data-row-id="${CSS.escape(id)}"]`) ?? []).find((tr) => tr.closest("[data-arrow-root]") === cursorRootRef.current) ?? null);
+  /** Leva o cursor (e o foco) a uma linha: ao campo da célula ativa, se houver, ou ao contêiner. */
+  const focusRow = (id: string) => {
+    setSelectedId(id);
+    const tr = rowElement(id);
+    const td = tr?.querySelector(`:scope > td[data-col="${CSS.escape(curCol ?? "")}"]`);
+    const field = td && arrowNavigation ? fieldsOf(td)[0] : undefined;
+    (field ?? cursorRootRef.current)?.focus({ preventScroll: true });
+    if (typeof tr?.scrollIntoView === "function") tr.scrollIntoView({ block: "nearest" });
+  };
+  /** ↓ numa linha aberta entra na tabela dela; ↑ passa pela tabela aberta da linha de cima. */
+  const enterNested = (fromId: string | null, delta: number): boolean => {
+    const at = visible.findIndex((r) => getRowId(r) === fromId);
+    const above = visible[at - 1];
+    const id = delta > 0 ? fromId : at > 0 && above ? getRowId(above) : null;
+    const table = renderExpanded ? nestedTableBelow(rowElement(id)) : null;
+    if (!table) return false;
+    table.dispatchEvent(new CustomEvent(ENTER_TABLE_EVENT, { detail: delta > 0 ? "first" : "last" }));
+    return true;
+  };
+  // Sem dependências: registra de novo a cada render para usar as linhas e a coluna atuais.
+  useEffect(() => {
+    const root = cursorRootRef.current;
+    if (!root || !inExpandedRow || !rowCursor) return;
+    const enter = (e: Event) => {
+      if (e.target !== root) return;
+      const row = (e as CustomEvent<"first" | "last">).detail === "last" ? visible[visible.length - 1] : visible[0];
+      if (row) focusRow(getRowId(row));
+    };
+    root.addEventListener(ENTER_TABLE_EVENT, enter);
+    return () => root.removeEventListener(ENTER_TABLE_EVENT, enter);
+  });
+  /** Tecla que veio da tabela de uma linha expandida: só importa se ela chegou à ponta e não a tratou. */
+  const handleNestedKey = (e: React.KeyboardEvent<HTMLElement>, target: Element): void => {
+    if (e.defaultPrevented || e.ctrlKey || e.shiftKey) return;
+    const delta = e.key === "ArrowDown" || (e.key === "Enter" && fieldOf(target)) ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    if (delta === 0 || target.closest('[aria-expanded="true"], [role="listbox"], [role="menu"]')) return;
+    const at = visible.findIndex((r) => rowElement(getRowId(r))?.nextElementSibling?.contains(target));
+    // ↑ volta à linha dona da tabela; ↓ segue para a próxima.
+    const next = delta < 0 ? visible[at] : visible[at + 1];
+    if (at < 0) return;
+    if (next) focusRow(getRowId(next));
+    // Na última de todas, uma tabela de fora ainda pode continuar o caminho.
+    if (next || !inExpandedRow) e.preventDefault();
+  };
   const enterCell = () => {
     if (selectedId === null || curCol === null) return false;
     const td = cursorRootRef.current?.querySelector(`tr[data-row-id="${CSS.escape(selectedId)}"] > td[data-col="${CSS.escape(curCol)}"]`);
@@ -1075,6 +1136,7 @@ export function DataTable<TRow>({
     const at = visible.findIndex((r) => getRowId(r) === rowId);
     const pos = fieldsOf(td).indexOf(field);
     const toRow = (delta: number) => {
+      if (enterNested(rowId, delta)) return true;
       const next = visible[at + delta];
       if (!next) return false;
       queueFocus(pos, `${rowId}|${col}`);
@@ -1095,11 +1157,14 @@ export function DataTable<TRow>({
       case "ArrowUp":
       case "ArrowDown":
         if (e.ctrlKey || e.shiftKey) return;
-        toRow(e.key === "ArrowDown" ? 1 : -1);
-        e.preventDefault();
+        // Na ponta da tabela de uma linha expandida, a tecla segue para a tabela de fora.
+        if (toRow(e.key === "ArrowDown" ? 1 : -1) || !inExpandedRow) e.preventDefault();
         return;
       case "Enter":
-        if (!toRow(e.shiftKey ? -1 : 1)) root.focus({ preventScroll: true });
+        if (!toRow(e.shiftKey ? -1 : 1)) {
+          if (inExpandedRow && !e.shiftKey) return;
+          root.focus({ preventScroll: true });
+        }
         e.preventDefault();
         return;
       case "ArrowLeft":
@@ -1133,6 +1198,10 @@ export function DataTable<TRow>({
   const handleRowCursorKey = (e: React.KeyboardEvent<HTMLElement>): boolean => {
     if (!rowCursor || e.altKey || e.metaKey || e.nativeEvent.isComposing) return false;
     const target = e.target as Element;
+    if (target !== e.currentTarget && renderExpanded && e.currentTarget.contains(target) && target.closest("[data-arrow-root]") !== e.currentTarget) {
+      handleNestedKey(e, target);
+      return true;
+    }
     const ownTd = target !== e.currentTarget ? target.closest("td[data-col]") : null;
     const ownTr = ownTd?.closest("tr[data-row-id]") ?? null;
     const inThisTable = ownTd instanceof HTMLTableCellElement && ownTr !== null && ownTr.closest("[data-arrow-root]") === e.currentTarget;
@@ -1212,9 +1281,17 @@ export function DataTable<TRow>({
     const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 1, PageUp: -1 }[e.key];
     if (step !== undefined) {
       const at = visible.findIndex((r) => getRowId(r) === selectedId);
+      if (e.key.startsWith("Arrow")) {
+        if (enterNested(selectedId, step)) {
+          e.preventDefault();
+          return true;
+        }
+        // Na ponta da tabela de uma linha expandida, a tecla segue para a tabela de fora.
+        if (inExpandedRow && at >= 0 && !visible[at + step]) return true;
+      }
       const area = (containerRef.current?.clientHeight || viewportH) - headH;
       const size = e.key.startsWith("Page") ? Math.max(1, Math.floor(area / rowH) - 1) : 1;
-      const to = at < 0 ? 0 : at + (step ?? 0) * size;
+      const to = at < 0 ? 0 : at + step * size;
       const next = visible[Math.max(0, Math.min(visible.length - 1, to))];
       landing();
       if (next) setSelectedId(getRowId(next));
@@ -1787,13 +1864,28 @@ export function DataTable<TRow>({
           <>
             {/* biome-ignore lint/a11y/noStaticElementInteractions: keyboard/focus delegation container for arrow navigation across the real inputs inside the rows. */}
             <div className={cn(bordered && "border border-border", rowCursor && "group/cur outline-none focus:outline-none focus-visible:outline-none", scroll === "fill" && "@4xl:flex @4xl:min-h-0 @4xl:flex-1 @4xl:flex-col")} style={wide && HEAD_FOLLOWS_SCROLL ? ({ timelineScope: HEAD_TIMELINE } as React.CSSProperties) : undefined} data-arrow-root={arrowNavigation ? "" : undefined}
+              data-row-cursor={rowCursor ? "" : undefined}
               ref={cursorRootRef}
               tabIndex={rowCursor ? 0 : undefined}
               onKeyUp={rowCursor && onRowToggle ? (e) => e.key === " " && !(e.target as Element).closest("input, textarea, select") && e.preventDefault() : undefined}
               onKeyDown={arrowNavigation || rowCursor ? (e) => { const owned = handleRowCursorKey(e); if (arrowNavigation && !owned && !e.defaultPrevented) handleArrowNavigation(e); } : undefined}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) setFocusIn("none");
+              }}
               onFocus={
                 arrowNavigation
                   ? (e) => {
+                      const inner = e.currentTarget.contains(e.target) && e.target.closest("[data-arrow-root]") !== e.currentTarget;
+                      setFocusIn(inner ? "nested" : "own");
+                      if (inner) {
+                        // O foco está na tabela de uma linha expandida: a linha dona dela fica destacada, sem rolar a página.
+                        const owner = visible.find((r) => rowElement(getRowId(r))?.nextElementSibling?.contains(e.target));
+                        if (rowCursor && owner && getRowId(owner) !== selectedId) {
+                          autoSelectedRef.current = getRowId(owner);
+                          setSelectedId(getRowId(owner));
+                        }
+                        return;
+                      }
                       handleArrowNavigationFocus(e);
                       // Campo da linha com foco: a linha fica destacada como se tivesse sido clicada (não a de uma tabela aninhada).
                       const target = e.target as Element;
@@ -1931,11 +2023,11 @@ export function DataTable<TRow>({
                       const id = getRowId(row);
                       const expanded =
                         renderExpanded !== undefined && isExpanded(id);
-                      const selected = selectedId === id;
+                      const selected = shownId === id;
                       return (
                         <MemoRow
                           key={id}
-                          deps={[row, selected, selected ? curCol : null, expanded, columns, colWidths, lockedW, frozenUntil, frozenLeft, striped, rowActions, renderExpanded, getRowId, highlightRow?.(row), markedRow?.(row)]}
+                          deps={[row, selected, selected ? shownCol : null, expanded, columns, colWidths, lockedW, frozenUntil, frozenLeft, striped, rowActions, renderExpanded, getRowId, highlightRow?.(row), markedRow?.(row)]}
                           render={() => (
                         <React.Fragment>
                           <TableRow
@@ -1979,7 +2071,7 @@ export function DataTable<TRow>({
                                 <TableCell
                                   key={col.key}
                                   data-col={col.key}
-                                  data-active-cell={rowCursor && selected && curCol === col.key ? "" : undefined}
+                                  data-active-cell={rowCursor && selected && shownCol === col.key ? "" : undefined}
                                   style={{ ...frozenStyle(col.key), ...widthStyle(col) }}
                                   className={cn(
                                     ACTIVE_CELL_CLASS,
@@ -2020,7 +2112,7 @@ export function DataTable<TRow>({
                               );
                             })}
                             {hasActions && (
-                              <TableCell data-col={ACTIONS_KEY} data-active-cell={rowCursor && selected && curCol === ACTIONS_KEY ? "" : undefined} style={lockedStyle(ACTIONS_KEY)} className={cn("text-center", ACTIVE_CELL_CLASS)}>
+                              <TableCell data-col={ACTIONS_KEY} data-active-cell={rowCursor && selected && shownCol === ACTIONS_KEY ? "" : undefined} style={lockedStyle(ACTIONS_KEY)} className={cn("text-center", ACTIVE_CELL_CLASS)}>
                                 {rowActions?.(row)}
                               </TableCell>
                             )}
