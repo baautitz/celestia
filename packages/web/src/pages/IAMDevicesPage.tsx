@@ -15,7 +15,7 @@ import { DataTable } from "@platform/ui/data-table/data-table";
 import { useUi } from "@platform/ui/imperative/provider";
 import { useWindow, WindowActions, WindowCancelButton } from "@platform/ui/imperative/use-window";
 import { formatDate } from "@platform/ui/lib/format";
-import { CheckCircle2, Ban, Copy, Download, MonitorSmartphone, RefreshCw, Trash2 } from "lucide-react";
+import { CheckCircle2, Ban, Copy, Download, MonitorSmartphone, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api-client";
 import { HeaderActions } from "@/context/HeaderActionsContext";
@@ -36,21 +36,28 @@ function downloadPfx(issued: IssuedDevice): void {
   URL.revokeObjectURL(url);
 }
 
-const IssueDeviceWindow: React.FC = () => {
-  const { resolve } = useWindow<IssuedDevice>();
+interface DeviceNameWindowProps<T> {
+  name?: string;
+  save: (name: string) => Promise<T>;
+  labels: { submit: string; submitting: string; success: string; failure: string };
+}
+
+/** Pede o nome do Dispositivo: ao emitir um novo e ao renomear. */
+function DeviceNameWindow<T>({ name = "", save, labels }: DeviceNameWindowProps<T>) {
+  const { resolve } = useWindow<T>();
   const ui = useUi();
   const form = useForm<DeviceFormValues>({
     resolver: zodResolver(deviceSchema),
-    defaultValues: { name: "" },
+    defaultValues: { name },
   });
 
   const onSubmit = async (v: DeviceFormValues) => {
     try {
-      const issued = await api.iam.issueDevice({ name: v.name.trim() });
-      ui.feedback.notify({ type: "success", title: "Dispositivo emitido com sucesso." });
-      resolve(issued);
+      const saved = await save(v.name.trim());
+      ui.feedback.notify({ type: "success", title: labels.success });
+      resolve(saved);
     } catch (err: unknown) {
-      ui.feedback.notify({ type: "error", title: err instanceof Error ? err.message : "Falha ao emitir o Dispositivo." });
+      ui.feedback.notify({ type: "error", title: err instanceof Error ? err.message : labels.failure });
     }
   };
 
@@ -78,12 +85,12 @@ const IssueDeviceWindow: React.FC = () => {
       <WindowActions>
         <WindowCancelButton />
         <Button type="submit" form="device-form" disabled={form.formState.isSubmitting}>
-          {form.formState.isSubmitting ? "Emitindo..." : "Emitir certificado"}
+          {form.formState.isSubmitting ? labels.submitting : labels.submit}
         </Button>
       </WindowActions>
     </>
   );
-};
+}
 
 const CertificateIssuedWindow: React.FC<{ issued: IssuedDevice }> = ({ issued }) => {
   const { resolve } = useWindow<boolean>();
@@ -156,7 +163,12 @@ export const IAMDevicesPage: React.FC = () => {
       size: "small",
       title: "Novo Dispositivo",
       description: "Homologue um computador ou celular. O Celestia emite o certificado que ele usa para acessar o sistema.",
-      content: () => <IssueDeviceWindow />,
+      content: () => (
+        <DeviceNameWindow
+          save={(name) => api.iam.issueDevice({ name })}
+          labels={{ submit: "Emitir certificado", submitting: "Emitindo...", success: "Dispositivo emitido com sucesso.", failure: "Falha ao emitir o Dispositivo." }}
+        />
+      ),
     });
     if (result.status !== "confirmed") return;
     fetchData();
@@ -167,6 +179,23 @@ export const IAMDevicesPage: React.FC = () => {
       description: `O certificado de "${result.value.device.name}" está pronto.`,
       content: () => <CertificateIssuedWindow issued={result.value} />,
     });
+  };
+
+  const openRenameWindow = async (device: Device) => {
+    const result = await ui.windows.open<Device>({
+      surface: "dialog",
+      size: "small",
+      title: "Renomear Dispositivo",
+      description: "Muda só o nome no Celestia. O certificado instalado continua valendo.",
+      content: () => (
+        <DeviceNameWindow
+          name={device.name}
+          save={(name) => api.iam.renameDevice(device.id, name)}
+          labels={{ submit: "Salvar", submitting: "Salvando...", success: "Dispositivo renomeado.", failure: "Falha ao renomear o Dispositivo." }}
+        />
+      ),
+    });
+    if (result.status === "confirmed") fetchData();
   };
 
   const handleRevoke = async (device: Device) => {
@@ -291,6 +320,11 @@ export const IAMDevicesPage: React.FC = () => {
         ]}
         rowActions={(d) => (
           <Stack direction="row" justify="end" gap="tight">
+            {canCreate && (
+              <Button variant="outline" size="icon" aria-label="Renomear Dispositivo" title="Renomear Dispositivo" onClick={() => void openRenameWindow(d)}>
+                <Pencil />
+              </Button>
+            )}
             {hasPermission("system:devices:revoke") && d.status === "active" && (
               <Button
                 variant="outline"

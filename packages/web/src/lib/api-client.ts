@@ -350,6 +350,10 @@ export class ApiClient {
       });
     },
 
+    renameDevice: async (id: string, name: string): Promise<Device> => {
+      return this.request<Device>(`/api/iam/devices/${id}`, { method: "PUT", body: JSON.stringify({ name }) });
+    },
+
     revokeDevice: async (id: string): Promise<Device> => {
       return this.request<Device>(`/api/iam/devices/${id}/revoke`, { method: "POST" });
     },

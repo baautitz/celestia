@@ -131,6 +131,24 @@ describe("Dispositivos (/api/iam/devices)", () => {
     expect(serialized).not.toContain(created.pfx);
   });
 
+  it("renomeia com a permissão de emitir, mantém o certificado e grava o nome anterior no Audit Log", async () => {
+    const { issue, as, ca, auditLog } = await setup();
+    const { device } = (await (await issue("gestor.disp")).json()) as Issued;
+    const renomear = (name: string, id = device.id) =>
+      as("gestor.disp").request(`/api/iam/devices/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+
+    const ok = await renomear("  Balcão  ");
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ ...device, name: "Balcão" });
+    expect((await ca.deviceStore.findActiveByFingerprint(device.fingerprint))?.name).toBe("Balcão");
+    expect((await renomear("Balcão")).status).toBe(200);
+    expect((await renomear("   ")).status).toBe(400);
+    expect((await renomear("X", "nao-existe")).status).toBe(404);
+
+    const entries = (await auditLog.list({ plugin: "iam" })).filter((e) => e.action === "rename_device");
+    expect(entries.map((e) => e.summary)).toEqual(['Renomeou o Dispositivo "Caixa 1" para "Balcão".']);
+  });
+
   it("só Administrador exclui, só Dispositivo revogado, e grava no Audit Log", async () => {
     const { issue, as, ca, auditLog } = await setup();
     const created = (await (await issue("gestor.disp")).json()) as Issued;

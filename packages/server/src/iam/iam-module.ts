@@ -80,7 +80,7 @@ const WILDCARD_ADMIN_ONLY = "Somente administradores podem conceder acesso total
  *
  * Eventos (before/after; o payload nunca carrega senha nem passwordHash):
  * iam.login, iam.user.create, iam.user.update, iam.user.delete, iam.user.reset_password,
- * iam.role.create, iam.role.update, iam.device.create, iam.device.revoke. Um `before` que cancela responde 409 com o motivo.
+ * iam.role.create, iam.role.update, iam.device.create, iam.device.update, iam.device.revoke. Um `before` que cancela responde 409 com o motivo.
  */
 export function createIamModule({
   userStore,
@@ -423,6 +423,23 @@ export function createIamModule({
           if (ran.cancelled) return cancelled(c, ran.reason);
           await auditDevice(c, "issue_device", ran.result.device);
           return c.json(ran.result, 201);
+        } catch (err: unknown) {
+          return deviceFailure(c, err);
+        }
+      });
+
+      // Quem emite também corrige o nome.
+      routes.put("/iam/devices/:id", auth, requirePermission(P["devices:create"]), zValidator("json", DeviceBody), async (c) => {
+        const id = c.req.param("id");
+        const { name } = c.req.valid("json");
+        try {
+          const before = await certificateAuthority.getDevice(id);
+          if (!before) return c.json({ error: new DeviceNotFoundError().message }, 404);
+          if (before.name === name) return c.json(before);
+          const ran = await events.run("iam.device.update", { actorId: getAuthenticatedUser(c).sub, deviceId: id, name }, () => certificateAuthority.renameDevice(id, name));
+          if (ran.cancelled) return cancelled(c, ran.reason);
+          await recordIamAudit(requestActor(c), "rename_device", { type: DEVICE_AUDIT_TARGET, id }, { name, previousName: before.name });
+          return c.json(ran.result);
         } catch (err: unknown) {
           return deviceFailure(c, err);
         }

@@ -48,6 +48,8 @@ export interface CertificateAuthorityClient {
   listDevices(): Promise<Device[]>;
   getDevice(id: string): Promise<Device | null>;
   issueDevice(input: { name: string; createdBy?: string }): Promise<IssuedDevice>;
+  /** Troca só o nome no cadastro; o certificado instalado continua valendo. */
+  renameDevice(id: string, name: string): Promise<Device>;
   revokeDevice(id: string, revokedBy?: string): Promise<Device>;
   /** Apaga um Dispositivo já revogado; um ativo lança `DeviceStillActiveError`. */
   deleteDevice(id: string): Promise<void>;
@@ -87,7 +89,7 @@ export class HttpCertificateAuthorityClient implements CertificateAuthorityClien
    * (`handled`). Qualquer outro status falha: 400 vira `CertificateAuthorityValidationError`, o resto
    * `CertificateAuthorityUnavailableError` (chave em comum errada, 5xx, redirecionamento, status inesperado).
    */
-  private async call(method: "GET" | "POST" | "DELETE", path: string, body?: unknown, handled: readonly number[] = []): Promise<Response> {
+  private async call(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown, handled: readonly number[] = []): Promise<Response> {
     let res: Response;
     try {
       res = await this.doFetch(`${this.baseUrl}${path}`, {
@@ -134,6 +136,12 @@ export class HttpCertificateAuthorityClient implements CertificateAuthorityClien
     return this.json<IssuedDevice>(await this.call("POST", "/devices", input));
   }
 
+  async renameDevice(id: string, name: string): Promise<Device> {
+    const res = await this.call("PUT", `/devices/${encodeURIComponent(id)}`, { name }, [404]);
+    if (res.status === 404) throw new DeviceNotFoundError();
+    return this.json<Device>(res);
+  }
+
   async revokeDevice(id: string, revokedBy?: string): Promise<Device> {
     const res = await this.call("POST", `/devices/${encodeURIComponent(id)}/revoke`, { revokedBy }, [404]);
     if (res.status === 404) throw new DeviceNotFoundError();
@@ -162,6 +170,7 @@ export const unavailableCertificateAuthority: CertificateAuthorityClient = {
   listDevices: () => Promise.reject(new CertificateAuthorityUnavailableError()),
   getDevice: () => Promise.reject(new CertificateAuthorityUnavailableError()),
   issueDevice: () => Promise.reject(new CertificateAuthorityUnavailableError()),
+  renameDevice: () => Promise.reject(new CertificateAuthorityUnavailableError()),
   revokeDevice: () => Promise.reject(new CertificateAuthorityUnavailableError()),
   deleteDevice: () => Promise.reject(new CertificateAuthorityUnavailableError()),
   createChallenge: () => Promise.reject(new CertificateAuthorityUnavailableError()),

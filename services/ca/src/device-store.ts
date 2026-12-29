@@ -29,6 +29,8 @@ export interface DeviceStore {
   /** Só devolve Dispositivo ativo: revogado é tratado como inexistente. */
   findActiveByFingerprint(fingerprint: string): Promise<Device | null>;
   findById(id: string): Promise<Device | null>;
+  /** Só o nome no cadastro: o certificado já emitido não muda e continua valendo. */
+  rename(id: string, name: string): Promise<Device>;
   /** Definitivo e idempotente: revogar de novo devolve o registro sem alterar data nem autor. */
   revoke(id: string, revokedBy?: string): Promise<Device>;
   /**
@@ -73,6 +75,13 @@ export class MemoryDeviceStore implements DeviceStore {
   async findById(id: string): Promise<Device | null> {
     const device = this.devices.get(id);
     return device ? { ...device } : null;
+  }
+
+  async rename(id: string, name: string): Promise<Device> {
+    const device = this.devices.get(id);
+    if (!device) throw new DeviceNotFoundError();
+    device.name = name;
+    return { ...device };
   }
 
   async revoke(id: string, revokedBy?: string): Promise<Device> {

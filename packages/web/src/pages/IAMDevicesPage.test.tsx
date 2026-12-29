@@ -7,7 +7,7 @@ import { IAMDevicesPage } from "./IAMDevicesPage";
 import { defined } from "@/test/defined";
 
 const api = vi.hoisted(() => ({
-  iam: { listDevices: vi.fn(), issueDevice: vi.fn(), revokeDevice: vi.fn(), deleteDevice: vi.fn() },
+  iam: { listDevices: vi.fn(), issueDevice: vi.fn(), renameDevice: vi.fn(), revokeDevice: vi.fn(), deleteDevice: vi.fn() },
 }));
 vi.mock("@/lib/api-client", () => ({ api }));
 const permissions = vi.hoisted(() => ({ granted: new Set<string>(), isAdmin: false }));
@@ -71,6 +71,20 @@ describe("IAMDevicesPage", () => {
     await screen.findByText("Caixa 1");
     expect(screen.queryByRole("button", { name: "Novo Dispositivo" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Revogar Dispositivo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Renomear Dispositivo" })).toBeNull();
+  });
+
+  it("renomeia o Dispositivo a partir do nome atual", async () => {
+    api.iam.renameDevice.mockResolvedValue({ ...active, name: "Balcão" });
+    renderPage();
+    await screen.findByText("Caixa 1");
+    fireEvent.click(defined(screen.getAllByRole("button", { name: "Renomear Dispositivo" })[0], "the rename button"));
+    const campo = (await screen.findByLabelText("Nome do Dispositivo")) as HTMLInputElement;
+    expect(campo.value).toBe("Caixa 1");
+    fireEvent.change(campo, { target: { value: " Balcão " } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(api.iam.renameDevice).toHaveBeenCalledWith("d1", "Balcão"));
+    await waitFor(() => expect(api.iam.listDevices).toHaveBeenCalledTimes(2));
   });
 
   it("emite um Dispositivo e mostra a senha do .pfx para guardar, com o download do certificado", async () => {

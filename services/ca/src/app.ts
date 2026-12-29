@@ -11,6 +11,7 @@ export const MIN_SHARED_SECRET_LENGTH = 32;
 
 /** Identificadores opacos de quem agiu (ex.: `usr_<uuid>`), vindos do backend: só se limita o tamanho. */
 const actorId = z.string().trim().min(1).max(100);
+const deviceName = z.string().trim().min(1).max(100);
 const challengeIdSchema = z.uuid();
 /** O código de uso único tem 43 caracteres (32 bytes em base64url); o limite só barra entradas abusivas. */
 const MAX_CODE_LENGTH = 200;
@@ -93,7 +94,7 @@ export function createCaApp({
   app.post(
     "/devices",
     api,
-    zValidator("json", z.object({ name: z.string().trim().min(1).max(100), createdBy: actorId.optional() })),
+    zValidator("json", z.object({ name: deviceName, createdBy: actorId.optional() })),
     async (c) => {
       if (!authority) return c.json({ error: "A autoridade certificadora não tem a CA configurada." }, 503);
       const { name, createdBy } = c.req.valid("json");
@@ -116,6 +117,15 @@ export function createCaApp({
       return c.json({ device, pfx: Buffer.from(issued.pfx).toString("base64"), password: issued.password }, 201);
     },
   );
+
+  app.put("/devices/:id", api, zValidator("json", z.object({ name: deviceName })), async (c) => {
+    try {
+      return c.json(await deviceStore.rename(c.req.param("id"), c.req.valid("json").name));
+    } catch (err: unknown) {
+      if (err instanceof DeviceNotFoundError) return c.json({ error: err.message }, 404);
+      throw err;
+    }
+  });
 
   app.post("/devices/:id/revoke", api, zValidator("json", z.object({ revokedBy: actorId.optional() })), async (c) => {
     try {

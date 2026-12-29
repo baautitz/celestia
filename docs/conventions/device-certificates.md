@@ -113,6 +113,7 @@ pnpm create-ca            # usa DEVICE_CA_CERT_FILE e DEVICE_CA_KEY_FILE; --name
 
 - Pela tela **Dispositivos** (menu Administração & IAM), no painel do Celestia: "Novo Dispositivo" emite o certificado e mostra a senha uma única vez, com o download do `.pfx`; o botão de revogar pede confirmação. A opção **Permitir acesso sem certificado** fica no formulário de Usuário, visível só para administradores, e a lista de Usuários mostra a coluna **Acesso**. O painel nunca fala com a CA diretamente: o backend repassa o pedido com a chave em comum, mantendo as permissões `system:devices:*` e o Audit Log.
 - Emissão em `POST /api/iam/devices` (`system:devices:create`): devolve o `.pfx` (base64) e a senha **uma única vez**. A CA não guarda a chave privada nem o arquivo, só o fingerprint (SHA-256 do DER) e os metadados; arquivo perdido = revogar e emitir outro.
+- Renomear em `PUT /api/iam/devices/:id` (`system:devices:create`): muda só o nome no cadastro; o certificado instalado continua valendo.
 - Revogação em `POST /api/iam/devices/:id/revoke` (`system:devices:revoke`): definitiva e idempotente. Não há CRL: a CA consulta o Dispositivo no banco dela.
 - Certificado de Dispositivo: 10 anos, sem renovação. O único cancelamento é a revogação.
 - Emissão, revogação, login por Dispositivo, login negado por falta de certificado e mudança da opção ficam no Audit Log (plugin `iam`); a senha e o `.pfx` nunca entram.

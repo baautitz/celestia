@@ -60,6 +60,12 @@ export class PostgresDeviceStore implements DeviceStore {
     return row ? toDevice(row) : null;
   }
 
+  async rename(id: string, name: string): Promise<Device> {
+    const [row] = await this.db.update(devices).set({ name }).where(eq(devices.id, id)).returning();
+    if (!row) throw new DeviceNotFoundError();
+    return toDevice(row);
+  }
+
   async revoke(id: string, revokedBy?: string): Promise<Device> {
     // Condicional em `status` para a revogação ser atômica e idempotente: quem chega depois não sobrescreve.
     const [revoked] = await this.db

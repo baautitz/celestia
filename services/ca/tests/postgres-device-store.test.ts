@@ -60,6 +60,15 @@ describe.skipIf(!dbTestsEnabled)("Dispositivos contra Postgres real", () => {
     await expect(store.revoke("nao-existe")).rejects.toBeInstanceOf(DeviceNotFoundError);
   });
 
+  it("renomeia só o Dispositivo pedido, sem mexer no certificado", async () => {
+    const store = new PostgresDeviceStore(db);
+    const device = await store.create(input(1));
+    const other = await store.create(input(2));
+    expect(await store.rename(device.id, "Balcão")).toEqual({ ...device, name: "Balcão" });
+    expect(await store.findById(other.id)).toEqual(other);
+    await expect(store.rename("nao-existe", "X")).rejects.toBeInstanceOf(DeviceNotFoundError);
+  });
+
   it("exclui só Dispositivo revogado", async () => {
     const store = new PostgresDeviceStore(db);
     const device = await store.create(input(1));

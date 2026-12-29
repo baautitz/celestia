@@ -54,6 +54,7 @@ describe("todas as rotas da API", () => {
     { method: "GET", path: "/devices" },
     { method: "GET", path: "/devices/abc" },
     { method: "POST", path: "/devices", body: { name: "Caixa 1" } },
+    { method: "PUT", path: "/devices/abc", body: { name: "Caixa 2" } },
     { method: "POST", path: "/devices/abc/revoke", body: {} },
     { method: "DELETE", path: "/devices/abc" },
     { method: "POST", path: "/challenges", body: { userId: "usr_1" } },
