@@ -34,7 +34,7 @@ import { apiFetch } from "@platform/ui/lib/api";
 import { AlvoInput, rotuloAlvo } from "./alvo-input";
 import { DefinirAlvoWindow } from "./alvo-padrao-window";
 import { formatarValor, indicadorPorId, nomeDoAlvo, type IndicadorId } from "./indicadores";
-import { indicadorDoTipo } from "./tipos-meta";
+import { descreverPremio, indicadorDoTipo } from "./tipos-meta";
 import { premioProprio, regraDoParticipante } from "./apuracao";
 import {
   PremioParticipanteWindow,
@@ -48,6 +48,7 @@ import { Input } from "@platform/ui/components/input";
 import { MoneyInput } from "@platform/ui/components/money-input";
 import type { TipoMetaComPremio } from "./tipo-meta-window";
 import { useVisaoMetas, VisaoSelect } from "./metas-visualizacao";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@platform/ui/components/tooltip";
 import { TrendTooltip } from "@platform/ui/components/trend";
 import { API, json } from "./inovafarma-api";
 import type { Periodo } from "./periodos";
@@ -729,6 +730,9 @@ const estadoDaMeta = (linha: { estados: Record<string, Edicao> }, metaId: string
 
 const mesmaEdicao = (a: Edicao | undefined, b: Edicao) => a !== undefined && a.participa === b.participa && a.alvo === b.alvo;
 
+/** Prêmio curto, que cabe na largura fixa da célula: as Faixas mostram só o máximo; o detalhe fica no tooltip. */
+const premioNaCelula = (r: RegraPremio): string => (r.tipo === "faixas" || r.tipo === "faixasPercentuais" ? `até ${maximoPremio(r)}` : resumoPremio(r));
+
 /** Prêmio do Participante na própria célula: o valor editável (Faixas em R$ pelo lápis) e o selo do Prêmio próprio. */
 function CelulaPremio({
   meta,
@@ -756,7 +760,10 @@ function CelulaPremio({
   if (somenteLeitura || valor === null)
     return (
       <Stack direction="row" gap="tight" align="center">
-        <Text variant="small">{resumoPremio(regra)}</Text>
+        <Tooltip>
+          <TooltipTrigger render={<Text variant="small" truncate />}>{premioNaCelula(regra)}</TooltipTrigger>
+          <TooltipContent>{descreverPremio({ ...meta.tipo, regra })}</TooltipContent>
+        </Tooltip>
         {proprio && <Badge variant="secondary">Próprio</Badge>}
         {!somenteLeitura && p && (
           <Button size="icon" variant="outline" aria-label={`Alterar o Prêmio de ${colaborador.nome} na Meta ${meta.tipo.nome}`} onClick={() => alterar(meta, colaborador)}>
