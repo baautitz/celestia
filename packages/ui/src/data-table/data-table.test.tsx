@@ -163,14 +163,17 @@ describe("busca", () => {
   const itemColumns = [{ key: "name", label: "Nome", sortable: true, searchable: true, value: (r: Item) => r.name }];
   const names = () => screen.getAllByRole("row").slice(1).map((r) => defined(within(r).getAllByRole("cell")[0], "the first cell").textContent);
 
-  it("busca por palavras, sem acento e com um erro, da mais relevante à menos", async () => {
+  it("busca por palavras, sem acento e sem aceitar erro, da mais relevante à menos", async () => {
     setViewport(1280);
     render(<DataTable columns={itemColumns} rows={items} getRowId={(r) => r.id} search={{}} />);
     await userEvent.type(screen.getByRole("searchbox"), "caixa");
     expect(names()).toEqual(["Caixa 1", "Caixas da Loja"]);
     await userEvent.clear(screen.getByRole("searchbox"));
-    await userEvent.type(screen.getByRole("searchbox"), "balcao dispositvo");
+    await userEvent.type(screen.getByRole("searchbox"), "balcao disposit");
     expect(names()).toEqual(["Dispositivo do balcão"]);
+    await userEvent.clear(screen.getByRole("searchbox"));
+    await userEvent.type(screen.getByRole("searchbox"), "dispositvo");
+    expect(names()).toEqual(["Nenhum registro encontrado."]);
   });
 
   it("a ordenação escolhida no cabeçalho prevalece sobre a relevância", async () => {
@@ -335,11 +338,11 @@ describe("impressão", () => {
     await userEvent.type(screen.getByRole("searchbox"), "a");
     await userEvent.click(screen.getByRole("columnheader", { name: "Vendedor" }));
     await userEvent.click(screen.getByRole("button", { name: "Imprimir" }));
-    expect(printedSellers()).toEqual(["Ana", "Anderson", "Bruna", "Carla"]);
+    expect(printedSellers()).toEqual(["Ana", "Anderson"]);
 
     fireEvent(window, new Event("afterprint"));
     await userEvent.clear(screen.getByRole("searchbox"));
-    await userEvent.type(screen.getByRole("searchbox"), "ar");
+    await userEvent.type(screen.getByRole("searchbox"), "ca");
     await userEvent.click(screen.getByRole("columnheader", { name: "Vendedor" }));
     await userEvent.click(screen.getByRole("button", { name: "Imprimir" }));
     expect(printedSellers()).toEqual(["Carla"]);

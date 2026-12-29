@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defined } from "../test/defined";
-import { rankBySearch, searchScore } from "./fuzzy-search";
+import { rankBySearch, searchScore } from "./word-search";
 
 describe("searchScore", () => {
   it("sem consulta, tudo casa", () => {
@@ -18,25 +18,23 @@ describe("searchScore", () => {
     expect(searchScore("USUÁRIO", ["criou o usuario"])).not.toBeNull();
   });
 
-  it("aceita um erro de digitação em palavras de 4 letras ou mais", () => {
-    expect(searchScore("dispositvo", ["Entrou pelo Dispositivo"])).not.toBeNull();
-    expect(searchScore("dispisitivo", ["Entrou pelo Dispositivo"])).not.toBeNull();
-    expect(searchScore("anx", ["Ana"])).toBeNull();
-    expect(searchScore("dspstivo", ["Dispositivo"])).toBeNull();
+  it("não aceita erro de digitação: nomes parecidos não se misturam", () => {
+    expect(searchScore("alessandra", ["ALEKSSANDRA SUPTITZ"])).toBeNull();
+    expect(searchScore("alekssandra", ["ALESSANDRA LIMA"])).toBeNull();
+    expect(searchScore("alessandra", ["ALESSANDRA LIMA"])).not.toBeNull();
   });
 
-  it("aceita um erro de digitação no começo de uma palavra ainda incompleta", () => {
-    expect(searchScore("dispoz", ["Dispositivo"])).not.toBeNull();
+  it("casa a palavra ainda incompleta pelo começo, nunca pelo meio", () => {
+    expect(searchScore("aless", ["ALESSANDRA LIMA"])).not.toBeNull();
+    expect(searchScore("ana", ["JULIANA LIMA"])).toBeNull();
   });
 
-  it("pontua palavra inteira > começo de palavra > meio do texto > com erro", () => {
+  it("pontua palavra inteira > começo de palavra > meio de um código", () => {
     const whole = defined(searchScore("caixa", ["Caixa 1"]), "the search score");
     const prefix = defined(searchScore("caix", ["Caixas"]), "the search score");
-    const middle = defined(searchScore("aixa", ["Caixa"]), "the search score");
-    const typo = defined(searchScore("caiza", ["Caixa"]), "the search score");
+    const middle = defined(searchScore("456", ["123456789"]), "the search score");
     expect(whole).toBeGreaterThan(prefix);
     expect(prefix).toBeGreaterThan(middle);
-    expect(middle).toBeGreaterThan(typo);
   });
 
   it("casa ids com pontuação pelo texto inteiro", () => {

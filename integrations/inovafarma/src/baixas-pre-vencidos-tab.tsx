@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DataTable, type DataTableColumn } from "@platform/ui/data-table/data-table";
 import { useUi } from "@platform/ui/imperative/provider";
 import { apiFetch } from "@platform/ui/lib/api";
-import { searchScore } from "@platform/ui/lib/fuzzy-search";
+import { searchScore } from "@platform/ui/lib/word-search";
 import { CorrecaoBaixaWindow, type CorrecaoDaBaixa } from "./correcao-baixa-window";
 import type { BaixaPublica } from "./baixas-do-periodo";
 import { dataHora } from "./datas";

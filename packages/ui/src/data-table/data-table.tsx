@@ -52,7 +52,7 @@ import {
 } from "../components/trend";
 import { useIsMobile } from "../hooks/use-mobile";
 import { cn } from "../lib/utils";
-import { rankBySearch } from "../lib/fuzzy-search";
+import { rankBySearch } from "../lib/word-search";
 import {
   formatCurrency,
   formatDate,
@@ -69,15 +69,15 @@ const NUMERIC_FORMATS: ReadonlySet<DataTableFormat | undefined> =
   new Set<TrendFormat>(["currency", "decimal", "number", "percent"]);
 const isNumericFormat = (format?: DataTableFormat): format is TrendFormat =>
   NUMERIC_FORMATS.has(format);
-const isNumericColumn = (col: { format?: DataTableFormat }) =>
-  isNumericFormat(col.format);
+const isNumericColumn = (col: { format?: DataTableFormat; alignEnd?: boolean }) =>
+  col.alignEnd === true || isNumericFormat(col.format);
 const isCenteredColumn = (col: { format?: DataTableFormat; centered?: boolean }) =>
   col.centered === true || col.format === "date";
 /**
  * Números, datas e tags têm largura fixa (ou a do cabeçalho, se maior) e as colunas de texto ficam com o resto.
  * Assim a largura não depende do conteúdo, e as subtabelas de linhas expandidas ficam alinhadas entre si.
  */
-const hasFixedWidth = (col: { format?: DataTableFormat; centered?: boolean }) =>
+const hasFixedWidth = (col: { format?: DataTableFormat; centered?: boolean; alignEnd?: boolean }) =>
   isNumericColumn(col) || isCenteredColumn(col);
 const FIXED_COLUMN_WIDTH_CLASS = "w-32";
 /** Colunas que não quebram linha na impressão; as demais quebram para a tabela encolher menos. */
@@ -131,6 +131,8 @@ export interface DataTableColumn<TRow> {
   render?: (row: TRow) => React.ReactNode;
   /** Coluna de tags (badges de situação, perfil etc.) ou de datas: cabeçalho e células centralizados. `format: "date"` já centraliza. */
   centered?: boolean;
+  /** À direita como as numéricas, para um número que já vem em texto (ex.: "50%" e "25.000,00" na mesma coluna). */
+  alignEnd?: boolean;
   format?: DataTableFormat;
   sortable?: boolean;
   /** Direção do primeiro clique; o ciclo é primeira → oposta → padrão (sem ordenação). Padrão: "asc". */
@@ -864,7 +866,7 @@ export function DataTable<TRow>({
   const sorted = useMemo(() => {
     let visible = rows;
     if (!manual) {
-      // Busca por palavras (acentos e um erro de digitação tolerados), da mais relevante à menos.
+      // Busca pelas palavras exatas ou pelo começo delas (acentos ignorados), da mais relevante à menos.
       // Uma ordenação escolhida no cabeçalho prevalece; como é estável, a relevância desempata.
       const searchCols = columns.filter((c) => c.searchable);
       visible = rankBySearch(visible, deferredQuery, (row) => [
