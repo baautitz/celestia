@@ -86,9 +86,31 @@ function UserSummary({ fullname, subtitle }: { fullname: string; subtitle: strin
   );
 }
 
+/** Seta de voltar que a página registrou. */
+function BackButton() {
+  const { backTo } = useHeaderActions();
+  if (!backTo) return null;
+  return (
+    <Button variant="ghost" size="icon" nativeButton={false} render={<Link to={backTo} />} title="Voltar" aria-label="Voltar">
+      <ArrowLeft />
+    </Button>
+  );
+}
+
+/** Controles e ações da página. À parte do AppLayout: mudam a cada tecla em algumas telas, e o menu não deve redesenhar junto. */
+function PageActions() {
+  const { actions, toolbar } = useHeaderActions();
+  if (!toolbar && !actions) return null;
+  return (
+    <Stack direction="row" align="center" gap="field" shrink={false}>
+      {toolbar}
+      {actions}
+    </Stack>
+  );
+}
+
 export const AppLayout: React.FC = () => {
   const { user, logout, hasPermission } = useAuth();
-  const { actions, toolbar, backTo } = useHeaderActions();
   const location = useLocation();
   const navigate = useNavigate();
   const ui = useUi();
@@ -201,18 +223,7 @@ export const AppLayout: React.FC = () => {
         <AppHeader>
           <Stack direction="row" align="center" gap="field" grow>
             <SidebarTrigger />
-            {backTo && (
-              <Button
-                variant="ghost"
-                size="icon"
-                nativeButton={false}
-                render={<Link to={backTo} />}
-                title="Voltar"
-                aria-label="Voltar"
-              >
-                <ArrowLeft />
-              </Button>
-            )}
+            <BackButton />
             <Show on="lgUp">
               <Separator orientation="vertical" />
             </Show>
@@ -231,12 +242,7 @@ export const AppLayout: React.FC = () => {
             </Breadcrumb>
           </Stack>
 
-          {(toolbar || actions) && (
-            <Stack direction="row" align="center" gap="field" shrink={false}>
-              {toolbar}
-              {actions}
-            </Stack>
-          )}
+          <PageActions />
         </AppHeader>
 
         <AppMain>

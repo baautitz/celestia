@@ -2,6 +2,7 @@ import { controlsOf, fieldOf, fieldsOf, handleArrowNavigation, handleArrowNaviga
 import React, {
   createContext,
   useCallback,
+  useDeferredValue,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -601,6 +602,8 @@ export function DataTable<TRow>({
   const isMobile = useIsMobile();
   const searchFields = search?.fields;
   const [query, setQuery] = useState("");
+  // O campo mostra a letra na hora; filtrar e redesenhar as linhas vem depois e não segura a digitação.
+  const deferredQuery = useDeferredValue(query);
   const [sortKey, setSortKey] = useState<string | undefined>(undefined);
   const [order, setOrder] = useState<"asc" | "desc">("asc");
   const [clientPage, setClientPage] = useState(1);
@@ -864,7 +867,7 @@ export function DataTable<TRow>({
       // Busca por palavras (acentos e um erro de digitação tolerados), da mais relevante à menos.
       // Uma ordenação escolhida no cabeçalho prevalece; como é estável, a relevância desempata.
       const searchCols = columns.filter((c) => c.searchable);
-      visible = rankBySearch(visible, query, (row) => [
+      visible = rankBySearch(visible, deferredQuery, (row) => [
         ...searchCols.map((c) => String(c.value?.(row) ?? "")),
         ...(searchFields?.(row) ?? []),
       ]);
@@ -882,7 +885,7 @@ export function DataTable<TRow>({
       }
     }
     return visible;
-  }, [rows, columns, manual, query, sortKey, order, searchFields]);
+  }, [rows, columns, manual, deferredQuery, sortKey, order, searchFields]);
   let visible = sorted;
   const count = visible.length;
   const printRows = visible;
@@ -917,7 +920,7 @@ export function DataTable<TRow>({
   useEffect(() => {
     if (containerRef.current) containerRef.current.scrollTop = 0;
     setStartIdx(0);
-  }, [query]);
+  }, [deferredQuery]);
   const totalsValues =
     typeof totals === "function" ? totals(printRows) : totals;
 

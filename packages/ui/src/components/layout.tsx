@@ -169,16 +169,29 @@ function PairGrid({
   pairs,
   rows,
   valueWidths = [],
+  skipOffscreen = false,
 }: {
   pairs: number
   rows: { label: React.ReactNode; value: React.ReactNode }[][]
   /** Largura fixa de cada coluna de valor (padrão `7rem`): a mesma em todas as linhas da tabela, que ficam alinhadas. */
   valueWidths?: string[]
+  /**
+   * Em tabela longa com campos: o navegador não desenha as grades fora da tela, senão cada tecla refaz as camadas de todas.
+   * A primeira linha é sempre desenhada, para a largura das colunas não mudar ao rolar. Não use na impressão.
+   */
+  skipOffscreen?: boolean
 }) {
   const template = Array.from({ length: pairs }, (_, j) => `max-content ${valueWidths[j] ?? "7rem"}`).join(" ")
   return (
     // Rótulos na largura do texto (iguais em todas as linhas) e valores em largura fixa: a grade não entorta entre linhas.
-    <div className="mx-auto grid w-max items-center gap-x-2 gap-y-1 text-left" style={{ gridTemplateColumns: template }}>
+    <div
+      className={cn(
+        "mx-auto grid w-max items-center gap-x-2 gap-y-1 text-left",
+        // A folga de 4px (compensada na altura) deixa o anel de foco dos campos inteiro: o conteúdo é cortado na borda da grade.
+        skipOffscreen && "-my-1 p-1 [tr:not(:first-child)_&]:[contain-intrinsic-size:auto_28rem_auto_3.75rem] [tr:not(:first-child)_&]:[content-visibility:auto]",
+      )}
+      style={{ gridTemplateColumns: template }}
+    >
       {rows.flatMap((row, i) =>
         Array.from({ length: pairs }, (_, j) => {
           const pair = row[j];
