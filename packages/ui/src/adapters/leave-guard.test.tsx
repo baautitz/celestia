@@ -3,9 +3,9 @@ import { useState } from "react"
 import { afterEach, describe, expect, it } from "vitest"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { RouterProvider, createMemoryRouter } from "react-router-dom"
-import { UiProvider } from "../imperative/provider.tsx"
+import { UiProvider, useUi } from "../imperative/provider.tsx"
 import { Button } from "../components/button.tsx"
-import { confirmLeave, useLeaveGuard } from "./leave-guard.ts"
+import { confirmLeave, hasOpenWork, useLeaveGuard } from "./leave-guard.ts"
 
 afterEach(cleanup)
 
@@ -72,5 +72,27 @@ describe("useLeaveGuard", () => {
     })
     expect(await screen.findByRole("button", { name: "Descartar" })).toBeTruthy()
     expect(screen.queryByText("outra tela")).toBeNull()
+  })
+
+  it("há trabalho aberto com alterações pendentes ou com uma janela aberta", async () => {
+    montar(["a"])
+    expect(hasOpenWork()).toBe(true)
+    fireEvent.click(screen.getByRole("button", { name: "alternar a" }))
+    expect(hasOpenWork()).toBe(false)
+    cleanup()
+
+    function Abrir() {
+      const ui = useUi()
+      return <Button onClick={() => void ui.windows.confirm({ description: "Continuar?" })}>abrir</Button>
+    }
+    render(
+      <UiProvider>
+        <Abrir />
+      </UiProvider>,
+    )
+    expect(hasOpenWork()).toBe(false)
+    fireEvent.click(screen.getByRole("button", { name: "abrir" }))
+    await screen.findByRole("alertdialog")
+    expect(hasOpenWork()).toBe(true)
   })
 })

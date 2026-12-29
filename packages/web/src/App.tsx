@@ -4,6 +4,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import { LoginCertificatePage } from "./pages/LoginCertificatePage";
 import { LoginPage } from "./pages/LoginPage";
 import { AppLayout } from "./components/layout/AppLayout";
+import { ScreenLoadBoundary } from "./components/ScreenLoadBoundary";
 import { ProtectedRoute } from "./components/layout/ProtectedRoute";
 import { allEntries, accessibleEntries } from "./modules";
 import type { NavEntry } from "@platform/ui/contracts/module";
@@ -43,9 +44,11 @@ const EntryScreen: React.FC<{ entry: NavEntry }> = ({ entry }) => {
     );
   }
   return (
-    <Suspense fallback={null}>
-      <Screen />
-    </Suspense>
+    <ScreenLoadBoundary>
+      <Suspense fallback={null}>
+        <Screen />
+      </Suspense>
+    </ScreenLoadBoundary>
   );
 };
 

@@ -31,6 +31,21 @@ describe("serveWebApp", () => {
     expect(await res.text()).toContain("spa");
   });
 
+  it("guarda para sempre os arquivos com hash e confere o index.html a cada acesso", async () => {
+    const app = createApp();
+    expect((await app.request("/assets/app.js")).headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    for (const path of ["/", "/index.html", "/iam/users"]) {
+      expect((await app.request(path)).headers.get("cache-control")).toBe("no-cache");
+    }
+  });
+
+  it("responde 404 a um arquivo de uma versão anterior, nunca o index.html", async () => {
+    const res = await createApp().request("/assets/app-antigo.js");
+    expect(res.status).toBe(404);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.text()).not.toContain("spa");
+  });
+
   it("mantém a API e não troca um /api desconhecido pelo SPA", async () => {
     const app = createApp();
     expect((await app.request("/api/health")).status).toBe(200);

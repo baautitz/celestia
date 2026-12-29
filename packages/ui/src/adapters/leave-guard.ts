@@ -34,6 +34,11 @@ export function confirmLeave(): Promise<boolean> {
   return asking
 }
 
+/** Há alterações não salvas numa tela ou uma janela aberta: recarregar a página agora perderia trabalho do usuário. */
+export function hasOpenWork(): boolean {
+  return guards.length > 0 || document.querySelector("[data-window]") !== null
+}
+
 /**
  * Enquanto `pending`, sair da tela pede confirmação: navegação interna e botão voltar pelo
  * roteador (exige roteador de dados), fechar ou recarregar pelo aviso nativo do navegador.

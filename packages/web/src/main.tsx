@@ -9,6 +9,7 @@ import { UiProvider } from "@platform/ui/imperative/provider";
 import { useRouterNavigation } from "@platform/ui/adapters/navigation-router";
 import { setApiFetch } from "@platform/ui/lib/api";
 import { api } from "./lib/api-client";
+import { trackScreenLoadErrors, versionSwitchRoute, watchForNewVersion } from "./lib/app-version";
 import { App } from "./App";
 import { webServices } from "./modules";
 import { WebServicesProvider } from "@platform/ui/contracts/web-services";
@@ -19,6 +20,10 @@ z.config(z.locales.ptBR());
 
 // Conecta o transporte autenticado da plataforma ao helper da UI (usado por Plugins)
 setApiFetch((path, options) => api.request(path, options));
+
+// Versão nova no servidor: a troca acontece sozinha na próxima mudança de página. Em desenvolvimento, quem atualiza é o HMR.
+trackScreenLoadErrors();
+if (import.meta.env.PROD) watchForNewVersion();
 
 function RouterUiProvider({ children }: { children: React.ReactNode }) {
   return (
@@ -34,6 +39,7 @@ function RouterUiProvider({ children }: { children: React.ReactNode }) {
 const router = createBrowserRouter(
   [
     {
+      ...versionSwitchRoute,
       path: "*",
       element: (
         <WebServicesProvider services={webServices}>
@@ -48,6 +54,8 @@ const router = createBrowserRouter(
       ),
     },
   ],
+  // O loader da rota só serve para a troca de versão: já o damos por carregado para a primeira tela não esperar por ele.
+  { hydrationData: { loaderData: { [versionSwitchRoute.id]: null } } },
 );
 
 const rootElement = document.getElementById("root");
