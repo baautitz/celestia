@@ -9,6 +9,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 const MONTH_NAMES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
 interface MonthPickerProps {
+  /** `id` do campo de texto, para o `htmlFor` do `Label`. */
+  id?: string;
   /** Mês e ano no formato `AAAA-MM`. */
   value: string | undefined;
   onChange: (value: string | undefined) => void;
@@ -18,7 +20,7 @@ interface MonthPickerProps {
 }
 
 /** Campo de mês e ano: digita-se `mm/aaaa` ou escolhe-se no seletor, que navega de ano em ano. */
-export function MonthPicker({ value, onChange, className, disabled, placeholder = "mm/aaaa" }: MonthPickerProps) {
+export function MonthPicker({ id, value, onChange, className, disabled, placeholder = "mm/aaaa" }: MonthPickerProps) {
   const [open, setOpen] = React.useState(false);
   const [text, setText] = React.useState(formatMonth(value));
   const [touched, setTouched] = React.useState(false);
@@ -54,6 +56,7 @@ export function MonthPicker({ value, onChange, className, disabled, placeholder 
     <>
       <InputGroup className={className}>
         <InputGroupInput
+          id={id}
           inputMode="numeric"
           autoComplete="off"
           value={text}
