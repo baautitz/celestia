@@ -2,14 +2,15 @@ import { useCallback, useEffect, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@platform/ui/components/button";
 import { Label } from "@platform/ui/components/label";
-import { Show, Stack } from "@platform/ui/components/layout";
+import { Grid, Show, Stack } from "@platform/ui/components/layout";
+import { MonthPicker } from "@platform/ui/components/month-picker";
 import { Switch } from "@platform/ui/components/switch";
 import { HeaderActions } from "@platform/ui/context/header-actions";
 import { DataTable, type DataTableColumn } from "@platform/ui/data-table/data-table";
 import { useUi } from "@platform/ui/imperative/provider";
 import { apiFetch } from "@platform/ui/lib/api";
 import { formatDate } from "@platform/ui/lib/format";
-import { dataBr } from "./datas";
+import { dataBr, paraIso } from "./datas";
 import { ItemPreVencidoWindow, type InclusaoRetroativa, type ItemPreVencido, type ItemSalvo } from "./item-pre-vencido-window";
 import type { LojaOpcao } from "./loja-opcao";
 import { LojaSelect, SemLojas } from "./loja-select";
@@ -26,6 +27,9 @@ export function EstoquePreVencidosTab({ lojas, retroativa }: { lojas: LojaOpcao[
   const { feedback, windows } = useUi();
   const [loja, setLoja] = useState(String(lojas[0]?.codigo ?? ""));
   const [zerados, setZerados] = useState(false);
+  // Meses `AAAA-MM`, inclusive nas duas pontas; vazio não limita. Abre no mês atual, sem os vencidos de meses anteriores.
+  const [validadeDe, setValidadeDe] = useState<string | undefined>(() => paraIso(new Date()).slice(0, 7));
+  const [validadeAte, setValidadeAte] = useState<string | undefined>();
   const [itens, setItens] = useState<ItemPreVencido[]>([]);
   const [carregando, setCarregando] = useState(false);
 
@@ -90,6 +94,8 @@ export function EstoquePreVencidosTab({ lojas, retroativa }: { lojas: LojaOpcao[
     void carregar();
   };
 
+  const visiveis = itens.filter((i) => (!validadeDe || i.validade >= validadeDe) && (!validadeAte || i.validade <= validadeAte));
+
   const colunas: DataTableColumn<ItemPreVencido>[] = [
     { key: "produto", label: "Produto", value: (i) => i.nomeProduto, searchable: true, sortable: true },
     { key: "codigoBarra", label: "Código de barras", value: (i) => i.codigoBarra ?? "", searchable: true },
@@ -114,7 +120,17 @@ export function EstoquePreVencidosTab({ lojas, retroativa }: { lojas: LojaOpcao[
           </Button>
         </Show>
       </HeaderActions>
-      <LojaSelect lojas={lojas} value={loja} onChange={setLoja} />
+      <Grid columns="cards" gap="group">
+        <LojaSelect lojas={lojas} value={loja} onChange={setLoja} />
+        <Stack gap="field">
+          <Label htmlFor="estoque-validade-de">Validade de</Label>
+          <MonthPicker id="estoque-validade-de" value={validadeDe} onChange={setValidadeDe} />
+        </Stack>
+        <Stack gap="field">
+          <Label htmlFor="estoque-validade-ate">Validade até</Label>
+          <MonthPicker id="estoque-validade-ate" value={validadeAte} onChange={setValidadeAte} />
+        </Stack>
+      </Grid>
       <Stack direction="row" align="center" gap="field">
         <Switch id="estoque-zerados" checked={zerados} onCheckedChange={(on: boolean) => setZerados(on)} aria-label="Mostrar Itens zerados" />
         <Label htmlFor="estoque-zerados">Mostrar Itens zerados</Label>
@@ -122,11 +138,11 @@ export function EstoquePreVencidosTab({ lojas, retroativa }: { lojas: LojaOpcao[
       <DataTable
         scroll="page"
         columns={colunas}
-        rows={itens}
+        rows={visiveis}
         getRowId={(i) => i.id}
         loading={carregando}
         title="Estoque de Pré-vencidos"
-        emptyMessage="Nenhum Item no Estoque desta Filial."
+        emptyMessage={itens.length > 0 ? "Nenhum Item com validade nos meses escolhidos." : "Nenhum Item no Estoque desta Filial."}
         search={{ placeholder: "Buscar produto" }}
         rowActions={(i) => (
           <Stack direction="row" gap="tight">

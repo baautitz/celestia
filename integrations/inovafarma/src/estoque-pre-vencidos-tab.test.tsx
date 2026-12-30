@@ -109,6 +109,31 @@ describe("aba Estoque", () => {
     await waitFor(() => expect(apiFetch).toHaveBeenCalledWith(expect.stringContaining("/pre-vencidos/estoque/itens?codigoLoja=1&zerados=true")));
   });
 
+  it("abre a partir do mês atual e filtra os Itens pelos meses de validade", async () => {
+    itens = [
+      item({ id: "a", nomeProduto: "ANTIGO", validade: "2026-01" }),
+      item({ id: "b", nomeProduto: "ATUAL", validade: "2027-04" }),
+      item({ id: "c", nomeProduto: "FUTURO", validade: "2027-08" }),
+    ];
+    renderizar();
+    await screen.findByRole("cell", { name: "ATUAL" });
+    screen.getByRole("cell", { name: "FUTURO" });
+    expect(screen.queryByRole("cell", { name: "ANTIGO" })).toBeNull();
+    const de = screen.getByLabelText<HTMLInputElement>("Validade de");
+    expect(de.value).toBe("04/2027");
+
+    fireEvent.change(screen.getByLabelText("Validade até"), { target: { value: "042027" } });
+    await waitFor(() => expect(screen.queryByRole("cell", { name: "FUTURO" })).toBeNull());
+    screen.getByRole("cell", { name: "ATUAL" });
+
+    fireEvent.change(de, { target: { value: "" } });
+    await screen.findByRole("cell", { name: "ANTIGO" });
+
+    fireEvent.change(de, { target: { value: "022026" } });
+    fireEvent.change(screen.getByLabelText("Validade até"), { target: { value: "032026" } });
+    await screen.findByText("Nenhum Item com validade nos meses escolhidos.");
+  });
+
   it("inclui um Item em janela, enviando o identificador opaco do produto, e a lista volta do servidor", async () => {
     renderizar();
     await screen.findByRole("cell", { name: "DIPIRONA 500MG" });
@@ -117,7 +142,7 @@ describe("aba Estoque", () => {
     fireEvent.change(campo, { target: { value: "7891234567895" } });
     await waitFor(() => expect(campo.value).toContain("DIPIRONA 500MG"));
     fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "5" } });
-    fireEvent.change(screen.getByPlaceholderText("mm/aaaa"), { target: { value: "082027" } });
+    fireEvent.change(within(screen.getByRole("dialog")).getByPlaceholderText("mm/aaaa"), { target: { value: "082027" } });
     fireEvent.click(screen.getByRole("button", { name: "Incluir" }));
     await screen.findByRole("cell", { name: "08/2027" });
     const envio = apiFetch.mock.calls.find(([, init]) => init?.method === "POST");
@@ -154,7 +179,7 @@ describe("aba Estoque", () => {
     fireEvent.change(campo, { target: { value: "7891234567895" } });
     await waitFor(() => expect(campo.value).toContain("DIPIRONA 500MG"));
     fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "5" } });
-    fireEvent.change(screen.getByPlaceholderText("mm/aaaa"), { target: { value: "082027" } });
+    fireEvent.change(within(screen.getByRole("dialog")).getByPlaceholderText("mm/aaaa"), { target: { value: "082027" } });
     within(screen.getByRole("dialog")).getByText("Data de abrangência");
     const data = screen.getByPlaceholderText("dd/mm/aaaa");
 
